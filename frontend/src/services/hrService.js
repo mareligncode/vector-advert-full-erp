@@ -679,8 +679,13 @@ export const professionalUpgradeService = {
     return res.data;
   },
 
-  reviewUpgrade: async (id, status, notes) => {
-    const res = await api.patch(`/professional-upgrades/${id}/review`, { status, notes });
+  reviewUpgrade: async (id, status, notes, completionDate) => {
+    const res = await api.patch(`/professional-upgrades/${id}/review`, {
+      status,
+      reviewNotes: notes,
+      notes,
+      completionDate
+    });
     return res.data;
   }
 };

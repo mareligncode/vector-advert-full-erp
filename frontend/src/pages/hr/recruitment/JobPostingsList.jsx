@@ -36,6 +36,7 @@ import CreateJobModal from '../../../components/hr/recruitment/CreateJobModal';
 import EditJobModal from '../../../components/hr/recruitment/EditJobModal';
 import CandidateDetailModal from '../../../components/hr/recruitment/CandidateDetailModal';
 import ScheduleInterviewModal from '../../../components/hr/recruitment/ScheduleInterviewModal';
+import CreateCandidateModal from '../../../components/hr/recruitment/CreateCandidateModal';
 
 export default function JobPostingsList() {
   const { t, i18n } = useTranslation();
@@ -61,6 +62,7 @@ export default function JobPostingsList() {
 
   // Modals
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [isCandidateModalOpen, setIsCandidateModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(null);
   const [selectedAppId, setSelectedAppId] = useState(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
@@ -659,6 +661,17 @@ export default function JobPostingsList() {
                 <option value="hired">Hired (የተቀጠረ)</option>
                 <option value="rejected">Rejected</option>
               </select>
+
+              {canManageRecruitment(user) && (
+                <button
+                  type="button"
+                  onClick={() => setIsCandidateModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-sm cursor-pointer whitespace-nowrap transition-transform active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{isAmharic ? 'አዲስ እጩ መዝግብ' : 'Add Candidate'}</span>
+                </button>
+              )}
             </div>
           </div>
 
@@ -1027,6 +1040,19 @@ export default function JobPostingsList() {
           application={scheduleTargetApp}
           onSuccess={() => {
             fetchApplications();
+          }}
+        />
+      )}
+
+      {/* Manual Candidate Registration Modal */}
+      {isCandidateModalOpen && (
+        <CreateCandidateModal
+          isOpen={isCandidateModalOpen}
+          onClose={() => setIsCandidateModalOpen(false)}
+          vacancies={jobs.filter((j) => j.postingStatus === 'published' || j.postingStatus === 'draft')}
+          onSuccess={() => {
+            fetchApplications();
+            fetchJobs();
           }}
         />
       )}

@@ -91,6 +91,43 @@ export const FOLLOWUP_ACTIONS = [
   'post_installation_check'
 ];
 
+export const ADDIS_SUBCITIES = [
+  'Bole',
+  'Kirkos',
+  'Yeka',
+  'Lideta',
+  'Nifas Silk-Lafto',
+  'Arada',
+  'Gulele',
+  'Kolfe Keranio',
+  'Akaki Kality',
+  'Addis Ketema',
+  'Lemi Kura'
+];
+
+export const ILLUMINATION_TYPES = [
+  { value: 'front_lit', label: 'Front Lit (የፊት ብርሃን)' },
+  { value: 'back_halo_lit', label: 'Back / Halo Lit (የጀርባ ሃሎ ብርሃን)' },
+  { value: 'front_and_back_lit', label: 'Front & Back Lit (ሁለትዮሽ ብርሃን)' },
+  { value: 'edge_lit', label: 'Edge Lit (የጠርዝ ብርሃን)' },
+  { value: 'non_illuminated', label: 'Non-Illuminated (ያለ መብራት)' },
+  { value: 'rgb_color_changing', label: 'RGB Color Changing (ቀለም የሚቀይር)' }
+];
+
+export const COMPANY_SCALE_OPTIONS = [
+  { value: 'startup_sme', label: 'Startup / SME' },
+  { value: 'mid_market', label: 'Mid-Market' },
+  { value: 'large_enterprise', label: 'Large Enterprise' },
+  { value: 'multinational', label: 'Multinational' },
+  { value: 'government_institution', label: 'Government / Public Institution' }
+];
+
+export const QUALIFICATION_RATINGS = [
+  { value: 'hot', label: 'Hot 🔥 (አስቸኳይ/ከፍተኛ)', color: 'text-rose-500 bg-rose-500/10' },
+  { value: 'warm', label: 'Warm ☀️ (መካከለኛ ፍላጎት)', color: 'text-amber-500 bg-amber-500/10' },
+  { value: 'cold', label: 'Cold ❄️ (ዝቅተኛ/ረጅም ጊዜ)', color: 'text-sky-500 bg-sky-500/10' }
+];
+
 export const leadService = {
   getLeads: async (params = {}) => (await api.get('/leads', { params })).data,
   getLeadById: async (id) => (await api.get(`/leads/${id}`)).data,

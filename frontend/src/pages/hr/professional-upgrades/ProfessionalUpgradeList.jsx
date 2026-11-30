@@ -12,7 +12,7 @@ import {
   CheckCircle2,
   XCircle
 } from 'lucide-react';
-import { professionalUpgradeService } from '../../../services/hrService';
+import { professionalUpgradeService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import { useAuth } from '../../../context/AuthContext';
@@ -26,6 +26,7 @@ export default function ProfessionalUpgradeList() {
   const isManagement = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [upgrades, setUpgrades] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState(isManagement ? 'all' : 'my');
 
@@ -34,6 +35,7 @@ export default function ProfessionalUpgradeList() {
   const [evidenceTarget, setEvidenceTarget] = useState(null);
 
   // Create form
+  const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [upgradeType, setUpgradeType] = useState('certification');
   const [upgradeTitle, setUpgradeTitle] = useState('');
   const [institution, setInstitution] = useState('');
@@ -42,6 +44,7 @@ export default function ProfessionalUpgradeList() {
   const [expectedCompletionDate, setExpectedCompletionDate] = useState('');
   const [estimatedCost, setEstimatedCost] = useState(0);
   const [companySponsorshipRequested, setCompanySponsorshipRequested] = useState(true);
+  const [supportingDoc, setSupportingDoc] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -54,6 +57,11 @@ export default function ProfessionalUpgradeList() {
           ? await professionalUpgradeService.getUpgrades({ limit: 100 })
           : await professionalUpgradeService.getMyUpgrades();
       if (res.success) setUpgrades(res.data || []);
+
+      if (isManagement && employees.length === 0) {
+        const empRes = await employeeService.getEmployees({ limit: 150, status: 'active' });
+        if (empRes.success) setEmployees(empRes.data || []);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -71,6 +79,7 @@ export default function ProfessionalUpgradeList() {
       setSubmitting(true);
       setError('');
       const res = await professionalUpgradeService.createUpgrade({
+        employeeId: isManagement && targetEmployeeId ? targetEmployeeId : undefined,
         upgradeType,
         upgradeTitle: upgradeTitle.trim(),
         institution: institution.trim(),
@@ -78,13 +87,16 @@ export default function ProfessionalUpgradeList() {
         startDate,
         expectedCompletionDate: expectedCompletionDate || undefined,
         estimatedCost: Number(estimatedCost) || 0,
-        companySponsorshipRequested
+        companySponsorshipRequested,
+        supportingDocuments: supportingDoc.trim() ? [supportingDoc.trim()] : []
       });
       if (res.success) {
         setIsCreateOpen(false);
+        setTargetEmployeeId('');
         setUpgradeTitle('');
         setInstitution('');
         setFieldOfStudy('');
+        setSupportingDoc('');
         fetchUpgrades();
       }
     } catch (err) {
@@ -95,14 +107,22 @@ export default function ProfessionalUpgradeList() {
   };
 
   const handleReview = async (id, status) => {
-    const notes =
-      status === 'rejected'
-        ? window.prompt(isAmharic ? 'ውድቅ የተደረገበትን ምክንያት ያስገቡ፡' : 'Enter rejection reason:')
-        : 'Reviewed via HR Portal';
-    if (status === 'rejected' && !notes) return;
+    let notes = 'Reviewed via HR Portal';
+    let completionDate;
+    if (status === 'rejected') {
+      notes = window.prompt(isAmharic ? 'ውድቅ የተደረገበትን ምክንያት ያስገቡ፡' : 'Enter rejection reason:');
+      if (!notes) return;
+    } else if (status === 'completed') {
+      const compDateInput = window.prompt(
+        isAmharic
+          ? 'የትምህርት ማጠናቀቂያ ቀን (YYYY-MM-DD) ያስገቡ (ባዶ ከተዉ የዛሬ ቀን ይሆናል)፡'
+          : 'Enter Completion Date (YYYY-MM-DD) or leave blank for today:'
+      );
+      completionDate = compDateInput?.trim() || new Date().toISOString().split('T')[0];
+    }
 
     try {
-      const res = await professionalUpgradeService.reviewUpgrade(id, status, notes);
+      const res = await professionalUpgradeService.reviewUpgrade(id, status, notes, completionDate);
       if (res.success) fetchUpgrades();
     } catch (err) {
       alert(err.response?.data?.message || 'Review failed');
@@ -195,6 +215,11 @@ export default function ProfessionalUpgradeList() {
                         <div className="text-[11px] text-slate-400 capitalize">
                           {empName} • {u.upgradeType}
                         </div>
+                        {u.completionDate && (
+                          <div className="text-[10px] text-emerald-500 font-bold">
+                            ✓ {isAmharic ? 'የተጠናቀቀበት ቀን፡' : 'Completed:'} {new Date(u.completionDate).toLocaleDateString()}
+                          </div>
+                        )}
                       </td>
                       <td className="py-3.5 px-4">
                         <div className="font-bold">{u.institution}</div>
@@ -264,6 +289,26 @@ export default function ProfessionalUpgradeList() {
                 <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4" />
                   <span>{error}</span>
+                </div>
+              )}
+
+              {isManagement && (
+                <div>
+                  <label className="block font-bold mb-1">
+                    {isAmharic ? 'ሰራተኛ (ለራስዎ ከሆነ ባዶ ይተዉ)' : 'Employee (Leave blank for Self)'}
+                  </label>
+                  <select
+                    value={targetEmployeeId}
+                    onChange={(e) => setTargetEmployeeId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium"
+                  >
+                    <option value="">-- {isAmharic ? 'የራሴ ጥያቄ (Current User)' : 'Self (Current User)'} --</option>
+                    {employees.map((emp) => (
+                      <option key={emp._id} value={emp._id}>
+                        {[emp.name?.first, emp.name?.last].filter(Boolean).join(' ')} ({emp.employeeNumber} - {emp.department})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )}
 
@@ -348,6 +393,19 @@ export default function ProfessionalUpgradeList() {
                     className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">
+                  {isAmharic ? 'የቅበላ ወይም የምዝገባ ሰነድ ሊንክ (Supporting Document URL)' : 'Admission Letter / Curriculum URL'}
+                </label>
+                <input
+                  type="text"
+                  value={supportingDoc}
+                  onChange={(e) => setSupportingDoc(e.target.value)}
+                  placeholder="https://..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                />
               </div>
 
               <label className="inline-flex items-center gap-2 font-bold cursor-pointer">

@@ -45,12 +45,17 @@ export default function ClearanceList() {
   const [isInitOpen, setIsInitOpen] = useState(false);
   const [selectedClearance, setSelectedClearance] = useState(null);
   const [evidenceTarget, setEvidenceTarget] = useState(null);
+  const [finalizeTarget, setFinalizeTarget] = useState(null);
+  const [certUrl, setCertUrl] = useState('');
+  const [finalizing, setFinalizing] = useState(false);
+  const [finalizeError, setFinalizeError] = useState('');
 
   // Initiate Form
   const [targetEmployeeId, setTargetEmployeeId] = useState('');
   const [resignationDate, setResignationDate] = useState(new Date().toISOString().split('T')[0]);
   const [lastWorkingDay, setLastWorkingDay] = useState('');
   const [reasonForLeaving, setReasonForLeaving] = useState('');
+  const [resignationDoc, setResignationDoc] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
 
@@ -230,6 +235,30 @@ export default function ClearanceList() {
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          {c.clearanceCertificateUrl && (
+                            <a
+                              href={c.clearanceCertificateUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={isAmharic ? 'የመልቀቂያ ሰርተፍኬት' : 'Clearance Certificate'}
+                              className="p-1.5 text-amber-500 hover:bg-amber-500/10 rounded-lg cursor-pointer"
+                            >
+                              <Award className="w-4 h-4" />
+                            </a>
+                          )}
+                          {approvedDepts === totalDepts && c.overallClearanceStatus !== 'completed' && isHRAdmin && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setFinalizeTarget(c);
+                                setCertUrl('');
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-emerald-500 text-white font-black text-[11px] shadow-sm hover:bg-emerald-600 transition-colors cursor-pointer"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>{isAmharic ? 'አጠናቅቅ' : 'Finalize'}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => setEvidenceTarget(c)}
@@ -380,6 +409,31 @@ export default function ClearanceList() {
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+              {selectedClearance.clearanceCertificateUrl && (
+                <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Award className="w-5 h-5 text-amber-500" />
+                    <div>
+                      <span className="font-black text-slate-900 dark:text-white block">
+                        {isAmharic ? 'የስራ መልቀቂያ ሰርተፍኬት ተዘጋጅቷል' : 'Official Exit Clearance Certificate Issued'}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {isAmharic ? 'የመጨረሻ ሂሳብ እና የስራ ስንብት ሰነድ' : 'Signed employee handover and final clearance record'}
+                      </span>
+                    </div>
+                  </div>
+                  <a
+                    href={selectedClearance.clearanceCertificateUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-black text-xs hover:bg-amber-400 transition-colors"
+                  >
+                    <Award className="w-3.5 h-3.5" />
+                    <span>{isAmharic ? 'ሰርተፍኬት ይመልከቱ' : 'View Certificate'}</span>
+                  </a>
+                </div>
+              )}
+
               {(selectedClearance.clearances || []).map((dept) => {
                 const label = DEPT_LABELS[dept.department]?.[isAmharic ? 'am' : 'en'] || dept.department;
                 return (
