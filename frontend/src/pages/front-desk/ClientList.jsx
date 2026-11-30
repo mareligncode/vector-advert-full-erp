@@ -28,8 +28,11 @@ export default function ClientList() {
 
   const [displayName, setDisplayName] = useState('');
   const [legalName, setLegalName] = useState('');
+  const [primaryPhone, setPrimaryPhone] = useState('');
   const [clientType, setClientType] = useState('corporate');
   const [industry, setIndustry] = useState('other');
+  const [subcity, setSubcity] = useState('Bole');
+  const [landmark, setLandmark] = useState('');
   const [tinNumber, setTinNumber] = useState('');
   const [website, setWebsite] = useState('');
   const [contactFullName, setContactFullName] = useState('');
@@ -59,8 +62,11 @@ export default function ClientList() {
     setEditingClient(null);
     setDisplayName('');
     setLegalName('');
+    setPrimaryPhone('');
     setClientType('corporate');
     setIndustry('other');
+    setSubcity('Bole');
+    setLandmark('Near Main Road');
     setTinNumber('');
     setWebsite('');
     setContactFullName('');
@@ -74,13 +80,16 @@ export default function ClientList() {
     setEditingClient(c);
     setDisplayName(c.displayName || '');
     setLegalName(c.legalName || '');
+    setPrimaryPhone(c.primaryPhone || c.contactPersons?.[0]?.phone || '');
     setClientType(c.clientType || 'corporate');
     setIndustry(c.industry || 'other');
-    setTinNumber(c.taxProfile?.tinNumber || '');
+    setSubcity(c.address?.subcity || 'Bole');
+    setLandmark(c.address?.landmark || '');
+    setTinNumber(c.businessCompliance?.tin || c.taxProfile?.tinNumber || '');
     setWebsite(c.website || '');
-    setContactFullName(c.contacts?.[0]?.fullName || '');
-    setContactPhone(c.contacts?.[0]?.phone || '');
-    setContactEmail(c.contacts?.[0]?.email || '');
+    setContactFullName(c.contactPersons?.[0]?.fullName || c.contacts?.[0]?.fullName || '');
+    setContactPhone(c.contactPersons?.[0]?.phone || c.contacts?.[0]?.phone || '');
+    setContactEmail(c.contactPersons?.[0]?.email || c.contacts?.[0]?.email || '');
     setError('');
     setIsModalOpen(true);
   };
@@ -90,17 +99,25 @@ export default function ClientList() {
     try {
       setSubmitting(true);
       setError('');
+      const phoneVal = (primaryPhone || contactPhone).trim();
       const payload = {
         displayName: displayName.trim(),
         legalName: (legalName || displayName).trim(),
+        primaryPhone: phoneVal,
         clientType,
         industry,
         website: website.trim() || undefined,
-        taxProfile: tinNumber.trim() ? { tinNumber: tinNumber.trim() } : undefined,
-        contacts: [
+        address: {
+          country: 'Ethiopia',
+          city: 'Addis Ababa',
+          subcity: (subcity || 'Bole').trim(),
+          landmark: (landmark || 'Main Commercial Area').trim()
+        },
+        businessCompliance: tinNumber.trim() ? { tin: tinNumber.trim() } : undefined,
+        contactPersons: [
           {
             fullName: (contactFullName || displayName).trim(),
-            phone: contactPhone.trim(),
+            phone: (contactPhone || phoneVal).trim(),
             email: contactEmail.trim() || undefined,
             isPrimaryDecisionMaker: true
           }
@@ -116,7 +133,11 @@ export default function ClientList() {
         fetchClients();
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save client');
+      const errMsg =
+        err.response?.data?.errors?.join(', ') ||
+        err.response?.data?.message ||
+        'Failed to save client';
+      setError(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -188,7 +209,8 @@ export default function ClientList() {
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {filtered.map((c) => {
-                const primary = c.contacts?.[0];
+                const primary = c.contactPersons?.[0] || c.contacts?.[0];
+                const phone = c.primaryPhone || primary?.phone;
                 return (
                   <tr key={c._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                     <td className="py-3.5 px-4">
@@ -196,21 +218,26 @@ export default function ClientList() {
                       <div className="text-[11px] text-slate-400">
                         <span className="font-mono text-[#00ced1] font-bold">{c.clientCode}</span>
                         {c.legalName !== c.displayName && ` • ${c.legalName}`}
+                        {c.businessCompliance?.tin && ` • TIN: ${c.businessCompliance.tin}`}
                       </div>
                     </td>
                     <td className="py-3.5 px-4 capitalize">
                       <div className="font-bold">{c.clientType?.replace(/_/g, ' ')}</div>
-                      <div className="text-[11px] text-slate-400">{c.industry?.replace(/_/g, ' ')}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {c.industry?.replace(/_/g, ' ')} • {c.address?.subcity || 'Addis Ababa'}
+                      </div>
                     </td>
                     <td className="py-3.5 px-4">
-                      {primary ? (
+                      {primary || phone ? (
                         <>
-                          <div className="font-bold">{primary.fullName}</div>
+                          <div className="font-bold">{primary?.fullName || 'Contact'}</div>
                           <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                            <span className="flex items-center gap-1">
-                              <Phone className="w-3 h-3" /> {primary.phone}
-                            </span>
-                            {primary.email && (
+                            {phone && (
+                              <span className="flex items-center gap-1">
+                                <Phone className="w-3 h-3 text-[#00ced1]" /> {phone}
+                              </span>
+                            )}
+                            {primary?.email && (
                               <span className="flex items-center gap-1">
                                 <Mail className="w-3 h-3" /> {primary.email}
                               </span>
@@ -331,7 +358,10 @@ export default function ClientList() {
                     type="tel"
                     required
                     value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
+                    onChange={(e) => {
+                      setContactPhone(e.target.value);
+                      if (!primaryPhone) setPrimaryPhone(e.target.value);
+                    }}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                   />
                 </div>
@@ -341,6 +371,31 @@ export default function ClientList() {
                     type="text"
                     value={tinNumber}
                     onChange={(e) => setTinNumber(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Address Subcity *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Bole, Kirkos, Yeka"
+                    value={subcity}
+                    onChange={(e) => setSubcity(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Landmark / Specific Location *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Near Edna Mall, Behind Commercial Bank"
+                    value={landmark}
+                    onChange={(e) => setLandmark(e.target.value)}
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                   />
                 </div>

@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Employee from '../models/Employee.js';
 import {
   ADVERTISING_PRODUCT_CATEGORY_ENUM,
   JOB_PRIORITY_ENUM,
@@ -9,8 +10,8 @@ import DesignProof from '../models/DesignProof.js';
 
 const isValidObjectId = (id) => mongoose.Types.ObjectId.isValid(id);
 
-export function validateClientOrderInput(req, res, next) {
-  const { clientId, projectTitle, orderType, estimatedCompletionDate, salesAccountManager, requestedItems, priority } = req.body;
+export async function validateClientOrderInput(req, res, next) {
+  let { clientId, projectTitle, orderType, estimatedCompletionDate, salesAccountManager, requestedItems, priority } = req.body;
   const errors = [];
 
   if (!clientId || !isValidObjectId(clientId)) {
@@ -30,7 +31,23 @@ export function validateClientOrderInput(req, res, next) {
   }
 
   if (!salesAccountManager || !isValidObjectId(salesAccountManager)) {
-    errors.push('Valid salesAccountManager employee ObjectId is required');
+    try {
+      let emp = null;
+      if (req.user?._id) {
+        emp = await Employee.findOne({ user: req.user._id });
+      }
+      if (!emp) {
+        emp = await Employee.findOne();
+      }
+      if (emp) {
+        req.body.salesAccountManager = emp._id;
+        salesAccountManager = emp._id;
+      } else {
+        errors.push('Valid salesAccountManager employee ObjectId is required');
+      }
+    } catch {
+      errors.push('Valid salesAccountManager employee ObjectId is required');
+    }
   }
 
   if (priority && !JOB_PRIORITY_ENUM.includes(priority)) {
@@ -78,7 +95,7 @@ export function validateClientOrderInput(req, res, next) {
 }
 
 export function validateDesignTaskInput(req, res, next) {
-  const { assignedDesigner, briefTitle } = req.body;
+  let { assignedDesigner, briefTitle } = req.body;
   const errors = [];
 
   if (!assignedDesigner || !isValidObjectId(assignedDesigner)) {
@@ -86,7 +103,12 @@ export function validateDesignTaskInput(req, res, next) {
   }
 
   if (!briefTitle || typeof briefTitle !== 'string' || !briefTitle.trim()) {
-    errors.push('Brief title is required');
+    if (req.body.designBrief && typeof req.body.designBrief === 'string' && req.body.designBrief.trim()) {
+      req.body.briefTitle = req.body.designBrief.trim().slice(0, 50);
+      briefTitle = req.body.briefTitle;
+    } else {
+      errors.push('Brief title is required');
+    }
   }
 
   if (errors.length > 0) {

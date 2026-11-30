@@ -14,11 +14,13 @@ import {
   ADVERTISING_PRODUCT_CATEGORIES
 } from '../../services/frontDeskService';
 import { employeeService } from '../../services/hrService';
+import { useAuth } from '../../context/AuthContext';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function ClientOrderList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
 
   const [orders, setOrders] = useState([]);
   const [clients, setClients] = useState([]);
@@ -29,6 +31,7 @@ export default function ClientOrderList() {
   const [clientId, setClientId] = useState('');
   const [projectTitle, setProjectTitle] = useState('');
   const [orderType, setOrderType] = useState('3d_channel_letters_acrylic');
+  const [salesAccountManager, setSalesAccountManager] = useState('');
   const [priority, setPriority] = useState('normal');
   const [estimatedCompletionDate, setEstimatedCompletionDate] = useState('');
   const [itemTitle, setItemTitle] = useState('');
@@ -41,6 +44,7 @@ export default function ClientOrderList() {
 
   // Assign Design Modal
   const [assignTarget, setAssignTarget] = useState(null);
+  const [briefTitle, setBriefTitle] = useState('');
   const [designerId, setDesignerId] = useState('');
   const [designBrief, setDesignBrief] = useState('');
 
@@ -54,7 +58,15 @@ export default function ClientOrderList() {
       ]);
       if (oRes.status === 'fulfilled' && oRes.value?.success) setOrders(oRes.value.data || []);
       if (cRes.status === 'fulfilled' && cRes.value?.success) setClients(cRes.value.data || []);
-      if (eRes.status === 'fulfilled' && eRes.value?.success) setEmployees(eRes.value.data || []);
+      if (eRes.status === 'fulfilled' && eRes.value?.success) {
+        const empList = eRes.value.data || [];
+        setEmployees(empList);
+        if (empList.length > 0) {
+          const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
+          setSalesAccountManager(matched ? matched._id : empList[0]._id);
+          setDesignerId(empList[0]._id);
+        }
+      }
     } finally {
       setLoading(false);
     }
@@ -76,15 +88,16 @@ export default function ClientOrderList() {
         projectTitle: projectTitle.trim(),
         orderType,
         priority,
-        estimatedCompletionDate,
+        salesAccountManager: salesAccountManager || undefined,
+        estimatedCompletionDate: estimatedCompletionDate || new Date(Date.now() + 7 * 86400000).toISOString(),
         requestedItems: [
           {
             productCategory: orderType,
             itemTitle: (itemTitle || projectTitle).trim(),
             quantity: qty,
             dimensions: {
-              widthCm: Number(widthCm) || 0,
-              heightCm: Number(heightCm) || 0
+              widthCm: Number(widthCm) || 10,
+              heightCm: Number(heightCm) || 10
             },
             unitPrice: uPrice,
             totalPrice: qty * uPrice
@@ -98,7 +111,11 @@ export default function ClientOrderList() {
         fetchAll();
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create client order');
+      const errMsg =
+        err.response?.data?.errors?.join(', ') ||
+        err.response?.data?.message ||
+        'Failed to create client order';
+      setError(errMsg);
     } finally {
       setSubmitting(false);
     }
@@ -109,12 +126,14 @@ export default function ClientOrderList() {
     try {
       const res = await clientOrderService.assignDesignTask(assignTarget._id, {
         assignedDesigner: designerId,
-        designBrief: designBrief.trim(),
-        dueDate: assignTarget.estimatedCompletionDate
+        briefTitle: (briefTitle || assignTarget.projectTitle || 'Design Brief').trim(),
+        designBrief: (designBrief || assignTarget.projectTitle || 'Design Mockup & Proofs').trim(),
+        dueDate: assignTarget.estimatedCompletionDate || new Date(Date.now() + 3 * 86400000).toISOString()
       });
       if (res.success) {
         setAssignTarget(null);
         setDesignBrief('');
+        setBriefTitle('');
         fetchAll();
       }
     } catch (err) {
@@ -244,6 +263,23 @@ export default function ClientOrderList() {
                 </div>
               </div>
 
+              <div>
+                <label className="block font-bold mb-1">Account Manager (Sales Rep) *</label>
+                <select
+                  required
+                  value={salesAccountManager}
+                  onChange={(e) => setSalesAccountManager(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="">-- Select Account Manager --</option>
+                  {employees.map((e) => (
+                    <option key={e._id} value={e._id}>
+                      {[e.name?.first, e.name?.last].filter(Boolean).join(' ') || e.email} ({e.employeeNumber || 'EMP'})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-bold mb-1">Product Category</label>
@@ -361,6 +397,17 @@ export default function ClientOrderList() {
               </button>
             </div>
             <form onSubmit={handleAssignDesign} className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-bold mb-1">Brief Title *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. 3D Channel Letters Daylight Render"
+                  value={briefTitle}
+                  onChange={(e) => setBriefTitle(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                />
+              </div>
               <div>
                 <label className="block font-bold mb-1">Designer *</label>
                 <select

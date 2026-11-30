@@ -58,6 +58,7 @@ export default function SiteSurveyList() {
   const [widthMeters, setWidthMeters] = useState('');
   const [heightMeters, setHeightMeters] = useState('');
   const [groundHeight, setGroundHeight] = useState('');
+  const [wallSurfaceType, setWallSurfaceType] = useState('concrete');
   const [findingsNotes, setFindingsNotes] = useState('');
 
   const fetchAll = async () => {
@@ -126,6 +127,7 @@ export default function SiteSurveyList() {
           facadeHeightMeters: Number(heightMeters),
           installationHeightFromGround: Number(groundHeight) || 0
         },
+        wallSurfaceType,
         technicalFindings: findingsNotes
       });
       if (res.success) {
@@ -426,6 +428,25 @@ export default function SiteSurveyList() {
                   />
                 </div>
               </div>
+
+              <div>
+                <label className="block font-bold mb-1">Wall Surface Type *</label>
+                <select
+                  value={wallSurfaceType}
+                  onChange={(e) => setWallSurfaceType(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="concrete">Concrete</option>
+                  <option value="brick_masonry">Brick Masonry</option>
+                  <option value="steel_structure">Steel Structure</option>
+                  <option value="glass_curtain_wall">Glass Curtain Wall</option>
+                  <option value="alucobond_acp">Alucobond (ACP)</option>
+                  <option value="corrugated_sheet_metal">Corrugated Sheet Metal</option>
+                  <option value="timber_wood">Timber Wood</option>
+                  <option value="plasterboard_gypsum">Plasterboard Gypsum</option>
+                </select>
+              </div>
+
               <div>
                 <label className="block font-bold mb-1">Technical Findings</label>
                 <textarea
