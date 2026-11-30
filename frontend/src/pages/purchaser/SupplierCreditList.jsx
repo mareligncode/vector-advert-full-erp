@@ -1,0 +1,637 @@
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Users2,
+  Plus,
+  RefreshCw,
+  CreditCard,
+  Building2,
+  DollarSign,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  Phone,
+  Mail,
+  Receipt
+} from 'lucide-react';
+import supplierCreditService from '../../services/supplierCreditService';
+
+export default function SupplierCreditList() {
+  const { i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
+
+  const [activeTab, setActiveTab] = useState('suppliers');
+  const [suppliers, setSuppliers] = useState([]);
+  const [credits, setCredits] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [payModalOpen, setPayModalOpen] = useState(false);
+  const [selectedCredit, setSelectedCredit] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Form: Create Supplier
+  const [supplierForm, setSupplierForm] = useState({
+    name: '',
+    code: '',
+    phone: '',
+    email: '',
+    tin: '',
+    paymentTerms: 'Credit - 30 days',
+    address: 'Addis Ababa'
+  });
+
+  // Form: Record Payment
+  const [paymentForm, setPaymentForm] = useState({
+    creditTransactionId: '',
+    amount: 0,
+    paymentMethod: 'bank_transfer',
+    paymentReference: '',
+    notes: ''
+  });
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [supRes, credRes, payRes] = await Promise.allSettled([
+        supplierCreditService.getSuppliers(),
+        supplierCreditService.getCreditTransactions(),
+        supplierCreditService.getCreditPayments()
+      ]);
+
+      if (supRes.status === 'fulfilled') setSuppliers(supRes.value.data || []);
+      if (credRes.status === 'fulfilled') setCredits(credRes.value.data || []);
+      if (payRes.status === 'fulfilled') setPayments(payRes.value.data || []);
+    } catch (err) {
+      console.error('Error fetching suppliers and credits:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleCreateSupplier = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      await supplierCreditService.createSupplier(supplierForm);
+      setSuccessMsg('Supplier added to directory!');
+      setModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to create supplier');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleOpenPayModal = (credit) => {
+    setSelectedCredit(credit);
+    setPaymentForm({
+      creditTransactionId: credit._id,
+      amount: credit.remainingBalance || credit.totalAmount,
+      paymentMethod: 'bank_transfer',
+      paymentReference: '',
+      notes: 'Supplier payment for GRV delivery'
+    });
+    setPayModalOpen(true);
+  };
+
+  const handleRecordPayment = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      await supplierCreditService.recordCreditPayment(paymentForm);
+      setSuccessMsg('Payment recorded and vendor payable updated!');
+      setPayModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to record payment');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const totalOutstanding = credits.reduce(
+    (sum, c) => sum + Number(c.remainingBalance || c.totalAmount || 0),
+    0
+  );
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <Users2 className="w-7 h-7 text-[#00ced1]" />
+            <span>{isAmharic ? 'አቅራቢዎችና የብድር ክፍያ (Suppliers & Accounts Payable)' : 'Suppliers & Vendor Payables'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Supplier master records, GRV credit payables, aging liabilities, and payment vouchers.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Register New Supplier</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Messages */}
+      {successMsg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Quick Stats Banner */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs text-slate-500 font-semibold uppercase">Registered Suppliers</div>
+            <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">{suppliers.length}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-[#00ced1]/10 text-[#00ced1]">
+            <Building2 className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-amber-500/20 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs text-amber-500 font-semibold uppercase">Total Outstanding Liabilities</div>
+            <div className="text-2xl font-black text-amber-500 font-mono mt-1">
+              ETB {Math.round(totalOutstanding).toLocaleString()}
+            </div>
+          </div>
+          <div className="p-3 rounded-xl bg-amber-500/10 text-amber-500">
+            <CreditCard className="w-6 h-6" />
+          </div>
+        </div>
+
+        <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-emerald-500/20 shadow-sm flex items-center justify-between">
+          <div>
+            <div className="text-xs text-emerald-400 font-semibold uppercase">Payment Transactions</div>
+            <div className="text-2xl font-black text-emerald-400 font-mono mt-1">{payments.length}</div>
+          </div>
+          <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-500">
+            <Receipt className="w-6 h-6" />
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('suppliers')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'suppliers'
+              ? 'bg-[#00ced1] text-slate-950 shadow-md shadow-[#00ced1]/20'
+              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
+          }`}
+        >
+          Suppliers Directory
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('credits')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'credits'
+              ? 'bg-[#00ced1] text-slate-950 shadow-md shadow-[#00ced1]/20'
+              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
+          }`}
+        >
+          Vendor Credit Bills (Payables)
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('payments')}
+          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'payments'
+              ? 'bg-[#00ced1] text-slate-950 shadow-md shadow-[#00ced1]/20'
+              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
+          }`}
+        >
+          Payment History
+        </button>
+      </div>
+
+      {/* Content based on Active Tab */}
+      {activeTab === 'suppliers' && (
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+          {loading ? (
+            <div className="py-16 text-center text-xs text-slate-500">Loading suppliers...</div>
+          ) : suppliers.length === 0 ? (
+            <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+              No suppliers registered yet. Click "Register New Supplier".
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                    <th className="pb-3 pl-1">Supplier Code &amp; Name</th>
+                    <th className="pb-3">Contact Details</th>
+                    <th className="pb-3">Payment Terms</th>
+                    <th className="pb-3">TIN Number</th>
+                    <th className="pb-3 text-right pr-1">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {suppliers.map((s) => (
+                    <tr key={s._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
+                        <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{s.code}</span>
+                        <span className="font-semibold text-slate-900 dark:text-white">{s.name}</span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        <div className="flex items-center gap-1 text-[11px]">
+                          <Phone className="w-3 h-3 text-slate-400" />
+                          <span>{s.phone || 'N/A'}</span>
+                        </div>
+                        {s.email && (
+                          <div className="flex items-center gap-1 text-[11px] text-slate-400">
+                            <Mail className="w-3 h-3 text-slate-400" />
+                            <span>{s.email}</span>
+                          </div>
+                        )}
+                      </td>
+
+                      <td className="py-3.5 text-slate-700 dark:text-slate-300 font-medium">
+                        {s.paymentTerms || 'Credit - 30 days'}
+                      </td>
+
+                      <td className="py-3.5 font-mono text-slate-500">{s.tin || 'N/A'}</td>
+
+                      <td className="py-3.5 pr-1 text-right">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px] uppercase">
+                          {s.status || 'Active'}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'credits' && (
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+          {loading ? (
+            <div className="py-16 text-center text-xs text-slate-500">Loading vendor credits...</div>
+          ) : credits.length === 0 ? (
+            <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+              No credit transactions recorded yet. They will appear here once incoming GRVs are accepted.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                    <th className="pb-3 pl-1">Bill Code / GRV</th>
+                    <th className="pb-3">Supplier</th>
+                    <th className="pb-3 text-right">Total Invoiced</th>
+                    <th className="pb-3 text-right">Remaining Balance</th>
+                    <th className="pb-3">Due Date</th>
+                    <th className="pb-3">Status</th>
+                    <th className="pb-3 text-right pr-1">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {credits.map((c) => {
+                    const isUnpaid = (c.remainingBalance || c.totalAmount) > 0;
+                    return (
+                      <tr key={c._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
+                          {c.creditCode || 'CR'}
+                          <span className="block text-[10px] text-slate-400 font-normal">
+                            GRV: {c.grvId?.grvCode || 'Delivered'}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                          {c.supplierId?.name || 'Vendor'}
+                        </td>
+
+                        <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                          ETB {Number(c.totalAmount || 0).toLocaleString()}
+                        </td>
+
+                        <td className="py-3.5 text-right font-mono font-bold text-amber-500">
+                          ETB {Number(c.remainingBalance || c.totalAmount || 0).toLocaleString()}
+                        </td>
+
+                        <td className="py-3.5 font-mono text-slate-500">
+                          {c.dueDate ? new Date(c.dueDate).toLocaleDateString() : 'N/A'}
+                        </td>
+
+                        <td className="py-3.5">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                              isUnpaid
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : 'bg-emerald-500/15 text-emerald-400'
+                            }`}
+                          >
+                            {c.paymentStatus || 'unpaid'}
+                          </span>
+                        </td>
+
+                        <td className="py-3.5 pr-1 text-right">
+                          {isUnpaid && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPayModal(c)}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              Pay Bill
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'payments' && (
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+          {loading ? (
+            <div className="py-16 text-center text-xs text-slate-500">Loading payment history...</div>
+          ) : payments.length === 0 ? (
+            <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+              No payments recorded yet.
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                    <th className="pb-3 pl-1">Payment Date</th>
+                    <th className="pb-3">Supplier</th>
+                    <th className="pb-3">Method</th>
+                    <th className="pb-3">Reference #</th>
+                    <th className="pb-3 text-right pr-1">Amount Paid (ETB)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                  {payments.map((p) => (
+                    <tr key={p._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="py-3.5 pl-1 font-mono text-slate-500">
+                        {new Date(p.paymentDate || p.createdAt).toLocaleDateString()}
+                      </td>
+                      <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                        {p.supplierId?.name || 'Vendor'}
+                      </td>
+                      <td className="py-3.5 text-slate-600 dark:text-slate-400 capitalize">
+                        {p.paymentMethod?.replace('_', ' ')}
+                      </td>
+                      <td className="py-3.5 font-mono text-slate-500">{p.paymentReference || 'N/A'}</td>
+                      <td className="py-3.5 pr-1 text-right font-mono font-bold text-emerald-400">
+                        ETB {Number(p.amount || 0).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Modal: New Supplier */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Register Vendor / Supplier</h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateSupplier} className="space-y-4">
+              <div>
+                <label className="block font-semibold mb-1">Supplier Company Name *</label>
+                <input
+                  type="text"
+                  required
+                  placeholder="e.g. Addis Vinyl Importers PLC"
+                  value={supplierForm.name}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, name: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Code</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. SUP-001"
+                    value={supplierForm.code}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, code: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">TIN Number</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. 0012345678"
+                    value={supplierForm.tin}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, tin: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Phone *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="+251 911 223344"
+                    value={supplierForm.phone}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, phone: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Email</label>
+                  <input
+                    type="email"
+                    placeholder="sales@addisvinyl.com"
+                    value={supplierForm.email}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, email: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Standard Payment Terms</label>
+                <input
+                  type="text"
+                  value={supplierForm.paymentTerms}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, paymentTerms: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                />
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Register Supplier'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Record Payment */}
+      {payModalOpen && selectedCredit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                Record Supplier Payment ({selectedCredit.supplierId?.name})
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPayModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleRecordPayment} className="space-y-4">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] flex justify-between items-center">
+                <span className="text-slate-400">Total Outstanding Balance:</span>
+                <span className="font-mono font-bold text-amber-500">
+                  ETB {Number(selectedCredit.remainingBalance || selectedCredit.totalAmount || 0).toLocaleString()}
+                </span>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Payment Amount (ETB) *</label>
+                <input
+                  type="number"
+                  step="any"
+                  required
+                  value={paymentForm.amount}
+                  onChange={(e) => setPaymentForm({ ...paymentForm, amount: Number(e.target.value) })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Payment Method</label>
+                  <select
+                    value={paymentForm.paymentMethod}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, paymentMethod: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  >
+                    <option value="bank_transfer">CBE / Bank Transfer</option>
+                    <option value="telebirr">Telebirr SuperApp</option>
+                    <option value="cbe_birr">CBE Birr</option>
+                    <option value="cheque">Bank Cheque</option>
+                    <option value="cash">Cash / Petty Cash</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Bank Ref / Cheque #</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. FT26090123"
+                    value={paymentForm.paymentReference}
+                    onChange={(e) => setPaymentForm({ ...paymentForm, paymentReference: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setPayModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Processing...' : 'Confirm Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

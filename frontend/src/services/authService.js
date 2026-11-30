@@ -63,3 +63,5 @@ export const authService = {
     return res.data;
   }
 };
+
+export default authService;

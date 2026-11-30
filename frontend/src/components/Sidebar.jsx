@@ -83,7 +83,7 @@ export const ERP_MODULES = [
     func: 'Inventory & stock movements',
     path: '/store',
     icon: Warehouse,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.store
   },
   {
@@ -93,7 +93,7 @@ export const ERP_MODULES = [
     func: 'Suppliers, POs & procurement',
     path: '/purchaser',
     icon: ShoppingCart,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.purchaser
   },
   {

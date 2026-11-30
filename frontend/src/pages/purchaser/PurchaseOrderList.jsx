@@ -1,0 +1,617 @@
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  ShoppingBag,
+  Plus,
+  RefreshCw,
+  Printer,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  Warehouse,
+  Building2,
+  FileText,
+  Truck,
+  Paperclip
+} from 'lucide-react';
+import procurementService from '../../services/procurementService';
+import supplierCreditService from '../../services/supplierCreditService';
+import inventoryService from '../../services/inventoryService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+
+export default function PurchaseOrderList() {
+  const { i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
+
+  const [orders, setOrders] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [warehouses, setWarehouses] = useState([]);
+  const [stockItems, setStockItems] = useState([]);
+  const [approvedComparisons, setApprovedComparisons] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [selectedPO, setSelectedPO] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'PurchaseOrder',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (po) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'PurchaseOrder',
+      entityId: po._id,
+      entityTitle: `PO ${po.purchaseOrderCode} (${po.supplierId?.name || 'Vendor'})`
+    });
+  };
+
+  const [formData, setFormData] = useState({
+    supplierId: '',
+    warehouseId: '',
+    comparisonId: '',
+    expectedDeliveryDate: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+    paymentTerms: 'Credit - 30 days after GRV',
+    notes: '',
+    items: [
+      {
+        stockItemId: '',
+        itemName: '',
+        quantity: 1,
+        multiplier: 1,
+        unitPrice: 100,
+        taxRate: 15
+      }
+    ]
+  });
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [poRes, supRes, whRes, itemsRes, vpcRes] = await Promise.allSettled([
+        procurementService.getPurchaseOrders(),
+        supplierCreditService.getSuppliers(),
+        inventoryService.getWarehouses(),
+        inventoryService.getStockItems({ limit: 200 }),
+        procurementService.getVendorPriceComparisons()
+      ]);
+
+      if (poRes.status === 'fulfilled') setOrders(poRes.value.data || []);
+      if (supRes.status === 'fulfilled') setSuppliers(supRes.value.data || []);
+      if (whRes.status === 'fulfilled') {
+        const whList = whRes.value.data || [];
+        setWarehouses(whList);
+        if (whList.length > 0 && !formData.warehouseId) {
+          setFormData((prev) => ({ ...prev, warehouseId: whList[0]._id }));
+        }
+      }
+      if (itemsRes.status === 'fulfilled') setStockItems(itemsRes.value.data || []);
+      if (vpcRes.status === 'fulfilled') {
+        const approved = (vpcRes.value.data || []).filter((v) => v.approvalStatus === 'approved');
+        setApprovedComparisons(approved);
+      }
+    } catch (err) {
+      console.error('Error fetching POs:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleAddItemRow = () => {
+    setFormData((prev) => ({
+      ...prev,
+      items: [
+        ...prev.items,
+        { stockItemId: '', itemName: '', quantity: 1, multiplier: 1, unitPrice: 100, taxRate: 15 }
+      ]
+    }));
+  };
+
+  const handleRemoveItemRow = (idx) => {
+    setFormData((prev) => ({
+      ...prev,
+      items: prev.items.filter((_, i) => i !== idx)
+    }));
+  };
+
+  const handleItemChange = (idx, field, value) => {
+    setFormData((prev) => {
+      const updated = [...prev.items];
+      updated[idx] = { ...updated[idx], [field]: value };
+      if (field === 'stockItemId') {
+        const found = stockItems.find((s) => s._id === value);
+        if (found) {
+          updated[idx].itemName = found.name;
+          updated[idx].multiplier = found.multiplier || 1;
+          updated[idx].unitPrice = found.unitCost || 0;
+        }
+      }
+      return { ...prev, items: updated };
+    });
+  };
+
+  // Calculations
+  const calculatedSubtotal = formData.items.reduce(
+    (sum, it) => sum + (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0),
+    0
+  );
+  const calculatedTax = formData.items.reduce((sum, it) => {
+    const itemSub = (Number(it.quantity) || 0) * (Number(it.unitPrice) || 0);
+    return sum + itemSub * ((Number(it.taxRate) || 0) / 100);
+  }, 0);
+  const calculatedTotal = calculatedSubtotal + calculatedTax;
+
+  const handleCreatePO = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+
+      if (!formData.supplierId) {
+        setErrorMsg('Please select a supplier');
+        setSaving(false);
+        return;
+      }
+
+      await procurementService.createPurchaseOrder({
+        ...formData,
+        subtotal: calculatedSubtotal,
+        taxAmount: calculatedTax,
+        totalAmount: calculatedTotal
+      });
+
+      setSuccessMsg('Purchase Order generated successfully!');
+      setModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to create PO');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <ShoppingBag className="w-7 h-7 text-[#00ced1]" />
+            <span>{isAmharic ? 'የግዥ ትዕዛዞች (Purchase Orders - PO)' : 'Purchase Orders (PO)'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Binding legal commercial orders sent to vendors with line items, tax breakdowns, and payment terms.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Issue Purchase Order</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Messages */}
+      {successMsg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* PO Table */}
+      <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center text-xs text-slate-500">Loading purchase orders...</div>
+        ) : orders.length === 0 ? (
+          <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+            No purchase orders found. Click "Issue Purchase Order" to generate one.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                  <th className="pb-3 pl-1">PO Code</th>
+                  <th className="pb-3">Supplier</th>
+                  <th className="pb-3">Destination Warehouse</th>
+                  <th className="pb-3 text-right">Subtotal</th>
+                  <th className="pb-3 text-right">Tax (VAT/TOT)</th>
+                  <th className="pb-3 text-right">Total Order (ETB)</th>
+                  <th className="pb-3">Fulfillment Status</th>
+                  <th className="pb-3 text-right pr-1">Voucher</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                {orders.map((po) => (
+                  <tr key={po._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                    <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
+                      {po.purchaseOrderCode}
+                      <span className="block text-[10px] text-slate-400 font-normal">
+                        {new Date(po.createdAt).toLocaleDateString()}
+                      </span>
+                    </td>
+
+                    <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                      {po.supplierId?.name || 'Vendor'}
+                    </td>
+
+                    <td className="py-3.5 text-slate-600 dark:text-slate-400">{po.warehouseId?.name || 'Store'}</td>
+
+                    <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                      ETB {Number(po.subtotal || 0).toLocaleString()}
+                    </td>
+
+                    <td className="py-3.5 text-right font-mono text-slate-500">
+                      ETB {Number(po.taxAmount || 0).toLocaleString()}
+                    </td>
+
+                    <td className="py-3.5 text-right font-mono font-bold text-[#00ced1]">
+                      ETB {Number(po.totalAmount || 0).toLocaleString()}
+                    </td>
+
+                    <td className="py-3.5">
+                      <span
+                        className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                          po.status === 'fully_received'
+                            ? 'bg-emerald-500/15 text-emerald-400'
+                            : po.status === 'partially_received'
+                            ? 'bg-amber-500/15 text-amber-500'
+                            : 'bg-sky-500/15 text-sky-400'
+                        }`}
+                      >
+                        {po.status?.replace('_', ' ') || 'sent'}
+                      </span>
+                    </td>
+
+                    <td className="py-3.5 pr-1 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEvidence(po)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 transition-colors cursor-pointer"
+                          title="Evidence & Notes"
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSelectedPO(po)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 transition-colors cursor-pointer"
+                          title="Print Purchase Order"
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal: Create PO */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <ShoppingBag className="w-5 h-5 text-[#00ced1]" />
+                <span>Issue Purchase Order (PO)</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreatePO} className="p-6 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold mb-1">Supplier *</label>
+                  <select
+                    required
+                    value={formData.supplierId}
+                    onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">Select Supplier...</option>
+                    {suppliers.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} ({s.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Destination Warehouse *</label>
+                  <select
+                    required
+                    value={formData.warehouseId}
+                    onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    {warehouses.map((w) => (
+                      <option key={w._id} value={w._id}>
+                        {w.name} ({w.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Expected Delivery Date</label>
+                  <input
+                    type="date"
+                    value={formData.expectedDeliveryDate}
+                    onChange={(e) => setFormData({ ...formData, expectedDeliveryDate: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">Payment Terms</label>
+                  <input
+                    type="text"
+                    value={formData.paymentTerms}
+                    onChange={(e) => setFormData({ ...formData, paymentTerms: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              {/* Items Section */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">Purchase Order Line Items</span>
+                  <button
+                    type="button"
+                    onClick={handleAddItemRow}
+                    className="text-xs text-[#00ced1] hover:underline font-bold"
+                  >
+                    + Add Item
+                  </button>
+                </div>
+
+                {formData.items.map((row, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <select
+                        value={row.stockItemId}
+                        onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
+                        className="flex-1 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                      >
+                        <option value="">Select Catalog Item...</option>
+                        {stockItems.map((it) => (
+                          <option key={it._id} value={it._id}>
+                            {it.name} ({it.code}) - {it.unit}
+                          </option>
+                        ))}
+                      </select>
+
+                      {formData.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItemRow(idx)}
+                          className="ml-3 text-rose-400 hover:text-rose-300 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Quantity</label>
+                        <input
+                          type="number"
+                          min="0.1"
+                          step="any"
+                          required
+                          value={row.quantity}
+                          onChange={(e) => handleItemChange(idx, 'quantity', Number(e.target.value))}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Unit Price (ETB)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          required
+                          value={row.unitPrice}
+                          onChange={(e) => handleItemChange(idx, 'unitPrice', Number(e.target.value))}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Tax Rate (%)</label>
+                        <select
+                          value={row.taxRate}
+                          onChange={(e) => handleItemChange(idx, 'taxRate', Number(e.target.value))}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
+                        >
+                          <option value={15}>15% (VAT)</option>
+                          <option value={2}>2% (TOT Services)</option>
+                          <option value={10}>10% (TOT Goods)</option>
+                          <option value={0}>0% (Tax Exempt)</option>
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Order Totals Summary */}
+              <div className="p-4 rounded-2xl bg-[#00ced1]/5 border border-[#00ced1]/20 space-y-1.5 text-xs">
+                <div className="flex justify-between text-slate-500">
+                  <span>Subtotal:</span>
+                  <span className="font-mono">ETB {calculatedSubtotal.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between text-slate-500">
+                  <span>Tax Amount:</span>
+                  <span className="font-mono">ETB {calculatedTax.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-white pt-2 border-t border-[#00ced1]/20">
+                  <span>Total Order Amount:</span>
+                  <span className="font-mono text-[#00ced1]">ETB {calculatedTotal.toLocaleString()}</span>
+                </div>
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Issuing PO...' : 'Issue Purchase Order'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* PO Printable Voucher */}
+      {selectedPO && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-xl bg-white text-slate-900 rounded-3xl p-6 shadow-2xl space-y-4 text-xs font-sans">
+            <div className="flex items-center justify-between border-b pb-3">
+              <div>
+                <h3 className="text-base font-black text-[#009b9e]">VECTOR ADVERT PLC</h3>
+                <span className="text-[11px] font-bold text-slate-500 uppercase">OFFICIAL PURCHASE ORDER (PO)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedPO(null)}
+                className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer text-slate-400"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 text-[11px]">
+              <div>
+                <span className="text-slate-400 block">PO Number:</span>
+                <span className="font-mono font-bold text-slate-900">{selectedPO.purchaseOrderCode}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block">Date Issued:</span>
+                <span className="font-mono font-bold text-slate-900">
+                  {new Date(selectedPO.createdAt).toLocaleDateString()}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">Vendor:</span>
+                <span className="font-bold text-slate-900">{selectedPO.supplierId?.name}</span>
+                <span className="text-[10px] text-slate-500 block">{selectedPO.supplierId?.phone}</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-400 block">Payment Terms:</span>
+                <span className="font-bold text-slate-900">{selectedPO.paymentTerms}</span>
+              </div>
+            </div>
+
+            <table className="w-full text-left text-xs border border-slate-200 mt-2">
+              <thead className="bg-slate-100 text-slate-700">
+                <tr>
+                  <th className="p-2 border-b">Item</th>
+                  <th className="p-2 border-b text-right">Qty</th>
+                  <th className="p-2 border-b text-right">Unit Price</th>
+                  <th className="p-2 border-b text-right">Total</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {selectedPO.items?.map((it, idx) => (
+                  <tr key={idx}>
+                    <td className="p-2 font-medium">{it.stockItemId?.name || it.itemName || 'Item'}</td>
+                    <td className="p-2 text-right font-mono font-bold">{it.quantity}</td>
+                    <td className="p-2 text-right font-mono">ETB {Number(it.unitPrice || 0).toFixed(2)}</td>
+                    <td className="p-2 text-right font-mono font-bold">
+                      ETB {Number(it.totalPrice || it.quantity * it.unitPrice).toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="flex justify-end pt-2 text-xs font-mono font-bold">
+              Total Order Amount: ETB {Number(selectedPO.totalAmount || 0).toLocaleString()}
+            </div>
+
+            <div className="pt-4 border-t flex items-center justify-between">
+              <div className="text-[10px] text-slate-400">Authorized Procurement Signature: _________________</div>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors"
+              >
+                Print PO
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
+      />
+    </div>
+  );
+}

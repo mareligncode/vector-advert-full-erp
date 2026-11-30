@@ -1,0 +1,94 @@
+import api from './api';
+
+export const STOCK_CATEGORIES = [
+  { value: 'Printing Media', label: 'Printing Media (Vinyl, Flex, Canvas, Mesh)' },
+  { value: 'Inks & Solvents', label: 'Inks & Solvents (Eco-solvent, UV, Sublimation)' },
+  { value: 'Rigid Sheets', label: 'Rigid Sheets (Acrylic, Foam board, Forex, Alucobond)' },
+  { value: 'Metals & Profiles', label: 'Metals & Profiles (Aluminum, Iron, Galvanized, Steel)' },
+  { value: 'Lighting & Electronics', label: 'Lighting & Electronics (LED modules, Power supplies, Neon)' },
+  { value: 'Adhesives & Tapes', label: 'Adhesives & Tapes (Double-sided, Silicon, Transfer tape)' },
+  { value: 'Display Hardware', label: 'Display Hardware (Roll-ups, X-banners, Snap frames)' },
+  { value: 'Paints & Finishing', label: 'Paints & Finishing (Spray paint, Primers, Clear coats)' },
+  { value: 'Fasteners & Accessories', label: 'Fasteners & Accessories (Screws, Rivets, Spacers)' },
+  { value: 'Workshop Tools', label: 'Workshop Tools & Consumables' },
+  { value: 'Office Supplies', label: 'Office Supplies & Stationery' },
+  { value: 'General Inventory', label: 'General Inventory' }
+];
+
+export const ITEM_TYPES = [
+  { value: 'inventory', label: 'Inventory (Raw Material / Finished Good)' },
+  { value: 'consumable', label: 'Consumable' },
+  { value: 'asset', label: 'Fixed Asset / Tool' },
+  { value: 'service', label: 'Subcontracted Service' }
+];
+
+export const UNIT_TYPES = [
+  'roll',
+  'sheet',
+  'meter',
+  'sqm',
+  'liter',
+  'kg',
+  'piece',
+  'box',
+  'pack',
+  'set',
+  'bottle',
+  'can'
+];
+
+export const inventoryService = {
+  // Stock Items
+  getStockItems: async (params = {}) => (await api.get('/inventory/items', { params })).data,
+  getStockItemById: async (id) => (await api.get(`/inventory/items/${id}`)).data,
+  createStockItem: async (data) => (await api.post('/inventory/items', data)).data,
+  updateStockItem: async (id, data) => (await api.put(`/inventory/items/${id}`, data)).data,
+  deleteStockItem: async (id) => (await api.delete(`/inventory/items/${id}`)).data,
+
+  // Stock Balances & Movements
+  getStockBalances: async (params = {}) => (await api.get('/inventory/balances', { params })).data,
+  getStockMovements: async (params = {}) => (await api.get('/inventory/movements', { params })).data,
+
+  // Warehouses & Locations
+  getWarehouses: async (params = {}) => (await api.get('/inventory/warehouses', { params })).data,
+  createWarehouse: async (data) => (await api.post('/inventory/warehouses', data)).data,
+  updateWarehouse: async (id, data) => (await api.put(`/inventory/warehouses/${id}`, data)).data,
+  deleteWarehouse: async (id) => (await api.delete(`/inventory/warehouses/${id}`)).data,
+
+  getLocations: async (params = {}) => (await api.get('/inventory/locations', { params })).data,
+  createLocation: async (data) => (await api.post('/inventory/locations', data)).data,
+  updateLocation: async (id, data) => (await api.put(`/inventory/locations/${id}`, data)).data,
+
+  // Units of Measure
+  getUnitsOfMeasure: async (params = {}) => (await api.get('/inventory/units', { params })).data,
+  createUnitOfMeasure: async (data) => (await api.post('/inventory/units', data)).data,
+
+  // Adjustments & Transfers
+  getStockAdjustments: async (params = {}) => (await api.get('/inventory/adjustments', { params })).data,
+  createStockAdjustment: async (data) => (await api.post('/inventory/adjustments', data)).data,
+  approveStockAdjustment: async (id) => (await api.put(`/inventory/adjustments/${id}/approve`)).data,
+  rejectStockAdjustment: async (id, data = {}) => (await api.put(`/inventory/adjustments/${id}/reject`, data)).data,
+
+  getStockTransfers: async (params = {}) => (await api.get('/inventory/transfers', { params })).data,
+  createStockTransfer: async (data) => (await api.post('/inventory/transfers', data)).data,
+  receiveStockTransfer: async (id, data = {}) => (await api.put(`/inventory/transfers/${id}/receive`, data)).data,
+
+  // Stock Counts & Audits
+  getStockCounts: async (params = {}) => (await api.get('/inventory/counts', { params })).data,
+  createStockCount: async (data) => (await api.post('/inventory/counts', data)).data,
+  reconcileStockCount: async (id, data = {}) => (await api.put(`/inventory/counts/${id}/reconcile`, data)).data,
+
+  // Asset Management
+  getAssets: async (params = {}) => (await api.get('/inventory/assets', { params })).data,
+  getAssetById: async (id) => (await api.get(`/inventory/assets/${id}`)).data,
+  createAsset: async (data) => (await api.post('/inventory/assets', data)).data,
+  updateAsset: async (id, data) => (await api.put(`/inventory/assets/${id}`, data)).data,
+  getAssetMaintenances: async (params = {}) => (await api.get('/inventory/assets/maintenance/list', { params })).data,
+  createAssetMaintenance: async (data) => (await api.post('/inventory/assets/maintenance', data)).data,
+
+  // End of Day Reports
+  getEndOfDayReports: async (params = {}) => (await api.get('/inventory/eod-reports', { params })).data,
+  generateEndOfDayReport: async (data) => (await api.post('/inventory/eod-reports', data)).data
+};
+
+export default inventoryService;

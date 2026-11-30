@@ -1,0 +1,183 @@
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Activity,
+  Search,
+  Filter,
+  RefreshCw,
+  ArrowUpRight,
+  ArrowDownLeft,
+  Warehouse,
+  Boxes
+} from 'lucide-react';
+import inventoryService from '../../services/inventoryService';
+
+export default function StockMovementsList() {
+  const { i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
+
+  const [movements, setMovements] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [movementTypeFilter, setMovementTypeFilter] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const fetchMovements = async () => {
+    try {
+      setLoading(true);
+      const params = {};
+      if (movementTypeFilter) params.movementType = movementTypeFilter;
+      const res = await inventoryService.getStockMovements(params);
+      setMovements(res.data || []);
+    } catch (err) {
+      console.error('Error fetching movements:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchMovements();
+  }, [movementTypeFilter]);
+
+  const filteredMovements = movements.filter((m) => {
+    if (!searchTerm) return true;
+    const term = searchTerm.toLowerCase();
+    const itemName = m.stockItemId?.name?.toLowerCase() || '';
+    const itemCode = m.stockItemId?.code?.toLowerCase() || '';
+    const refCode = m.referenceCode?.toLowerCase() || '';
+    return itemName.includes(term) || itemCode.includes(term) || refCode.includes(term);
+  });
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <Activity className="w-7 h-7 text-[#00ced1]" />
+            <span>{isAmharic ? 'የእቃዎች እንቅስቃሴ መዝገብ (Movement Ledger)' : 'Stock Movement Ledger & Audit Trail'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Complete immutable ledger of all inbound GRVs, outbound SIVs, adjustments, transfers, and write-offs.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchMovements}
+            disabled={loading}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
+            title="Refresh"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col sm:flex-row items-center gap-3">
+        <div className="flex-1 w-full relative">
+          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            type="text"
+            placeholder={isAmharic ? 'በማጣቀሻ ኮድ ወይም በእቃ ስም ፈልግ...' : 'Search by reference code or item name...'}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#00ced1]"
+          />
+        </div>
+
+        <div className="w-full sm:w-64">
+          <select
+            value={movementTypeFilter}
+            onChange={(e) => setMovementTypeFilter(e.target.value)}
+            className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
+          >
+            <option value="">All Movement Types</option>
+            <option value="grv">GRV (Goods Received Receipt)</option>
+            <option value="siv">SIV (Store Issue Voucher)</option>
+            <option value="transfer_in">Transfer In</option>
+            <option value="transfer_out">Transfer Out</option>
+            <option value="adjustment">Stock Adjustment</option>
+            <option value="return">Staff / Supplier Return</option>
+            <option value="waste">Scrap &amp; Waste Write-off</option>
+            <option value="count">Count Reconciliation</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Ledger Table */}
+      <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        {loading ? (
+          <div className="py-16 text-center text-xs text-slate-500">Loading ledger audit records...</div>
+        ) : filteredMovements.length === 0 ? (
+          <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+            No stock movements found matching filter.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                  <th className="pb-3 pl-1">Timestamp</th>
+                  <th className="pb-3">Type</th>
+                  <th className="pb-3">Reference Code</th>
+                  <th className="pb-3">Stock Item</th>
+                  <th className="pb-3">Warehouse</th>
+                  <th className="pb-3 text-right">Delta Quantity</th>
+                  <th className="pb-3 text-right pr-1">MAC Snapshot</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                {filteredMovements.map((m) => {
+                  const isPositive = Number(m.quantityDelta || 0) > 0;
+                  return (
+                    <tr key={m._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                      <td className="py-3.5 pl-1 font-mono text-slate-500 text-[11px]">
+                        {new Date(m.createdAt).toLocaleString()}
+                      </td>
+
+                      <td className="py-3.5">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md font-bold text-[10px] uppercase font-mono ${
+                            isPositive
+                              ? 'bg-emerald-500/15 text-emerald-400'
+                              : 'bg-rose-500/15 text-rose-400'
+                          }`}
+                        >
+                          {m.movementType}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 font-mono font-bold text-[#00ced1]">{m.referenceCode || 'N/A'}</td>
+
+                      <td className="py-3.5 font-medium text-slate-800 dark:text-slate-200">
+                        {m.stockItemId?.name || 'Stock Item'}
+                        <span className="block text-[10px] text-slate-400 font-mono">
+                          {m.stockItemId?.code || ''}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-400">{m.warehouseId?.name || 'Store'}</td>
+
+                      <td className="py-3.5 text-right font-mono font-bold">
+                        <span className={isPositive ? 'text-emerald-400' : 'text-rose-400'}>
+                          {isPositive ? `+${m.quantityDelta}` : m.quantityDelta}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 pr-1 text-right font-mono text-slate-700 dark:text-slate-300">
+                        ETB {Number(m.movingAverageCostPerBaseUnit || m.unitCost || 0).toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

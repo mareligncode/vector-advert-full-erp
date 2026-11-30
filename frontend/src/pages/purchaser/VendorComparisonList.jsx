@@ -1,0 +1,471 @@
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Scale,
+  Plus,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  Award,
+  FileText,
+  DollarSign,
+  Building2,
+  ExternalLink,
+  Paperclip
+} from 'lucide-react';
+import procurementService from '../../services/procurementService';
+import supplierCreditService from '../../services/supplierCreditService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+
+export default function VendorComparisonList() {
+  const { i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
+
+  const [comparisons, setComparisons] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [approvedPRs, setApprovedPRs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'VendorPriceComparison',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (vpc) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'VendorPriceComparison',
+      entityId: vpc._id,
+      entityTitle: `VPC ${vpc.comparisonCode} (PR: ${vpc.purchaseRequestId?.requestCode || 'Requisition'})`
+    });
+  };
+
+  // Form State for 3-way proforma comparison
+  const [formData, setFormData] = useState({
+    purchaseRequestId: '',
+    selectedSupplierId: '',
+    selectionReason: '',
+    quotes: [
+      { supplierId: '', quotedUnitPrice: 0, quotedTotal: 0, deliveryDays: 3, paymentTerms: 'Credit - 30 days' },
+      { supplierId: '', quotedUnitPrice: 0, quotedTotal: 0, deliveryDays: 5, paymentTerms: 'Cash on delivery' }
+    ]
+  });
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [vpcRes, supRes, prRes] = await Promise.allSettled([
+        procurementService.getVendorPriceComparisons(),
+        supplierCreditService.getSuppliers(),
+        procurementService.getPurchaseRequests({ approvalStatus: 'approved' })
+      ]);
+
+      if (vpcRes.status === 'fulfilled') setComparisons(vpcRes.value.data || []);
+      if (supRes.status === 'fulfilled') setSuppliers(supRes.value.data || []);
+      if (prRes.status === 'fulfilled') {
+        const prList = prRes.value.data || [];
+        setApprovedPRs(prList);
+        if (prList.length > 0 && !formData.purchaseRequestId) {
+          setFormData((prev) => ({ ...prev, purchaseRequestId: prList[0]._id }));
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching comparisons:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleApproveComparison = async (id, supplierId) => {
+    try {
+      setSaving(true);
+      await procurementService.approveVendorPriceComparison(id, {
+        selectedSupplierId: supplierId,
+        selectionReason: 'Approved as lowest competitive bid meeting required quality specifications'
+      });
+      setSuccessMsg('Comparison approved and winning vendor selected! Ready to generate PO.');
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to approve comparison');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleAddQuoteRow = () => {
+    setFormData((prev) => ({
+      ...prev,
+      quotes: [
+        ...prev.quotes,
+        { supplierId: '', quotedUnitPrice: 0, quotedTotal: 0, deliveryDays: 3, paymentTerms: 'Credit - 30 days' }
+      ]
+    }));
+  };
+
+  const handleQuoteChange = (idx, field, value) => {
+    setFormData((prev) => {
+      const updated = [...prev.quotes];
+      updated[idx] = { ...updated[idx], [field]: value };
+      return { ...prev, quotes: updated };
+    });
+  };
+
+  const handleCreateComparison = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+
+      const validQuotes = formData.quotes.filter((q) => q.supplierId);
+      if (validQuotes.length < 2) {
+        setErrorMsg('Please include at least 2 vendor quotations for comparison');
+        setSaving(false);
+        return;
+      }
+
+      await procurementService.createVendorPriceComparison({
+        ...formData,
+        quotes: validQuotes,
+        suppliers: validQuotes.map((q) => q.supplierId)
+      });
+
+      setSuccessMsg('Vendor quotation comparison sheet registered!');
+      setModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to save comparison');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <Scale className="w-7 h-7 text-purple-400" />
+            <span>{isAmharic ? 'የዋጋ ማወዳደሪያ ሰነዶች (3-Proforma Comparison)' : 'Vendor Price & Proforma Comparisons'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Perform structured 3-way vendor proforma comparisons, evaluate payment terms, and select the winning supplier.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-xs hover:opacity-95 shadow-md shadow-purple-500/20 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>New Quotation Comparison</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Messages */}
+      {successMsg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Comparisons Grid / List */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {loading ? (
+          <div className="col-span-2 py-16 text-center text-xs text-slate-500">
+            Loading quotation comparison sheets...
+          </div>
+        ) : comparisons.length === 0 ? (
+          <div className="col-span-2 py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+            No quotation comparison sheets recorded. Click "New Quotation Comparison" to create a 3-way evaluation.
+          </div>
+        ) : (
+          comparisons.map((vpc) => {
+            const isApproved = vpc.approvalStatus === 'approved';
+
+            return (
+              <div
+                key={vpc._id}
+                className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-4"
+              >
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="font-mono text-xs font-bold text-[#00ced1] block">{vpc.comparisonCode}</span>
+                    <span className="font-bold text-slate-900 dark:text-white text-sm">
+                      PR: {vpc.purchaseRequestId?.requestCode || 'Requisition'}
+                    </span>
+                    <span className="text-[11px] text-slate-400 block">{vpc.purchaseRequestId?.purpose}</span>
+                  </div>
+
+                  <span
+                    className={`px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
+                      isApproved ? 'bg-emerald-500/15 text-emerald-400' : 'bg-amber-500/15 text-amber-500'
+                    }`}
+                  >
+                    {vpc.approvalStatus}
+                  </span>
+                </div>
+
+                {/* Compared Quotes Table */}
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden text-xs">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-50 dark:bg-[#121c2e] text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="p-2">Vendor / Proforma</th>
+                        <th className="p-2 text-right">Quoted Total</th>
+                        <th className="p-2 text-right">Delivery Days</th>
+                        <th className="p-2 text-right">Terms</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                      {vpc.quotes?.map((q, idx) => {
+                        const isSelected =
+                          String(q.supplierId?._id || q.supplierId) === String(vpc.selectedSupplierId?._id || vpc.selectedSupplierId);
+
+                        return (
+                          <tr
+                            key={idx}
+                            className={
+                              isSelected ? 'bg-emerald-500/10 font-bold text-emerald-400' : 'text-slate-700 dark:text-slate-300'
+                            }
+                          >
+                            <td className="p-2 flex items-center gap-1.5">
+                              {isSelected && <Award className="w-3.5 h-3.5 text-emerald-400 shrink-0" />}
+                              <span>{q.supplierId?.name || 'Vendor'}</span>
+                            </td>
+                            <td className="p-2 text-right font-mono">
+                              ETB {Number(q.quotedTotal || 0).toLocaleString()}
+                            </td>
+                            <td className="p-2 text-right font-mono">{q.deliveryDays || 3} days</td>
+                            <td className="p-2 text-right text-[11px] text-slate-500">{q.paymentTerms || 'Credit'}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Winning Justification & Actions */}
+                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="text-[11px] text-slate-500">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">Justification: </span>
+                    {vpc.selectionReason || 'Awaiting selection justification'}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEvidence(vpc)}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                      title="Proformas & Notes"
+                    >
+                      <Paperclip className="w-3.5 h-3.5" />
+                    </button>
+
+                    {!isApproved && vpc.quotes?.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleApproveComparison(vpc._id, vpc.quotes[0]?.supplierId?._id || vpc.quotes[0]?.supplierId)}
+                        disabled={saving}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-colors shrink-0 cursor-pointer"
+                      >
+                        Approve &amp; Select
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Modal: New Comparison */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Scale className="w-5 h-5 text-purple-400" />
+                <span>Create 3-Proforma Quotation Comparison</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreateComparison} className="p-6 overflow-y-auto space-y-4 text-xs">
+              <div>
+                <label className="block font-semibold mb-1">Target Purchase Request *</label>
+                <select
+                  required
+                  value={formData.purchaseRequestId}
+                  onChange={(e) => setFormData({ ...formData, purchaseRequestId: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                >
+                  {approvedPRs.map((pr) => (
+                    <option key={pr._id} value={pr._id}>
+                      {pr.requestCode} - {pr.purpose} ({pr.items?.length || 1} items)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Vendor Quotes Rows */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    Vendor Quotations (At least 2 proformas required)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleAddQuoteRow}
+                    className="text-xs text-purple-400 hover:underline font-bold"
+                  >
+                    + Add Vendor Proforma
+                  </button>
+                </div>
+
+                {formData.quotes.map((q, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2.5"
+                  >
+                    <div className="font-bold text-slate-700 dark:text-slate-300">Vendor Proforma #{idx + 1}</div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Supplier</label>
+                        <select
+                          required
+                          value={q.supplierId}
+                          onChange={(e) => handleQuoteChange(idx, 'supplierId', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="">Select Supplier...</option>
+                          {suppliers.map((s) => (
+                            <option key={s._id} value={s._id}>
+                              {s.name} ({s.code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Quoted Total Amount (ETB)</label>
+                        <input
+                          type="number"
+                          step="any"
+                          required
+                          value={q.quotedTotal}
+                          onChange={(e) => handleQuoteChange(idx, 'quotedTotal', Number(e.target.value))}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Delivery Time (Days)</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={q.deliveryDays}
+                          onChange={(e) => handleQuoteChange(idx, 'deliveryDays', Number(e.target.value))}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Payment Terms</label>
+                        <input
+                          type="text"
+                          value={q.paymentTerms}
+                          onChange={(e) => handleQuoteChange(idx, 'paymentTerms', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">Recommended Winning Supplier Justification</label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="e.g. Supplier offered lowest price with 30 days credit terms and immediate delivery..."
+                  value={formData.selectionReason}
+                  onChange={(e) => setFormData({ ...formData, selectionReason: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 resize-none"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? 'Saving...' : 'Register Quotation Sheet'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
+      />
+    </div>
+  );
+}

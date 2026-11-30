@@ -52,6 +52,30 @@ import FollowUpList from './pages/front-desk/FollowUpList';
 import SiteSurveyList from './pages/front-desk/SiteSurveyList';
 import ClientOrderList from './pages/front-desk/ClientOrderList';
 
+// Store Subsystem Pages (Module 06)
+import StoreLayout from './pages/store/StoreLayout';
+import StoreDashboard from './pages/store/StoreDashboard';
+import StockItemList from './pages/store/StockItemList';
+import StockBalanceList from './pages/store/StockBalanceList';
+import StaffRequisitionList from './pages/store/StaffRequisitionList';
+import StoreIssueVoucherList from './pages/store/StoreIssueVoucherList';
+import StoreGRVAcceptanceList from './pages/store/StoreGRVAcceptanceList';
+import StockMovementsList from './pages/store/StockMovementsList';
+import StockOperations from './pages/store/StockOperations';
+import WarehouseList from './pages/store/WarehouseList';
+import StoreReports from './pages/store/StoreReports';
+
+// Purchaser Subsystem Pages (Module 07)
+import PurchaserLayout from './pages/purchaser/PurchaserLayout';
+import PurchaserDashboard from './pages/purchaser/PurchaserDashboard';
+import PurchaseRequestList from './pages/purchaser/PurchaseRequestList';
+import ProcurementAssignmentList from './pages/purchaser/ProcurementAssignmentList';
+import VendorComparisonList from './pages/purchaser/VendorComparisonList';
+import PurchaseOrderList from './pages/purchaser/PurchaseOrderList';
+import PurchaserGRVList from './pages/purchaser/PurchaserGRVList';
+import PurchaserAuctionList from './pages/purchaser/PurchaserAuctionList';
+import SupplierCreditList from './pages/purchaser/SupplierCreditList';
+
 export default function App() {
   const [pausedMessage, setPausedMessage] = useState(null);
 
@@ -257,8 +281,54 @@ export default function App() {
                       <Route path="orders" element={<ClientOrderList />} />
                     </Route>
 
-                    {/* Protected ERP Modules Routes (Modules 03 - 12) */}
-                    {ERP_MODULES.filter((m) => m.path !== '/hr' && m.path !== '/front-desk').map((mod) => (
+                    {/* Protected Store Subsystem Routes (Module 06) */}
+                    <Route
+                      path="/store"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.store}>
+                          <StoreLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<StoreDashboard />} />
+                      <Route path="items" element={<StockItemList />} />
+                      <Route path="balances" element={<StockBalanceList />} />
+                      <Route path="requests" element={<StaffRequisitionList />} />
+                      <Route path="siv" element={<StoreIssueVoucherList />} />
+                      <Route path="grv-receipts" element={<StoreGRVAcceptanceList />} />
+                      <Route path="movements" element={<StockMovementsList />} />
+                      <Route path="operations" element={<StockOperations />} />
+                      <Route path="warehouses" element={<WarehouseList />} />
+                      <Route path="reports" element={<StoreReports />} />
+                    </Route>
+
+                    {/* Protected Purchaser Subsystem Routes (Module 07) */}
+                    <Route
+                      path="/purchaser"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.purchaser}>
+                          <PurchaserLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<PurchaserDashboard />} />
+                      <Route path="requests" element={<PurchaseRequestList />} />
+                      <Route path="assignments" element={<ProcurementAssignmentList />} />
+                      <Route path="comparisons" element={<VendorComparisonList />} />
+                      <Route path="orders" element={<PurchaseOrderList />} />
+                      <Route path="grv" element={<PurchaserGRVList />} />
+                      <Route path="auctions" element={<PurchaserAuctionList />} />
+                      <Route path="suppliers" element={<SupplierCreditList />} />
+                    </Route>
+
+                    {/* Protected ERP Modules Routes (Remaining in development) */}
+                    {ERP_MODULES.filter(
+                      (m) =>
+                        m.path !== '/hr' &&
+                        m.path !== '/front-desk' &&
+                        m.path !== '/store' &&
+                        m.path !== '/purchaser'
+                    ).map((mod) => (
                       <React.Fragment key={mod.id}>
                         <Route
                           path={mod.path}

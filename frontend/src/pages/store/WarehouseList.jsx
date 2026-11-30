@@ -1,0 +1,419 @@
+import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Warehouse,
+  Plus,
+  Search,
+  RefreshCw,
+  Building2,
+  Layers,
+  MapPin,
+  CheckCircle2,
+  AlertCircle,
+  X,
+  Edit2
+} from 'lucide-react';
+import inventoryService from '../../services/inventoryService';
+
+export default function WarehouseList() {
+  const { i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
+
+  const [warehouses, setWarehouses] = useState([]);
+  const [locations, setLocations] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [isLocationModal, setIsLocationModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  const [warehouseForm, setWarehouseForm] = useState({
+    name: '',
+    code: '',
+    warehouseType: 'workshop',
+    address: 'Bole Subcity, Vector Advertising Workshop'
+  });
+
+  const [locationForm, setLocationForm] = useState({
+    warehouseId: '',
+    name: '',
+    aisle: 'A1',
+    rack: 'R1',
+    shelf: 'S1',
+    bin: 'B1'
+  });
+
+  const fetchData = async () => {
+    try {
+      setLoading(true);
+      const [whRes, locRes] = await Promise.allSettled([
+        inventoryService.getWarehouses(),
+        inventoryService.getLocations()
+      ]);
+
+      if (whRes.status === 'fulfilled') {
+        const whs = whRes.value.data || [];
+        setWarehouses(whs);
+        if (whs.length > 0 && !locationForm.warehouseId) {
+          setLocationForm((prev) => ({ ...prev, warehouseId: whs[0]._id }));
+        }
+      }
+      if (locRes.status === 'fulfilled') setLocations(locRes.value.data || []);
+    } catch (err) {
+      console.error('Error fetching warehouses:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const handleCreateWarehouse = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      await inventoryService.createWarehouse(warehouseForm);
+      setSuccessMsg('Warehouse registered successfully!');
+      setModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to create warehouse');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateLocation = async (e) => {
+    e.preventDefault();
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      await inventoryService.createLocation(locationForm);
+      setSuccessMsg('Shelf/Bin location registered!');
+      setModalOpen(false);
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to create shelf/bin');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
+        <div>
+          <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
+            <Warehouse className="w-7 h-7 text-[#00ced1]" />
+            <span>{isAmharic ? 'መጋዘኖችና መደርደሪያዎች (Warehouses & Locations)' : 'Warehouses & Storage Locations'}</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+            Manage multi-site advertising warehouses, workshops, showroom stores, and bin/shelf layouts.
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={fetchData}
+            disabled={loading}
+            className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsLocationModal(false);
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>Add Warehouse</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setIsLocationModal(true);
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#00ced1]/40 text-[#00ced1] font-bold text-xs hover:bg-[#00ced1]/10 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Shelf / Bin</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Notifications */}
+      {successMsg && (
+        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{successMsg}</span>
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      {/* Warehouses Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {warehouses.map((wh) => {
+          const locsForWh = locations.filter((l) => String(l.warehouseId?._id || l.warehouseId) === String(wh._id));
+          return (
+            <div
+              key={wh._id}
+              className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col justify-between space-y-4"
+            >
+              <div>
+                <div className="flex items-center justify-between">
+                  <span className="font-mono text-xs font-bold text-[#00ced1] uppercase">{wh.code}</span>
+                  <span className="px-2 py-0.5 rounded-md bg-[#00ced1]/10 text-[#00ced1] text-[10px] font-bold uppercase">
+                    {wh.warehouseType || 'Workshop'}
+                  </span>
+                </div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white mt-1">{wh.name}</h3>
+                <p className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  <span>{wh.address || 'Vector Facility'}</span>
+                </p>
+              </div>
+
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-xs">
+                <span className="text-slate-500">{locsForWh.length} Storage Bins</span>
+                <span className="font-semibold text-emerald-400">Active</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Locations Table */}
+      <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
+          <Layers className="w-4 h-4 text-[#00ced1]" />
+          <span>Storage Aisles, Shelves &amp; Bins</span>
+        </h3>
+        {loading ? (
+          <div className="py-8 text-center text-xs text-slate-500">Loading locations...</div>
+        ) : locations.length === 0 ? (
+          <div className="py-8 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
+            No shelf/bin locations configured yet. Click "Add Shelf / Bin" to create one.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                  <th className="pb-3 pl-1">Bin / Location Name</th>
+                  <th className="pb-3">Warehouse</th>
+                  <th className="pb-3">Aisle</th>
+                  <th className="pb-3">Rack</th>
+                  <th className="pb-3">Shelf</th>
+                  <th className="pb-3 text-right pr-1">Bin ID</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
+                {locations.map((loc) => (
+                  <tr key={loc._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                    <td className="py-3 pl-1 font-semibold text-slate-800 dark:text-slate-200">{loc.name}</td>
+                    <td className="py-3 text-slate-600 dark:text-slate-400 font-medium">
+                      {loc.warehouseId?.name || 'Store'}
+                    </td>
+                    <td className="py-3 font-mono text-slate-500">{loc.aisle || '-'}</td>
+                    <td className="py-3 font-mono text-slate-500">{loc.rack || '-'}</td>
+                    <td className="py-3 font-mono text-slate-500">{loc.shelf || '-'}</td>
+                    <td className="py-3 pr-1 text-right font-mono font-bold text-[#00ced1]">{loc.bin || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modal: Add Warehouse or Add Location */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                {isLocationModal ? 'Register Storage Shelf / Bin' : 'Register New Warehouse'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {!isLocationModal ? (
+              <form onSubmit={handleCreateWarehouse} className="space-y-4">
+                <div>
+                  <label className="block font-semibold mb-1">Warehouse Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Main Advertising Raw Store"
+                    value={warehouseForm.name}
+                    onChange={(e) => setWarehouseForm({ ...warehouseForm, name: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Code</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. WH-MAIN"
+                      value={warehouseForm.code}
+                      onChange={(e) => setWarehouseForm({ ...warehouseForm, code: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Type</label>
+                    <select
+                      value={warehouseForm.warehouseType}
+                      onChange={(e) => setWarehouseForm({ ...warehouseForm, warehouseType: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                    >
+                      <option value="workshop">Workshop Store</option>
+                      <option value="raw_materials">Raw Materials</option>
+                      <option value="finished_goods">Finished Signage</option>
+                      <option value="scrap">Scrap Yard</option>
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Location Address</label>
+                  <input
+                    type="text"
+                    value={warehouseForm.address}
+                    onChange={(e) => setWarehouseForm({ ...warehouseForm, address: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div className="flex justify-end gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold cursor-pointer"
+                  >
+                    {saving ? 'Saving...' : 'Create Warehouse'}
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleCreateLocation} className="space-y-4">
+                <div>
+                  <label className="block font-semibold mb-1">Warehouse *</label>
+                  <select
+                    value={locationForm.warehouseId}
+                    onChange={(e) => setLocationForm({ ...locationForm, warehouseId: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  >
+                    {warehouses.map((w) => (
+                      <option key={w._id} value={w._id}>
+                        {w.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Location / Bin Name *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Vinyl Roll Rack A-01"
+                    value={locationForm.name}
+                    onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  <div>
+                    <label className="block font-medium mb-1">Aisle</label>
+                    <input
+                      type="text"
+                      value={locationForm.aisle}
+                      onChange={(e) => setLocationForm({ ...locationForm, aisle: e.target.value })}
+                      className="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">Rack</label>
+                    <input
+                      type="text"
+                      value={locationForm.rack}
+                      onChange={(e) => setLocationForm({ ...locationForm, rack: e.target.value })}
+                      className="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">Shelf</label>
+                    <input
+                      type="text"
+                      value={locationForm.shelf}
+                      onChange={(e) => setLocationForm({ ...locationForm, shelf: e.target.value })}
+                      className="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">Bin</label>
+                    <input
+                      type="text"
+                      value={locationForm.bin}
+                      onChange={(e) => setLocationForm({ ...locationForm, bin: e.target.value })}
+                      className="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold cursor-pointer"
+                  >
+                    {saving ? 'Saving...' : 'Create Location'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
