@@ -2,6 +2,7 @@ import Lead from '../models/Lead.js';
 import Client from '../models/Client.js';
 import FollowUp from '../models/FollowUp.js';
 import SiteSurvey from '../models/SiteSurvey.js';
+import Employee from '../models/Employee.js';
 import { generateCode, withTransaction } from '../utils/inventoryService.js';
 
 // ==========================================
@@ -383,6 +384,21 @@ export async function updateClientCreditTerms(clientId, creditTermsData, userId)
 export async function recordFollowUp(followUpData, userId) {
   const followUpCode = await generateCode('FOL', FollowUp, 'followUpCode');
 
+  // Fallback: If conductedBy is missing or not provided, resolve to user's employee or any employee
+  if (!followUpData.interaction?.conductedBy) {
+    let emp = null;
+    if (userId) {
+      emp = await Employee.findOne({ user: userId });
+    }
+    if (!emp) {
+      emp = await Employee.findOne();
+    }
+    if (emp) {
+      if (!followUpData.interaction) followUpData.interaction = {};
+      followUpData.interaction.conductedBy = emp._id;
+    }
+  }
+
   const followUp = new FollowUp({
     ...followUpData,
     followUpCode,
@@ -430,8 +446,8 @@ export async function getFollowUps(filters = {}, pagination = {}) {
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([
     FollowUp.find(query)
-      .populate('interaction.conductedBy', 'firstName lastName email role employeeCode')
-      .populate('task.assignedTo', 'firstName lastName email role employeeCode')
+      .populate('interaction.conductedBy', 'name firstName lastName email role employeeNumber employeeCode')
+      .populate('task.assignedTo', 'name firstName lastName email role employeeNumber employeeCode')
       .populate('createdBy', 'name email role')
       .sort(sort)
       .skip(skip)

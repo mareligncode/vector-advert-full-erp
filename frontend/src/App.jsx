@@ -6,6 +6,13 @@ import { SidebarProvider } from './context/SidebarContext';
 import Navbar from './components/Navbar';
 import Sidebar, { ERP_MODULES } from './components/Sidebar';
 import ProtectedRoute from './components/ProtectedRoute';
+import {
+  CAN_REGISTER_ROLES,
+  MANAGEMENT_ROLES,
+  HR_ADMIN_ROLES,
+  ROLES,
+  MODULE_ALLOWED_ROLES
+} from './utils/rbac';
 
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
@@ -35,6 +42,15 @@ import PlanList from './pages/hr/plans/PlanList';
 
 // Public Career & Talent Application Page
 import PublicCareersPage from './pages/public/PublicCareersPage';
+
+// Front Desk Subsystem Pages (Module 02)
+import FrontDeskLayout from './pages/front-desk/FrontDeskLayout';
+import FrontDeskDashboard from './pages/front-desk/FrontDeskDashboard';
+import LeadList from './pages/front-desk/LeadList';
+import ClientList from './pages/front-desk/ClientList';
+import FollowUpList from './pages/front-desk/FollowUpList';
+import SiteSurveyList from './pages/front-desk/SiteSurveyList';
+import ClientOrderList from './pages/front-desk/ClientOrderList';
 
 export default function App() {
   const [pausedMessage, setPausedMessage] = useState(null);
@@ -147,7 +163,7 @@ export default function App() {
                     <Route
                       path="/register"
                       element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={CAN_REGISTER_ROLES}>
                           <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
                             <Register />
                           </div>
@@ -169,33 +185,85 @@ export default function App() {
                     <Route
                       path="/hr"
                       element={
-                        <ProtectedRoute>
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.hr}>
                           <HRLayout />
                         </ProtectedRoute>
                       }
                     >
                       <Route index element={<HRDashboard />} />
-                      <Route path="employees" element={<EmployeeList />} />
+                      <Route
+                        path="employees"
+                        element={
+                          <ProtectedRoute allowedRoles={MANAGEMENT_ROLES}>
+                            <EmployeeList />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="attendance" element={<AttendancePunch />} />
                       <Route path="leave" element={<LeaveDashboard />} />
                       <Route path="overtime" element={<OvertimeList />} />
                       <Route path="field-visits" element={<FieldVisitList />} />
-                      <Route path="recruitment" element={<JobPostingsList />} />
-                      <Route path="internships" element={<InternshipList />} />
-                      <Route path="payroll" element={<PayrollDashboard />} />
+                      <Route
+                        path="recruitment"
+                        element={
+                          <ProtectedRoute allowedRoles={HR_ADMIN_ROLES}>
+                            <JobPostingsList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="internships"
+                        element={
+                          <ProtectedRoute allowedRoles={[...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER]}>
+                            <InternshipList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="payroll"
+                        element={
+                          <ProtectedRoute allowedRoles={[...HR_ADMIN_ROLES, ROLES.FINANCE]}>
+                            <PayrollDashboard />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="clearance" element={<ClearanceList />} />
                       <Route path="training" element={<TrainingList />} />
                       <Route path="upgrades" element={<ProfessionalUpgradeList />} />
-                      <Route path="plans" element={<PlanList />} />
+                      <Route
+                        path="plans"
+                        element={
+                          <ProtectedRoute allowedRoles={MANAGEMENT_ROLES}>
+                            <PlanList />
+                          </ProtectedRoute>
+                        }
+                      />
                     </Route>
 
-                    {/* Protected ERP Modules Routes (Modules 02 - 12) */}
-                    {ERP_MODULES.filter((m) => m.path !== '/hr').map((mod) => (
+                    {/* Protected Front Desk Subsystem Routes (Module 02) */}
+                    <Route
+                      path="/front-desk"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.frontdesk}>
+                          <FrontDeskLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<FrontDeskDashboard />} />
+                      <Route path="leads" element={<LeadList />} />
+                      <Route path="clients" element={<ClientList />} />
+                      <Route path="follow-ups" element={<FollowUpList />} />
+                      <Route path="site-surveys" element={<SiteSurveyList />} />
+                      <Route path="orders" element={<ClientOrderList />} />
+                    </Route>
+
+                    {/* Protected ERP Modules Routes (Modules 03 - 12) */}
+                    {ERP_MODULES.filter((m) => m.path !== '/hr' && m.path !== '/front-desk').map((mod) => (
                       <React.Fragment key={mod.id}>
                         <Route
                           path={mod.path}
                           element={
-                            <ProtectedRoute>
+                            <ProtectedRoute allowedRoles={mod.allowedRoles}>
                               <ModulePlaceholder />
                             </ProtectedRoute>
                           }
@@ -203,7 +271,7 @@ export default function App() {
                         <Route
                           path={`${mod.path}/*`}
                           element={
-                            <ProtectedRoute>
+                            <ProtectedRoute allowedRoles={mod.allowedRoles}>
                               <ModulePlaceholder />
                             </ProtectedRoute>
                           }

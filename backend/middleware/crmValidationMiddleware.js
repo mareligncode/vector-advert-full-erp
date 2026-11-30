@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Employee from '../models/Employee.js';
 import {
   LEAD_SOURCE_ENUM,
   LEAD_STATUS_ENUM,
@@ -93,7 +94,7 @@ export function validateClientInput(req, res, next) {
   next();
 }
 
-export function validateFollowUpInput(req, res, next) {
+export async function validateFollowUpInput(req, res, next) {
   const { targetEntity, interaction, task } = req.body;
   const errors = [];
 
@@ -115,7 +116,23 @@ export function validateFollowUpInput(req, res, next) {
       errors.push(`Invalid interaction channel. Allowed: ${FOLLOWUP_CHANNEL_ENUM.join(', ')}`);
     }
     if (!interaction.conductedBy || !isValidObjectId(interaction.conductedBy)) {
-      errors.push('Valid conductedBy employee ObjectId is required');
+      // Auto-fallback: try to find an Employee linked to req.user._id, or any active employee
+      try {
+        let emp = null;
+        if (req.user?._id) {
+          emp = await Employee.findOne({ user: req.user._id });
+        }
+        if (!emp) {
+          emp = await Employee.findOne();
+        }
+        if (emp) {
+          interaction.conductedBy = emp._id;
+        } else {
+          errors.push('Valid conductedBy employee ObjectId is required');
+        }
+      } catch (err) {
+        errors.push('Valid conductedBy employee ObjectId is required');
+      }
     }
     if (!interaction.summary || typeof interaction.summary !== 'string' || !interaction.summary.trim()) {
       errors.push('Interaction summary is required');

@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useSidebar } from '../context/SidebarContext';
 import { useAuth } from '../context/AuthContext';
+import { hasAnyRole, MODULE_ALLOWED_ROLES } from '../utils/rbac';
 
 export const ERP_MODULES = [
   {
@@ -32,7 +33,8 @@ export const ERP_MODULES = [
     func: 'People, payroll & attendance',
     path: '/hr',
     icon: Users,
-    status: 'active'
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.hr
   },
   {
     id: '02',
@@ -41,7 +43,8 @@ export const ERP_MODULES = [
     func: 'Client intake & job tracking',
     path: '/front-desk',
     icon: Headphones,
-    status: 'development'
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
   },
   {
     id: '03',
@@ -50,7 +53,8 @@ export const ERP_MODULES = [
     func: 'Briefs, proofs & approvals',
     path: '/design',
     icon: Palette,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.design
   },
   {
     id: '04',
@@ -59,7 +63,8 @@ export const ERP_MODULES = [
     func: 'Press scheduling & maintenance',
     path: '/machine',
     icon: Printer,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.machine
   },
   {
     id: '05',
@@ -68,7 +73,8 @@ export const ERP_MODULES = [
     func: 'Leads, campaigns & pipeline',
     path: '/marketing',
     icon: Megaphone,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.marketing
   },
   {
     id: '06',
@@ -77,7 +83,8 @@ export const ERP_MODULES = [
     func: 'Inventory & stock movements',
     path: '/store',
     icon: Warehouse,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.store
   },
   {
     id: '07',
@@ -86,7 +93,8 @@ export const ERP_MODULES = [
     func: 'Suppliers, POs & procurement',
     path: '/purchaser',
     icon: ShoppingCart,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.purchaser
   },
   {
     id: '08',
@@ -95,7 +103,8 @@ export const ERP_MODULES = [
     func: 'Lamination, binding & QC',
     path: '/finishing',
     icon: Scissors,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.finishing
   },
   {
     id: '09',
@@ -104,7 +113,8 @@ export const ERP_MODULES = [
     func: 'Invoices, expenses & reporting',
     path: '/finance',
     icon: Banknote,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.finance
   },
   {
     id: '10',
@@ -113,7 +123,8 @@ export const ERP_MODULES = [
     func: 'Concepts, assets & brand library',
     path: '/creative',
     icon: Lightbulb,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.creative
   },
   {
     id: '11',
@@ -122,7 +133,8 @@ export const ERP_MODULES = [
     func: 'Dispatch, delivery & fleet',
     path: '/logistics',
     icon: Truck,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.logistics
   },
   {
     id: '12',
@@ -131,17 +143,22 @@ export const ERP_MODULES = [
     func: 'Systems, users & access control',
     path: '/it',
     icon: ShieldCheck,
-    status: 'development'
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.it
   }
 ];
 
 export default function Sidebar() {
   const { t } = useTranslation();
   const { isCollapsed, toggleCollapse, isMobileOpen, closeMobile } = useSidebar();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const location = useLocation();
 
   if (!isAuthenticated || location.pathname.startsWith('/careers')) return null;
+
+  const visibleModules = ERP_MODULES.filter(
+    (mod) => !mod.allowedRoles || hasAnyRole(user, mod.allowedRoles)
+  );
 
   return (
     <>
@@ -226,10 +243,10 @@ export default function Sidebar() {
 
           <div className="my-2 border-t border-slate-100 dark:border-slate-800/80" />
 
-          {/* 12 Core Modules */}
-          {ERP_MODULES.map((mod) => {
+          {/* Authorized Core Modules */}
+          {visibleModules.map((mod) => {
             const Icon = mod.icon;
-            const isHr = mod.id === '01';
+            const isReady = mod.status === 'active';
             const isActive = location.pathname.startsWith(mod.path);
             const modName = t(`sidebar.items.${mod.key}.name`, mod.name);
             const modFunc = t(`sidebar.items.${mod.key}.func`, mod.func);
@@ -254,7 +271,7 @@ export default function Sidebar() {
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
                       <span className="font-bold truncate">{modName}</span>
-                      {isHr ? (
+                      {isReady ? (
                         <span
                           className={`px-1.5 py-0.2 rounded-full text-[9px] font-extrabold uppercase border transition-colors ${
                             isActive

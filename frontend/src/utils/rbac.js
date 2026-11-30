@@ -54,6 +54,113 @@ export const FINANCIAL_VIEW_ROLES = [
   ROLES.FINANCE
 ];
 
+// Roles authorized to register new user accounts
+export const CAN_REGISTER_ROLES = [
+  ROLES.SUPER_ADMIN,
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.HR_MANAGER,
+  ROLES.HR_OFFICER
+];
+
+// Enterprise Module RBAC Role Matrix (matching backend authorization routes)
+export const MODULE_ALLOWED_ROLES = {
+  hr: ALL_ROLES, // All employees access self-service; sensitive sub-tabs restricted
+  frontdesk: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.CAO,
+    ROLES.COO,
+    ROLES.FRONTDESK,
+    ROLES.MANAGER,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.EMPLOYEE
+  ],
+  design: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.DESIGNER,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER
+  ],
+  machine: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER,
+    ROLES.EMPLOYEE
+  ],
+  marketing: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.FRONTDESK,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER
+  ],
+  store: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.CAO,
+    ROLES.COO,
+    ROLES.STOREKEEPER,
+    ROLES.PURCHASING,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER
+  ],
+  purchaser: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.CAO,
+    ROLES.COO,
+    ROLES.PURCHASING,
+    ROLES.FINANCE,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER
+  ],
+  finishing: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER,
+    ROLES.EMPLOYEE
+  ],
+  finance: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.CAO,
+    ROLES.FINANCE,
+    ROLES.MANAGER
+  ],
+  creative: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.DESIGNER,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER
+  ],
+  logistics: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.COO,
+    ROLES.CAO,
+    ROLES.DEPARTMENT_HEAD,
+    ROLES.MANAGER,
+    ROLES.EMPLOYEE
+  ],
+  it: [
+    ROLES.SUPER_ADMIN,
+    ROLES.CEO,
+    ROLES.CAO
+  ]
+};
+
 /**
  * Check if the user has any of the specified roles
  */
@@ -104,6 +211,19 @@ export const canManageRecruitment = (user) => hasAnyRole(user, HR_ADMIN_ROLES);
 export const canPostJob = (user) => hasAnyRole(user, HR_ADMIN_ROLES);
 export const canManageApplications = (user) => hasAnyRole(user, HR_ADMIN_ROLES);
 export const canConvertApplicant = (user) => hasAnyRole(user, HR_ADMIN_ROLES);
+export const canAccessPayroll = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, ROLES.FINANCE]);
+export const canAccessPlans = (user) => hasAnyRole(user, MANAGEMENT_ROLES);
+export const canAccessInternships = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER]);
+export const canAccessRegistration = (user) => hasAnyRole(user, CAN_REGISTER_ROLES);
+
+/**
+ * Check whether a user is authorized to access a given ERP module
+ */
+export const canAccessModule = (user, moduleKey) => {
+  const allowed = MODULE_ALLOWED_ROLES[moduleKey];
+  if (!allowed) return true; // If not strictly defined, allow authenticated
+  return hasAnyRole(user, allowed);
+};
 
 export const DEPARTMENTS = [
   'Executive Leadership',

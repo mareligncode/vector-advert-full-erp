@@ -17,8 +17,7 @@ import ThemeToggle from './ThemeToggle';
 import LanguageToggle from './LanguageToggle';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
-
-const CAN_REGISTER_ROLES = ['superadmin', 'ceo', 'cao', 'coo', 'hrmanager', 'hrofficer'];
+import { CAN_REGISTER_ROLES, hasAnyRole } from '../utils/rbac';
 
 export default function Navbar() {
   const { t } = useTranslation();
@@ -49,7 +48,7 @@ export default function Navbar() {
     navigate('/login');
   };
 
-  const isAuthorizedToRegister = user?.roles?.some((r) => CAN_REGISTER_ROLES.includes(r));
+  const isAuthorizedToRegister = hasAnyRole(user, CAN_REGISTER_ROLES);
 
   return (
     <header className="shrink-0 w-full z-40 backdrop-blur-md bg-white/90 dark:bg-[#070b12]/90 border-b border-slate-200/80 dark:border-slate-800 transition-colors relative">

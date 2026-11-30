@@ -17,10 +17,21 @@ import {
   RefreshCw,
   LogOut,
   Sparkles,
-  UserPlus
+  UserPlus,
+  Headphones,
+  Banknote,
+  CalendarCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
+import {
+  hasAnyRole,
+  MANAGEMENT_ROLES,
+  HR_ADMIN_ROLES,
+  ROLES,
+  MODULE_ALLOWED_ROLES,
+  CAN_REGISTER_ROLES
+} from '../utils/rbac';
 
 export default function Dashboard() {
   const { t } = useTranslation();
@@ -76,6 +87,14 @@ export default function Dashboard() {
 
   const modules = [
     {
+      title: t('dashboard.moduleFrontDesk', 'Front Desk & Leads'),
+      icon: Headphones,
+      color: 'from-cyan-500 to-teal-600',
+      desc: t('dashboard.moduleFrontDeskDesc', 'Client inquiries, leads pipeline & site surveys'),
+      to: '/front-desk',
+      allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
+    },
+    {
       title: t('dashboard.moduleAttendance'),
       icon: Clock,
       color: 'from-cyan-500 to-blue-600',
@@ -83,18 +102,35 @@ export default function Dashboard() {
       to: '/hr/attendance'
     },
     {
+      title: t('dashboard.moduleLeave', 'Leave Requests'),
+      icon: CalendarCheck,
+      color: 'from-teal-500 to-blue-500',
+      desc: t('dashboard.moduleLeaveDesc', 'Apply for annual, sick, or emergency leave'),
+      to: '/hr/leave'
+    },
+    {
       title: t('dashboard.moduleEmployees'),
       icon: Users,
       color: 'from-teal-500 to-emerald-600',
       desc: t('dashboard.moduleEmployeesDesc'),
-      to: '/hr/employees'
+      to: '/hr/employees',
+      allowedRoles: MANAGEMENT_ROLES
+    },
+    {
+      title: t('dashboard.modulePayroll', 'Payroll & Compensation'),
+      icon: Banknote,
+      color: 'from-emerald-600 to-green-700',
+      desc: t('dashboard.modulePayrollDesc', 'Ethiopian tax, pension, loans & payslip batches'),
+      to: '/hr/payroll',
+      allowedRoles: [...HR_ADMIN_ROLES, ROLES.FINANCE]
     },
     {
       title: t('dashboard.moduleRecruitment'),
       icon: Briefcase,
       color: 'from-blue-600 to-indigo-600',
       desc: t('dashboard.moduleRecruitmentDesc'),
-      to: '/hr/recruitment'
+      to: '/hr/recruitment',
+      allowedRoles: HR_ADMIN_ROLES
     },
     {
       title: t('dashboard.moduleOvertime'),
@@ -108,7 +144,8 @@ export default function Dashboard() {
       icon: FileSpreadsheet,
       color: 'from-purple-600 to-pink-600',
       desc: t('dashboard.modulePlansDesc'),
-      to: '/hr/plans'
+      to: '/hr/plans',
+      allowedRoles: MANAGEMENT_ROLES
     },
     {
       title: t('dashboard.moduleTraining'),
@@ -118,6 +155,10 @@ export default function Dashboard() {
       to: '/hr/training'
     }
   ];
+
+  const visibleModules = modules.filter(
+    (m) => !m.allowedRoles || hasAnyRole(user, m.allowedRoles)
+  );
 
   return (
     <div className="flex-1 w-full h-full min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-6 sm:space-y-8 animate-in fade-in duration-300">
@@ -290,7 +331,7 @@ export default function Dashboard() {
             <h2 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white">
               {t('dashboard.quickActions')}
             </h2>
-            {user?.roles?.some((r) => ['superadmin', 'ceo', 'cao', 'coo', 'hrmanager', 'hrofficer'].includes(r)) && (
+            {hasAnyRole(user, CAN_REGISTER_ROLES) && (
               <Link
                 to="/register"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold hover:brightness-95 shadow-sm transition-all"
@@ -303,7 +344,7 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            {modules.map((mod, i) => {
+            {visibleModules.map((mod, i) => {
               const Icon = mod.icon;
               return (
                 <Link

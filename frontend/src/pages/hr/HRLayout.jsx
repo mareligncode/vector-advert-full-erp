@@ -18,29 +18,36 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES, HR_ADMIN_ROLES, ROLES } from '../../utils/rbac';
 
 export const HR_NAV_ITEMS = [
   { key: 'overview', to: '/hr', end: true, label: 'Overview', icon: LayoutDashboard },
-  { key: 'employees', to: '/hr/employees', label: 'Employees', icon: Users },
+  { key: 'employees', to: '/hr/employees', label: 'Employees', icon: Users, allowedRoles: MANAGEMENT_ROLES },
   { key: 'attendance', to: '/hr/attendance', label: 'Attendance', icon: Clock },
   { key: 'leave', to: '/hr/leave', label: 'Leave', icon: CalendarCheck },
   { key: 'overtime', to: '/hr/overtime', label: 'Overtime', icon: Zap },
   { key: 'fieldVisits', to: '/hr/field-visits', label: 'Field Visits', icon: MapPin },
-  { key: 'recruitment', to: '/hr/recruitment', label: 'Recruitment', icon: Briefcase },
-  { key: 'internships', to: '/hr/internships', label: 'Internships', icon: GraduationCap },
-  { key: 'payroll', to: '/hr/payroll', label: 'Payroll', icon: Banknote },
+  { key: 'recruitment', to: '/hr/recruitment', label: 'Recruitment', icon: Briefcase, allowedRoles: HR_ADMIN_ROLES },
+  { key: 'internships', to: '/hr/internships', label: 'Internships', icon: GraduationCap, allowedRoles: [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER] },
+  { key: 'payroll', to: '/hr/payroll', label: 'Payroll', icon: Banknote, allowedRoles: [...HR_ADMIN_ROLES, ROLES.FINANCE] },
   { key: 'clearance', to: '/hr/clearance', label: 'Clearance', icon: LogOut },
   { key: 'training', to: '/hr/training', label: 'Training', icon: Award },
   { key: 'upgrades', to: '/hr/upgrades', label: 'Upgrades', icon: BookOpen },
-  { key: 'plans', to: '/hr/plans', label: 'Plans', icon: FileSpreadsheet }
+  { key: 'plans', to: '/hr/plans', label: 'Plans', icon: FileSpreadsheet, allowedRoles: MANAGEMENT_ROLES }
 ];
 
 export default function HRLayout() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const location = useLocation();
   const scrollContainerRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const visibleNavItems = HR_NAV_ITEMS.filter(
+    (item) => !item.allowedRoles || hasAnyRole(user, item.allowedRoles)
+  );
 
   // Check scroll position and bounds
   const checkScroll = useCallback(() => {
@@ -125,7 +132,7 @@ export default function HRLayout() {
             ref={scrollContainerRef}
             className="w-full flex items-center gap-1 sm:gap-2 overflow-x-auto py-2.5 px-3 sm:px-6 lg:px-8 scrollbar-none scroll-smooth"
           >
-            {HR_NAV_ITEMS.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               return (
                 <NavLink
