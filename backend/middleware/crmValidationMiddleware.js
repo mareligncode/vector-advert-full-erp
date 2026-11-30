@@ -256,25 +256,3 @@ export function validateSiteSurveyCompletionInput(req, res, next) {
   next();
 }
 
-  if (!electricalInspection || typeof electricalInspection !== 'object') {
-    errors.push('electricalInspection details are required');
-  } else {
-    if (electricalInspection.powerSourceDistanceMeters === undefined || Number(electricalInspection.powerSourceDistanceMeters) < 0) {
-      errors.push('powerSourceDistanceMeters cannot be negative');
-    }
-  }
-
-  if (!accessEquipmentRequired || !INSTALLATION_ACCESS_TYPE_ENUM.includes(accessEquipmentRequired)) {
-    errors.push(`accessEquipmentRequired is required. Allowed: ${INSTALLATION_ACCESS_TYPE_ENUM.join(', ')}`);
-  }
-
-  if (errors.length > 0) {
-    return res.status(400).json({
-      success: false,
-      message: 'Validation failed',
-      errors
-    });
-  }
-
-  next();
-}
