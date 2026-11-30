@@ -1,163 +1,198 @@
 /**
  * Vector Advert ERP - Role-Based Access Control (RBAC) Definitions & Helpers
+ * Streamlined 11 Core Enterprise Roles
+ * - Executive Leadership (covers general management & administration): CEO (Top Admin), CAO, COO
+ * - Functional Specialists: HR Manager, Finance, Purchasing, Storekeeper, Designer, Front Desk
+ * - Operations & Training: Employee, Intern
  */
 
 export const ROLES = {
+  // Core Active Roles
+  CEO: 'ceo', // Chief Executive Officer (Top Admin / System Owner)
+  CAO: 'cao', // Chief Administrative Officer
+  COO: 'coo', // Chief Operating Officer
+  HR_MANAGER: 'hrmanager', // Human Resources Manager
+  FINANCE: 'finance', // Finance & Accounting Lead
+  PURCHASING: 'purchasing', // Procurement Lead
+  STOREKEEPER: 'storekeeper', // Inventory & Material Storekeeper
+  DESIGNER: 'designer', // Graphic & Creative Designer
+  FRONTDESK: 'frontdesk', // Front Desk, Leads & Customer Intake
+  EMPLOYEE: 'employee', // Operational & Technical Staff
+  INTERN: 'intern', // Interns & Trainees
+
+  // Backward compatibility aliases
   SUPER_ADMIN: 'superadmin',
-  CEO: 'ceo',
-  CAO: 'cao',
-  COO: 'coo',
-  HR_MANAGER: 'hrmanager',
   HR_OFFICER: 'hrofficer',
   DEPARTMENT_HEAD: 'departmenthead',
-  MANAGER: 'manager',
-  FINANCE: 'finance',
-  PURCHASING: 'purchasing',
-  STOREKEEPER: 'storekeeper',
-  DESIGNER: 'designer',
-  FRONTDESK: 'frontdesk',
-  EMPLOYEE: 'employee',
-  INTERN: 'intern'
+  MANAGER: 'manager'
 };
 
-export const ALL_ROLES = Object.values(ROLES);
-
-// HR Administrators: Full administrative access to HR subsystem
-export const HR_ADMIN_ROLES = [
-  ROLES.SUPER_ADMIN,
+// Official 11 Active Roles
+export const ACTIVE_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
   ROLES.COO,
   ROLES.HR_MANAGER,
-  ROLES.HR_OFFICER
+  ROLES.FINANCE,
+  ROLES.PURCHASING,
+  ROLES.STOREKEEPER,
+  ROLES.DESIGNER,
+  ROLES.FRONTDESK,
+  ROLES.EMPLOYEE,
+  ROLES.INTERN
 ];
 
-// Executive Leadership: Authorized for destructive actions (e.g. employee deletion)
-export const EXECUTIVE_ROLES = [
-  ROLES.SUPER_ADMIN,
+export const ALL_ROLES = [
+  ...ACTIVE_ROLES,
+  'superadmin',
+  'hrofficer',
+  'departmenthead',
+  'manager'
+];
+
+// HR Leadership: Full administrative access to HR subsystem
+export const HR_ADMIN_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
   ROLES.COO,
-  ROLES.HR_MANAGER
+  ROLES.HR_MANAGER,
+  'superadmin',
+  'hrofficer'
 ];
 
-// Management: Department heads and operational managers
+// Executive Leadership: Authorized for destructive / strategic actions
+export const EXECUTIVE_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  'superadmin'
+];
+
+// Management: Covered by C-Suite and functional leads
 export const MANAGEMENT_ROLES = [
-  ...HR_ADMIN_ROLES,
-  ROLES.DEPARTMENT_HEAD,
-  ROLES.MANAGER
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.HR_MANAGER,
+  'superadmin',
+  'departmenthead',
+  'manager'
 ];
 
 // Financial Privacy: Authorized to view and manage salaries and bank accounts
 export const FINANCIAL_VIEW_ROLES = [
-  ...HR_ADMIN_ROLES,
-  ROLES.FINANCE
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.FINANCE,
+  ROLES.HR_MANAGER,
+  'superadmin'
 ];
 
 // Roles authorized to register new user accounts
 export const CAN_REGISTER_ROLES = [
-  ROLES.SUPER_ADMIN,
   ROLES.CEO,
   ROLES.CAO,
   ROLES.COO,
   ROLES.HR_MANAGER,
-  ROLES.HR_OFFICER
+  'superadmin'
 ];
 
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
   hr: ALL_ROLES, // All employees access self-service; sensitive sub-tabs restricted
   frontdesk: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.CAO,
     ROLES.COO,
     ROLES.FRONTDESK,
-    ROLES.MANAGER,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.EMPLOYEE
+    ROLES.HR_MANAGER,
+    ROLES.EMPLOYEE,
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   design: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.COO,
     ROLES.DESIGNER,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   machine: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.COO,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER,
-    ROLES.EMPLOYEE
+    ROLES.EMPLOYEE,
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   marketing: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.COO,
     ROLES.FRONTDESK,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   store: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.CAO,
     ROLES.COO,
     ROLES.STOREKEEPER,
     ROLES.PURCHASING,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   purchaser: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.CAO,
     ROLES.COO,
     ROLES.PURCHASING,
     ROLES.FINANCE,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   finishing: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.COO,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER,
-    ROLES.EMPLOYEE
+    ROLES.EMPLOYEE,
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   finance: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
-    ROLES.COO,
     ROLES.CAO,
+    ROLES.COO,
     ROLES.FINANCE,
-    ROLES.MANAGER
+    'superadmin',
+    'manager'
   ],
   creative: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
     ROLES.COO,
     ROLES.DESIGNER,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   logistics: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
-    ROLES.COO,
     ROLES.CAO,
-    ROLES.DEPARTMENT_HEAD,
-    ROLES.MANAGER,
-    ROLES.EMPLOYEE
+    ROLES.COO,
+    ROLES.EMPLOYEE,
+    'superadmin',
+    'manager',
+    'departmenthead'
   ],
   it: [
-    ROLES.SUPER_ADMIN,
     ROLES.CEO,
-    ROLES.CAO
+    ROLES.CAO,
+    'superadmin'
   ]
 };
 
