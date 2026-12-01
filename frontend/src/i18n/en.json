@@ -85,6 +85,18 @@
       "it": {
         "name": "IT",
         "func": "Systems, users & access control"
+      },
+      "reports": {
+        "name": "Reports",
+        "func": "Cross-module analytics & KPIs"
+      },
+      "communication": {
+        "name": "Communication",
+        "func": "Internal chat, notices & threads"
+      },
+      "settings": {
+        "name": "Settings",
+        "func": "System preferences & configuration"
       }
     }
   },

@@ -43,7 +43,7 @@ import PlanList from './pages/hr/plans/PlanList';
 // Public Career & Talent Application Page
 import PublicCareersPage from './pages/public/PublicCareersPage';
 
-// Front Desk Subsystem Pages (Module 02)
+// Front Desk Subsystem Pages (Module 04)
 import FrontDeskLayout from './pages/front-desk/FrontDeskLayout';
 import FrontDeskDashboard from './pages/front-desk/FrontDeskDashboard';
 import LeadList from './pages/front-desk/LeadList';
@@ -52,7 +52,7 @@ import FollowUpList from './pages/front-desk/FollowUpList';
 import SiteSurveyList from './pages/front-desk/SiteSurveyList';
 import ClientOrderList from './pages/front-desk/ClientOrderList';
 
-// Store Subsystem Pages (Module 06)
+// Store Subsystem Pages (Module 02)
 import StoreLayout from './pages/store/StoreLayout';
 import StoreDashboard from './pages/store/StoreDashboard';
 import StockItemList from './pages/store/StockItemList';
@@ -65,7 +65,7 @@ import StockOperations from './pages/store/StockOperations';
 import WarehouseList from './pages/store/WarehouseList';
 import StoreReports from './pages/store/StoreReports';
 
-// Purchaser Subsystem Pages (Module 07)
+// Purchaser Subsystem Pages (Module 03)
 import PurchaserLayout from './pages/purchaser/PurchaserLayout';
 import PurchaserDashboard from './pages/purchaser/PurchaserDashboard';
 import PurchaseRequestList from './pages/purchaser/PurchaseRequestList';
@@ -264,7 +264,7 @@ export default function App() {
                       />
                     </Route>
 
-                    {/* Protected Front Desk Subsystem Routes (Module 02) */}
+                    {/* Protected Front Desk Subsystem Routes (Module 04) */}
                     <Route
                       path="/front-desk"
                       element={
@@ -281,7 +281,7 @@ export default function App() {
                       <Route path="orders" element={<ClientOrderList />} />
                     </Route>
 
-                    {/* Protected Store Subsystem Routes (Module 06) */}
+                    {/* Protected Store Subsystem Routes (Module 02) */}
                     <Route
                       path="/store"
                       element={
@@ -302,7 +302,7 @@ export default function App() {
                       <Route path="reports" element={<StoreReports />} />
                     </Route>
 
-                    {/* Protected Purchaser Subsystem Routes (Module 07) */}
+                    {/* Protected Purchaser Subsystem Routes (Module 03) */}
                     <Route
                       path="/purchaser"
                       element={

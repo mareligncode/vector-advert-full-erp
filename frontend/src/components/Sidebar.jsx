@@ -15,6 +15,9 @@ import {
   Lightbulb,
   Truck,
   ShieldCheck,
+  BarChart3,
+  MessageSquare,
+  Settings,
   ChevronLeft,
   ChevronRight,
   Sparkles,
@@ -38,46 +41,6 @@ export const ERP_MODULES = [
   },
   {
     id: '02',
-    key: 'frontdesk',
-    name: 'Front Desk',
-    func: 'Client intake & job tracking',
-    path: '/front-desk',
-    icon: Headphones,
-    status: 'active',
-    allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
-  },
-  {
-    id: '03',
-    key: 'design',
-    name: 'Design',
-    func: 'Briefs, proofs & approvals',
-    path: '/design',
-    icon: Palette,
-    status: 'development',
-    allowedRoles: MODULE_ALLOWED_ROLES.design
-  },
-  {
-    id: '04',
-    key: 'machine',
-    name: 'Machine',
-    func: 'Press scheduling & maintenance',
-    path: '/machine',
-    icon: Printer,
-    status: 'development',
-    allowedRoles: MODULE_ALLOWED_ROLES.machine
-  },
-  {
-    id: '05',
-    key: 'marketing',
-    name: 'Marketing',
-    func: 'Leads, campaigns & pipeline',
-    path: '/marketing',
-    icon: Megaphone,
-    status: 'development',
-    allowedRoles: MODULE_ALLOWED_ROLES.marketing
-  },
-  {
-    id: '06',
     key: 'store',
     name: 'Store',
     func: 'Inventory & stock movements',
@@ -87,7 +50,7 @@ export const ERP_MODULES = [
     allowedRoles: MODULE_ALLOWED_ROLES.store
   },
   {
-    id: '07',
+    id: '03',
     key: 'purchaser',
     name: 'Purchaser',
     func: 'Suppliers, POs & procurement',
@@ -95,6 +58,46 @@ export const ERP_MODULES = [
     icon: ShoppingCart,
     status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.purchaser
+  },
+  {
+    id: '04',
+    key: 'frontdesk',
+    name: 'Front Desk',
+    func: 'Client intake & job tracking',
+    path: '/front-desk',
+    icon: Headphones,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
+  },
+  {
+    id: '05',
+    key: 'design',
+    name: 'Design',
+    func: 'Briefs, proofs & approvals',
+    path: '/design',
+    icon: Palette,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.design
+  },
+  {
+    id: '06',
+    key: 'creative',
+    name: 'Creative',
+    func: 'Concepts, assets & brand library',
+    path: '/creative',
+    icon: Lightbulb,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.creative
+  },
+  {
+    id: '07',
+    key: 'machine',
+    name: 'Machine',
+    func: 'Press scheduling & maintenance',
+    path: '/machine',
+    icon: Printer,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.machine
   },
   {
     id: '08',
@@ -108,26 +111,6 @@ export const ERP_MODULES = [
   },
   {
     id: '09',
-    key: 'finance',
-    name: 'Finance',
-    func: 'Invoices, expenses & reporting',
-    path: '/finance',
-    icon: Banknote,
-    status: 'development',
-    allowedRoles: MODULE_ALLOWED_ROLES.finance
-  },
-  {
-    id: '10',
-    key: 'creative',
-    name: 'Creative',
-    func: 'Concepts, assets & brand library',
-    path: '/creative',
-    icon: Lightbulb,
-    status: 'development',
-    allowedRoles: MODULE_ALLOWED_ROLES.creative
-  },
-  {
-    id: '11',
     key: 'logistics',
     name: 'Logistics',
     func: 'Dispatch, delivery & fleet',
@@ -137,7 +120,17 @@ export const ERP_MODULES = [
     allowedRoles: MODULE_ALLOWED_ROLES.logistics
   },
   {
-    id: '12',
+    id: '10',
+    key: 'marketing',
+    name: 'Marketing',
+    func: 'Leads, campaigns & pipeline',
+    path: '/marketing',
+    icon: Megaphone,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.marketing
+  },
+  {
+    id: '11',
     key: 'it',
     name: 'IT',
     func: 'Systems, users & access control',
@@ -145,6 +138,46 @@ export const ERP_MODULES = [
     icon: ShieldCheck,
     status: 'development',
     allowedRoles: MODULE_ALLOWED_ROLES.it
+  },
+  {
+    id: '12',
+    key: 'finance',
+    name: 'Finance',
+    func: 'Invoices, expenses & reporting',
+    path: '/finance',
+    icon: Banknote,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.finance
+  },
+  {
+    id: '13',
+    key: 'reports',
+    name: 'Reports',
+    func: 'Cross-module analytics & KPIs',
+    path: '/reports',
+    icon: BarChart3,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.reports
+  },
+  {
+    id: '14',
+    key: 'communication',
+    name: 'Communication',
+    func: 'Internal chat, notices & threads',
+    path: '/communication',
+    icon: MessageSquare,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.communication
+  },
+  {
+    id: '15',
+    key: 'settings',
+    name: 'Settings',
+    func: 'System preferences & configuration',
+    path: '/settings',
+    icon: Settings,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.settings
   }
 ];
 

@@ -192,6 +192,25 @@ export const MODULE_ALLOWED_ROLES = {
     ROLES.CEO,
     ROLES.CAO,
     'superadmin'
+  ],
+  reports: [
+    ROLES.CEO,
+    ROLES.CAO,
+    ROLES.COO,
+    ROLES.HR_MANAGER,
+    ROLES.FINANCE,
+    'superadmin',
+    'manager',
+    'departmenthead'
+  ],
+  communication: ALL_ROLES,
+  settings: [
+    ROLES.CEO,
+    ROLES.CAO,
+    ROLES.COO,
+    ROLES.HR_MANAGER,
+    'superadmin',
+    'manager'
   ]
 };
 
