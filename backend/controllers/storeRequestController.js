@@ -1,4 +1,5 @@
 import StaffRequest from '../models/StaffRequest.js';
+import StockItem from '../models/StockItem.js';
 import StoreIssueVoucher from '../models/StoreIssueVoucher.js';
 import StaffReturn from '../models/StaffReturn.js';
 import GRVReturn from '../models/GRVReturn.js';
@@ -108,19 +109,48 @@ export const createStaffRequest = async (req, res) => {
 
     const requestCode = await generateCode('REQ', StaffRequest, 'requestCode');
 
+    // Fetch authoritative StockItems to guarantee accurate multiplier & dual-unit conversion
+    const stockItemIds = items.map((it) => it.stockItemId).filter(Boolean);
+    const stockDocs = await StockItem.find({ _id: { $in: stockItemIds } }).lean();
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+
     let totalRequestedQuantity = 0;
     let totalRequestedTotalQuantity = 0;
 
     const formattedItems = items.map((item) => {
-      const requestedQty = Number(item.requestedQuantity) || 0;
-      const multiplier = Number(item.multiplier) || 1;
-      const requestedTotal = Number((requestedQty * multiplier).toFixed(4));
+      const stock = stockMap.get(String(item.stockItemId));
+      const multNum = stock?.multiplierNumerator ?? Number(item.multiplierNumerator) ?? 1;
+      const multDen = stock?.multiplierDenominator ?? Number(item.multiplierDenominator) ?? 1;
+      const multiplier =
+        stock?.multiplier ||
+        (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : Number(item.multiplier) || 1);
+
+      const unitMode = item.requestUnitType === 'base' ? 'base' : 'package';
+      let requestedQty = 0;
+      let requestedTotal = 0;
+
+      if (unitMode === 'base') {
+        const baseQty = Number(item.requestedTotalQuantity ?? item.inputQuantity ?? item.requestedQuantity) || 0;
+        requestedTotal = Number(baseQty.toFixed(4));
+        requestedQty = multiplier > 0 ? Number((baseQty / multiplier).toFixed(4)) : requestedTotal;
+      } else {
+        const pkgQty = Number(item.requestedQuantity ?? item.inputQuantity) || 0;
+        requestedQty = Number(pkgQty.toFixed(4));
+        requestedTotal = Number((pkgQty * multiplier).toFixed(4));
+      }
 
       totalRequestedQuantity += requestedQty;
       totalRequestedTotalQuantity += requestedTotal;
 
       return {
         ...item,
+        itemCode: stock?.code || item.itemCode,
+        itemName: stock?.name || item.itemName,
+        unit: stock?.unit || item.unit,
+        baseUnit: stock?.baseUnit || item.baseUnit,
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
+        multiplier,
         requestedQuantity: requestedQty,
         requestedTotalQuantity: requestedTotal,
         approvedQuantity: 0,

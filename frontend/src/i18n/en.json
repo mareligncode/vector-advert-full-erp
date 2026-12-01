@@ -248,7 +248,13 @@
     "modulePlans": "Operational Plans",
     "modulePlansDesc": "Strategic objectives, targets & progress",
     "moduleTraining": "Training & Upgrades",
-    "moduleTrainingDesc": "Professional upgrades & skill development"
+    "moduleTrainingDesc": "Professional upgrades & skill development",
+    "moduleFrontDesk": "Front Desk & Leads",
+    "moduleFrontDeskDesc": "Client inquiries, leads pipeline & site surveys",
+    "moduleLeave": "Leave Requests",
+    "moduleLeaveDesc": "Apply for annual, sick, or emergency leave",
+    "modulePayroll": "Payroll & Compensation",
+    "modulePayrollDesc": "Ethiopian tax, pension, loans & payslip batches"
   },
   "roles": {
     "superadmin": "Super Admin",
@@ -279,6 +285,8 @@
     "delete": "Delete",
     "edit": "Edit",
     "save": "Save",
+    "saving": "Saving...",
+    "confirm": "Confirm",
     "submit": "Submit",
     "submitting": "Submitting...",
     "actions": "Actions",
@@ -793,7 +801,9 @@
       "totalStaff": "Total Staff",
       "grossCost": "Gross Cost",
       "netDisbursement": "Net Disbursement",
-      "employeesCount": "{{count}} employees"
+      "employeesCount": "{{count}} employees",
+      "loading": "Loading payroll data...",
+      "empty": "No payroll records found."
     },
     "clearance": {
       "title": "Employee Clearance & Offboarding",

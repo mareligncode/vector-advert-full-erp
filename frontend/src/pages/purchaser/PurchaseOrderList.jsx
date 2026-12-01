@@ -78,7 +78,7 @@ export default function PurchaseOrderList() {
         procurementService.getPurchaseOrders(),
         supplierCreditService.getSuppliers(),
         inventoryService.getWarehouses(),
-        inventoryService.getStockItems({ limit: 200 }),
+        inventoryService.getStockItems({ limit: 1000 }),
         procurementService.getVendorPriceComparisons()
       ]);
 
@@ -236,24 +236,28 @@ export default function PurchaseOrderList() {
       {/* PO Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading purchase orders...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የግዥ ትዕዛዞች በመጫን ላይ...' : 'Loading purchase orders...'}
+          </div>
         ) : orders.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No purchase orders found. Click "Issue Purchase Order" to generate one.
+            {isAmharic
+              ? 'ምንም የግዥ ትዕዛዝ አልተገኘም። አዲስ ለመፍጠር "አዲስ የግዥ ትዕዛዝ" የሚለውን ይጫኑ።'
+              : 'No purchase orders found. Click "Issue Purchase Order" to generate one.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">PO Code</th>
-                  <th className="pb-3">Supplier</th>
-                  <th className="pb-3">Destination Warehouse</th>
-                  <th className="pb-3 text-right">Subtotal</th>
-                  <th className="pb-3 text-right">Tax (VAT/TOT)</th>
-                  <th className="pb-3 text-right">Total Order (ETB)</th>
-                  <th className="pb-3">Fulfillment Status</th>
-                  <th className="pb-3 text-right pr-1">Voucher</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የPO ኮድ' : 'PO Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'አቅራቢ' : 'Supplier'}</th>
+                  <th className="pb-3">{isAmharic ? 'መድረሻ መጋዘን' : 'Destination Warehouse'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ንዑስ ድምር' : 'Subtotal'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ታክስ (VAT/TOT)' : 'Tax (VAT/TOT)'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ ዋጋ (ብር)' : 'Total Order (ETB)'}</th>
+                  <th className="pb-3">{isAmharic ? 'የአቅርቦት ሁኔታ' : 'Fulfillment Status'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰነድ' : 'Voucher'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -448,11 +452,11 @@ export default function PurchaseOrderList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Order Qty (Pack)</label>
                         <input
                           type="number"
-                          min="0.1"
+                          min="0.0001"
                           step="any"
                           required
                           value={row.quantity}
-                          onChange={(e) => handleItemChange(idx, 'quantity', Number(e.target.value))}
+                          onChange={(e) => handleItemChange(idx, 'quantity', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>
@@ -461,9 +465,10 @@ export default function PurchaseOrderList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Base Multiplier</label>
                         <input
                           type="number"
+                          min="0.0001"
                           step="any"
-                          value={row.multiplier || 1}
-                          onChange={(e) => handleItemChange(idx, 'multiplier', Number(e.target.value))}
+                          value={row.multiplier ?? 1}
+                          onChange={(e) => handleItemChange(idx, 'multiplier', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                           title="Ratio of Base Units per Package"
                         />
@@ -476,10 +481,11 @@ export default function PurchaseOrderList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Unit Price (ETB)</label>
                         <input
                           type="number"
+                          min="0"
                           step="any"
                           required
                           value={row.unitPrice}
-                          onChange={(e) => handleItemChange(idx, 'unitPrice', Number(e.target.value))}
+                          onChange={(e) => handleItemChange(idx, 'unitPrice', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>

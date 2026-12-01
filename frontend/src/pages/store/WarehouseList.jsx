@@ -222,25 +222,29 @@ export default function WarehouseList() {
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
         <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
           <Layers className="w-4 h-4 text-[#00ced1]" />
-          <span>Storage Aisles, Shelves &amp; Bins</span>
+          <span>{isAmharic ? 'የመጋዘን መተላለፊያዎች፣ መደርደሪያዎችና ሳጥኖች' : 'Storage Aisles, Shelves & Bins'}</span>
         </h3>
         {loading ? (
-          <div className="py-8 text-center text-xs text-slate-500">Loading locations...</div>
+          <div className="py-8 text-center text-xs text-slate-500">
+            {isAmharic ? 'ቦታዎች በመጫን ላይ...' : 'Loading locations...'}
+          </div>
         ) : locations.length === 0 ? (
           <div className="py-8 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No shelf/bin locations configured yet. Click "Add Shelf / Bin" to create one.
+            {isAmharic
+              ? 'እስካሁን የተመዘገበ የመደርደሪያ ቦታ የለም። አዲስ ለመጨመር "Add Shelf / Bin" የሚለውን ይጫኑ።'
+              : 'No shelf/bin locations configured yet. Click "Add Shelf / Bin" to create one.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Bin / Location Name</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3">Aisle</th>
-                  <th className="pb-3">Rack</th>
-                  <th className="pb-3">Shelf</th>
-                  <th className="pb-3 text-right pr-1">Bin ID</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የቦታ ስም' : 'Bin / Location Name'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
+                  <th className="pb-3">{isAmharic ? 'መተላለፊያ (Aisle)' : 'Aisle'}</th>
+                  <th className="pb-3">{isAmharic ? 'ራክ (Rack)' : 'Rack'}</th>
+                  <th className="pb-3">{isAmharic ? 'መደርደሪያ (Shelf)' : 'Shelf'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ቢን (Bin ID)' : 'Bin ID'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

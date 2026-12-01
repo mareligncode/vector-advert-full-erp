@@ -67,7 +67,7 @@ export default function StoreIssueVoucherList() {
       setLoading(true);
       const [sivRes, itemsRes, whRes, reqsRes] = await Promise.allSettled([
         storeRequestService.getStoreIssueVouchers(),
-        inventoryService.getStockItems({ limit: 200 }),
+        inventoryService.getStockItems({ limit: 1000 }),
         inventoryService.getWarehouses(),
         storeRequestService.getStaffRequests({ approvalStatus: 'approved' })
       ]);
@@ -218,22 +218,26 @@ export default function StoreIssueVoucherList() {
       {/* Vouchers Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading SIV vouchers...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የዕቃ ወጪ ሰነዶች በመጫን ላይ...' : 'Loading SIV vouchers...'}
+          </div>
         ) : vouchers.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No Store Issue Vouchers found. Click "Issue Material (New SIV)" to create one.
+            {isAmharic
+              ? 'ምንም የዕቃ ወጪ ሰነድ (SIV) አልተገኘም። አዲስ ለማውጣት "አዲስ SIV አውጣ" የሚለውን ይጫኑ።'
+              : 'No Store Issue Vouchers found. Click "Issue Material (New SIV)" to create one.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">SIV Code</th>
-                  <th className="pb-3">Issued To &amp; Purpose</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3">Items Issued</th>
-                  <th className="pb-3 text-right">Total Valuation</th>
-                  <th className="pb-3 text-right pr-1">Actions</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የSIV ኮድ' : 'SIV Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'ተቀባይና ዓላማ' : 'Issued To & Purpose'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
+                  <th className="pb-3">{isAmharic ? 'ወጪ የተደረጉ ዕቃዎች' : 'Items Issued'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Valuation'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -307,7 +311,7 @@ export default function StoreIssueVoucherList() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Send className="w-5 h-5 text-[#00ced1]" />
-                <span>Create Store Issue Voucher (SIV)</span>
+                <span>{isAmharic ? 'አዲስ የዕቃ ወጪ ሰነድ (SIV) ፍጠር' : 'Create Store Issue Voucher (SIV)'}</span>
               </h3>
               <button
                 type="button"
@@ -323,17 +327,17 @@ export default function StoreIssueVoucherList() {
               {approvedRequests.length > 0 && (
                 <div className="p-3 rounded-xl bg-[#00ced1]/5 border border-[#00ced1]/20">
                   <label className="block font-bold text-[#00ced1] mb-1">
-                    Prefill From Approved Staff Requisition (Optional)
+                    {isAmharic ? 'ከፀደቀ የሰራተኛ መጠየቂያ ሙላ (አማራጭ)' : 'Prefill From Approved Staff Requisition (Optional)'}
                   </label>
                   <select
                     value={formData.staffRequestId}
                     onChange={(e) => handleSelectApprovedRequest(e.target.value)}
                     className="w-full p-2 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="">Direct Issue (No linked requisition)</option>
+                    <option value="">{isAmharic ? 'ቀጥታ ወጪ (ያለ መጠየቂያ)' : 'Direct Issue (No linked requisition)'}</option>
                     {approvedRequests.map((r) => (
                       <option key={r._id} value={r._id}>
-                        {r.requestCode} - {r.purpose} ({r.items?.length || 0} items)
+                        {r.requestCode} - {r.purpose} ({r.items?.length || 0} {isAmharic ? 'ዕቃዎች' : 'items'})
                       </option>
                     ))}
                   </select>
@@ -343,7 +347,7 @@ export default function StoreIssueVoucherList() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Issuing Warehouse *
+                    {isAmharic ? 'ወጪ የሚያደርግ መጋዘን *' : 'Issuing Warehouse *'}
                   </label>
                   <select
                     required
@@ -361,12 +365,12 @@ export default function StoreIssueVoucherList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Issued To / Recipient Name
+                    {isAmharic ? 'የተቀባይ ስም' : 'Issued To / Recipient Name'}
                   </label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Dawit Tadesse (Senior Welder)"
+                    placeholder={isAmharic ? 'ምሳሌ፡ ዳዊት ታደሰ (ዋና ብየዳ)' : 'e.g. Dawit Tadesse (Senior Welder)'}
                     value={formData.issuedToName}
                     onChange={(e) => setFormData({ ...formData, issuedToName: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -376,11 +380,11 @@ export default function StoreIssueVoucherList() {
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Purpose / Project Remarks
+                  {isAmharic ? 'ዓላማ / የፕሮጀክት ማብራሪያ' : 'Purpose / Project Remarks'}
                 </label>
                 <input
                   type="text"
-                  placeholder="e.g. Cutting and assembling for Telecommunications pylon letters"
+                  placeholder={isAmharic ? 'ምሳሌ፡ ለቴሌኮም ምልክት መገጣጠሚያ...' : 'e.g. Cutting and assembling for Telecommunications pylon letters'}
                   value={formData.purpose}
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -390,13 +394,15 @@ export default function StoreIssueVoucherList() {
               {/* Items Section */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Items to Issue</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    {isAmharic ? 'ወጪ የሚደረጉ ዕቃዎች' : 'Items to Issue'}
+                  </span>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
                     className="text-xs text-[#00ced1] hover:underline font-bold"
                   >
-                    + Add Another Item
+                    {isAmharic ? '+ ሌላ ዕቃ ጨምር' : '+ Add Another Item'}
                   </button>
                 </div>
 
@@ -412,7 +418,7 @@ export default function StoreIssueVoucherList() {
                           onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
                           className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                         >
-                          <option value="">Select Stock Item to Issue...</option>
+                          <option value="">{isAmharic ? 'ወጪ የሚሆን ዕቃ ይምረጡ...' : 'Select Stock Item to Issue...'}</option>
                           {stockItems.map((it) => (
                             <option key={it._id} value={it._id}>
                               {it.name} ({it.code}) - {it.unit}
@@ -424,9 +430,9 @@ export default function StoreIssueVoucherList() {
                       <div className="w-28">
                         <input
                           type="number"
-                          min="0.01"
+                          min="0.0001"
                           step="any"
-                          placeholder="Pack Qty"
+                          placeholder={isAmharic ? 'ብዛት' : 'Pack Qty'}
                           value={row.quantity}
                           onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
                           className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
@@ -446,7 +452,7 @@ export default function StoreIssueVoucherList() {
 
                     {row.stockItemId && (
                       <div className="flex items-center justify-between text-[11px] px-2 py-1 bg-slate-100 dark:bg-[#0e1626] rounded-lg text-slate-500 font-mono">
-                        <span>Dual Conversion:</span>
+                        <span>{isAmharic ? 'ድርብ ልወጣ:' : 'Dual Conversion:'}</span>
                         <span className="text-[#00ced1] font-bold">
                           {row.quantity || 1} {stockItems.find((s) => s._id === row.stockItemId)?.unit || 'unit'} ={' '}
                           {(
@@ -467,14 +473,20 @@ export default function StoreIssueVoucherList() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Issuing SIV...' : 'Confirm & Issue Stock'}
+                  {saving
+                    ? isAmharic
+                      ? 'በማውጣት ላይ...'
+                      : 'Issuing SIV...'
+                    : isAmharic
+                    ? 'አረጋግጥና ዕቃውን ወጪ አድርግ'
+                    : 'Confirm & Issue Stock'}
                 </button>
               </div>
             </form>
@@ -504,25 +516,25 @@ export default function StoreIssueVoucherList() {
 
             <div className="grid grid-cols-2 gap-4 text-[11px]">
               <div>
-                <span className="text-slate-400 block">Voucher Code:</span>
+                <span className="text-slate-400 block">{isAmharic ? 'የሰነድ ኮድ:' : 'Voucher Code:'}</span>
                 <span className="font-mono font-bold text-slate-900">
                   {selectedVoucher.voucherCode || selectedVoucher.sivCode}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-slate-400 block">Issue Date:</span>
+                <span className="text-slate-400 block">{isAmharic ? 'ወጪ የተደረገበት ቀን:' : 'Issue Date:'}</span>
                 <span className="font-mono font-bold text-slate-900">
                   {new Date(selectedVoucher.issueDate || selectedVoucher.createdAt).toLocaleDateString()}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Issued To:</span>
+                <span className="text-slate-400 block">{isAmharic ? 'ተቀባይ:' : 'Issued To:'}</span>
                 <span className="font-bold text-slate-900">
                   {selectedVoucher.issuedToName || selectedVoucher.department}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-slate-400 block">Warehouse:</span>
+                <span className="text-slate-400 block">{isAmharic ? 'መጋዘን:' : 'Warehouse:'}</span>
                 <span className="font-bold text-slate-900">{selectedVoucher.warehouseId?.name}</span>
               </div>
             </div>
@@ -531,10 +543,10 @@ export default function StoreIssueVoucherList() {
             <table className="w-full text-left text-xs border border-slate-200 mt-2">
               <thead className="bg-slate-100 text-slate-700">
                 <tr>
-                  <th className="p-2 border-b">Item</th>
-                  <th className="p-2 border-b text-right">Quantity</th>
-                  <th className="p-2 border-b text-right">Unit Cost</th>
-                  <th className="p-2 border-b text-right">Total</th>
+                  <th className="p-2 border-b">{isAmharic ? 'ዕቃ' : 'Item'}</th>
+                  <th className="p-2 border-b text-right">{isAmharic ? 'ብዛት' : 'Quantity'}</th>
+                  <th className="p-2 border-b text-right">{isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost'}</th>
+                  <th className="p-2 border-b text-right">{isAmharic ? 'ጠቅላላ' : 'Total'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">

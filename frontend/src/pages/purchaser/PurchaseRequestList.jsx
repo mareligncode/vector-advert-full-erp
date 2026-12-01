@@ -80,7 +80,7 @@ export default function PurchaseRequestList() {
       if (statusFilter) params.approvalStatus = statusFilter;
       const [prRes, itemRes] = await Promise.allSettled([
         procurementService.getPurchaseRequests(params),
-        inventoryService.getStockItems({ limit: 200 })
+        inventoryService.getStockItems({ limit: 1000 })
       ]);
 
       if (prRes.status === 'fulfilled') setRequests(prRes.value.data || []);
@@ -163,8 +163,8 @@ export default function PurchaseRequestList() {
         if (found) {
           updated[idx].itemName = found.name;
           updated[idx].category = found.category || 'Printing Media';
-          updated[idx].unit = found.unit || 'unit';
-          updated[idx].baseUnit = found.baseUnit || 'unit';
+          updated[idx].unit = found.unit || 'pcs';
+          updated[idx].baseUnit = found.baseUnit || 'pcs';
           updated[idx].multiplierNumerator = found.multiplierNumerator || 1;
           updated[idx].multiplierDenominator = found.multiplierDenominator || 1;
           updated[idx].estimatedUnitCost = found.unitCost || 0;
@@ -232,7 +232,9 @@ export default function PurchaseRequestList() {
             <span>{isAmharic ? 'የግዥ ጥያቄዎች (Purchase Requests - PR)' : 'Purchase Requests (PR)'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Departmental material requisitions requiring commercial procurement, supplier comparisons, and PO issuance.
+            {isAmharic
+              ? 'የግዥ ሂደት፣ የአቅራቢዎች ዋጋ ማወዳደሪያ እና የግዥ ትዕዛዝ (PO) የሚያስፈልጋቸው የመምሪያዎች ዕቃ መጠየቂያዎች።'
+              : 'Departmental material requisitions requiring commercial procurement, supplier comparisons, and PO issuance.'}
           </p>
         </div>
 
@@ -287,7 +289,7 @@ export default function PurchaseRequestList() {
               : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
           }`}
         >
-          All PRs
+          {isAmharic ? 'ሁሉም PRዎች' : 'All PRs'}
         </button>
         <button
           type="button"
@@ -298,7 +300,7 @@ export default function PurchaseRequestList() {
               : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
           }`}
         >
-          Pending Executive Approval
+          {isAmharic ? 'የአመራር ይሁንታ የሚጠብቅ' : 'Pending Executive Approval'}
         </button>
         <button
           type="button"
@@ -309,31 +311,35 @@ export default function PurchaseRequestList() {
               : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
           }`}
         >
-          Approved &amp; Sourcing
+          {isAmharic ? 'የፀደቁና በግዥ ሂደት ላይ' : 'Approved & Sourcing'}
         </button>
       </div>
 
       {/* PR Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading purchase requests...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የግዥ ጥያቄዎች በመጫን ላይ...' : 'Loading purchase requests...'}
+          </div>
         ) : requests.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No purchase requests found. Click "Create Purchase Request" to initiate procurement.
+            {isAmharic
+              ? 'ምንም የግዥ ጥያቄ አልተገኘም። ለመጀመር "አዲስ የግዥ ጥያቄ" የሚለውን ይጫኑ።'
+              : 'No purchase requests found. Click "Create Purchase Request" to initiate procurement.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">PR Code</th>
-                  <th className="pb-3">Purpose &amp; Requester</th>
-                  <th className="pb-3">Type</th>
-                  <th className="pb-3">Items Requested</th>
-                  <th className="pb-3 text-right">Est. Budget</th>
-                  <th className="pb-3">Approval Status</th>
-                  <th className="pb-3">Procurement Stage</th>
-                  <th className="pb-3 text-right pr-1">Action</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የPR ኮድ' : 'PR Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'ዓላማና ጠያቂ' : 'Purpose & Requester'}</th>
+                  <th className="pb-3">{isAmharic ? 'አይነት' : 'Type'}</th>
+                  <th className="pb-3">{isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Items Requested'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ግምታዊ በጀት' : 'Est. Budget'}</th>
+                  <th className="pb-3">{isAmharic ? 'የይሁንታ ሁኔታ' : 'Approval Status'}</th>
+                  <th className="pb-3">{isAmharic ? 'የግዥ ደረጃ' : 'Procurement Stage'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባር' : 'Action'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -411,7 +417,7 @@ export default function PurchaseRequestList() {
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
                               >
-                                Approve
+                                {isAmharic ? 'አጽድቅ' : 'Approve'}
                               </button>
                               <button
                                 type="button"
@@ -419,12 +425,14 @@ export default function PurchaseRequestList() {
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-[11px] cursor-pointer"
                               >
-                                Reject
+                                {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
                               </button>
                             </>
                           )}
                           {isApproved && (
-                            <span className="text-[11px] text-emerald-400 font-semibold">Ready for Buyer</span>
+                            <span className="text-[11px] text-emerald-400 font-semibold">
+                              {isAmharic ? 'ለገዢ ዝግጁ' : 'Ready for Buyer'}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -444,7 +452,7 @@ export default function PurchaseRequestList() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <FileCheck2 className="w-5 h-5 text-[#00ced1]" />
-                <span>Submit Purchase Requisition (PR)</span>
+                <span>{isAmharic ? 'የግዥ ጥያቄ (PR) አቅርብ' : 'Submit Purchase Requisition (PR)'}</span>
               </h3>
               <button
                 type="button"
@@ -536,6 +544,7 @@ export default function PurchaseRequestList() {
                     {!row.isNewItem ? (
                       <div>
                         <select
+                          required={!row.isNewItem}
                           value={row.stockItemId}
                           onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
                           className="w-full p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -543,7 +552,7 @@ export default function PurchaseRequestList() {
                           <option value="">Select Existing Stock Item...</option>
                           {stockItems.map((it) => (
                             <option key={it._id} value={it._id}>
-                              {it.name} ({it.code}) - {it.unit}
+                              {it.name} ({it.code}) — {Number(it.totalQuantityOnHand ?? it.initialQuantity ?? 0).toLocaleString()} {it.unit}
                             </option>
                           ))}
                         </select>
@@ -577,7 +586,7 @@ export default function PurchaseRequestList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Quantity</label>
                         <input
                           type="number"
-                          min="0.1"
+                          min="0.0001"
                           step="any"
                           required
                           value={row.quantity}

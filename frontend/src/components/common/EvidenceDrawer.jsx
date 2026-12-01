@@ -257,7 +257,9 @@ export default function EvidenceDrawer({
             </h4>
 
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-400">Loading evidence attachments...</div>
+              <div className="py-8 text-center text-xs text-slate-400">
+                {isAmharic ? 'ሰነዶች በመጫን ላይ...' : 'Loading evidence attachments...'}
+              </div>
             ) : !evidence || !evidence.attachments || evidence.attachments.length === 0 ? (
               <div className="p-6 text-center rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-400">
                 {isAmharic ? 'ምንም የተያያዘ ሰነድ የለም።' : 'No documents attached to this record yet.'}
@@ -380,7 +382,9 @@ export default function EvidenceDrawer({
 
             <div className="space-y-2 max-h-52 overflow-y-auto">
               {!evidence?.notes || evidence.notes.length === 0 ? (
-                <div className="py-4 text-center text-xs text-slate-400">No notes recorded yet.</div>
+                <div className="py-4 text-center text-xs text-slate-400">
+                  {isAmharic ? 'እስካሁን የተመዘገበ ማስታወሻ የለም።' : 'No notes recorded yet.'}
+                </div>
               ) : (
                 evidence.notes.map((n) => (
                   <div

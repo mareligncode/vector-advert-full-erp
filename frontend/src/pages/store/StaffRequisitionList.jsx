@@ -66,7 +66,7 @@ export default function StaffRequisitionList() {
     notes: '',
     requiredDate: new Date().toISOString().split('T')[0],
     warehouseId: '',
-    items: [{ stockItemId: '', requestedQuantity: 1, purpose: '', notes: '' }]
+    items: [{ stockItemId: '', requestUnitType: 'package', requestedQuantity: 1, purpose: '', notes: '' }]
   });
 
   const fetchData = async () => {
@@ -78,7 +78,7 @@ export default function StaffRequisitionList() {
 
       const [reqRes, itemsRes, whRes, joRes] = await Promise.allSettled([
         storeRequestService.getStaffRequests(params),
-        inventoryService.getStockItems({ limit: 200 }),
+        inventoryService.getStockItems({ limit: 1000 }),
         inventoryService.getWarehouses(),
         storeRequestService.getJobOrders()
       ]);
@@ -136,7 +136,7 @@ export default function StaffRequisitionList() {
   const handleAddItemRow = () => {
     setFormData((prev) => ({
       ...prev,
-      items: [...prev.items, { stockItemId: '', requestedQuantity: 1, purpose: '', notes: '' }]
+      items: [...prev.items, { stockItemId: '', requestUnitType: 'package', requestedQuantity: 1, purpose: '', notes: '' }]
     }));
   };
 
@@ -155,6 +155,7 @@ export default function StaffRequisitionList() {
         updated[idx] = {
           ...updated[idx],
           stockItemId: value,
+          requestUnitType: updated[idx].requestUnitType || 'package',
           itemCode: itemObj?.code || '',
           itemName: itemObj?.name || '',
           unit: itemObj?.unit || '',
@@ -177,24 +178,34 @@ export default function StaffRequisitionList() {
       setErrorMsg('');
 
       if (formData.requestType === 'workshop' && !formData.jobOrderId) {
-        setErrorMsg('Job Order is required for workshop requisitions.');
+        setErrorMsg(isAmharic ? 'ለዎርክሾፕ መጠየቂያ የስራ ትዕዛዝ (Job Order) ያስፈልጋል።' : 'Job Order is required for workshop requisitions.');
         setSaving(false);
         return;
       }
 
       if (!formData.items.length || !formData.items[0].stockItemId) {
-        setErrorMsg('Please select at least one stock item');
+        setErrorMsg(isAmharic ? 'እባክዎ ቢያንስ አንድ ዕቃ ይምረጡ' : 'Please select at least one stock item');
         setSaving(false);
         return;
       }
 
       const formattedItems = formData.items.map((it) => {
-        const requestedQty = Number(it.requestedQuantity) || 1;
+        const rawQty = Number(it.requestedQuantity) || 0;
         const multiplier = Number(it.multiplier) || 1;
+        const isBase = it.requestUnitType === 'base';
+
+        const requestedQty = isBase
+          ? (multiplier > 0 ? Number((rawQty / multiplier).toFixed(4)) : rawQty)
+          : Number(rawQty.toFixed(4));
+        const requestedTotalQty = isBase
+          ? Number(rawQty.toFixed(4))
+          : Number((rawQty * multiplier).toFixed(4));
+
         return {
           ...it,
+          requestUnitType: it.requestUnitType || 'package',
           requestedQuantity: requestedQty,
-          requestedTotalQuantity: Number((requestedQty * multiplier).toFixed(4))
+          requestedTotalQuantity: requestedTotalQty
         };
       });
 
@@ -277,9 +288,9 @@ export default function StaffRequisitionList() {
             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
           >
             <option value="">{isAmharic ? 'ሁሉም ይሁንታዎች (All Status)' : 'All Approval Statuses'}</option>
-            <option value="pending">Pending Approval</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
+            <option value="pending">{isAmharic ? 'ይሁንታ የሚጠብቅ' : 'Pending Approval'}</option>
+            <option value="approved">{isAmharic ? 'የፀደቀ' : 'Approved'}</option>
+            <option value="rejected">{isAmharic ? 'ውድቅ የተደረገ' : 'Rejected'}</option>
           </select>
         </div>
 
@@ -290,8 +301,8 @@ export default function StaffRequisitionList() {
             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
           >
             <option value="">{isAmharic ? 'ሁሉም አይነቶች (All Types)' : 'All Request Types'}</option>
-            <option value="workshop">Workshop / Production</option>
-            <option value="office">Office &amp; Admin</option>
+            <option value="workshop">{isAmharic ? 'ዎርክሾፕ / ምርት' : 'Workshop / Production'}</option>
+            <option value="office">{isAmharic ? 'ቢሮ እና አስተዳደር' : 'Office & Admin'}</option>
           </select>
         </div>
       </div>
@@ -299,23 +310,27 @@ export default function StaffRequisitionList() {
       {/* Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading requisitions...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የሰራተኞች መጠየቂያዎች በመጫን ላይ...' : 'Loading requisitions...'}
+          </div>
         ) : requests.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No material requisitions found. Click "New Requisition" to request items.
+            {isAmharic
+              ? 'ምንም የዕቃ መጠየቂያ አልተገኘም። ለመጠየቅ "አዲስ መጠየቂያ አቅርብ" የሚለውን ይጫኑ።'
+              : 'No material requisitions found. Click "New Requisition" to request items.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Request Code</th>
-                  <th className="pb-3">Requested By &amp; Purpose</th>
-                  <th className="pb-3">Type</th>
-                  <th className="pb-3">Items Requested</th>
-                  <th className="pb-3">Approval</th>
-                  <th className="pb-3">Issuance</th>
-                  <th className="pb-3 text-right pr-1">Store Actions</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የጥያቄ ኮድ' : 'Request Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'ጠያቂና ዓላማ' : 'Requested By & Purpose'}</th>
+                  <th className="pb-3">{isAmharic ? 'አይነት' : 'Type'}</th>
+                  <th className="pb-3">{isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Items Requested'}</th>
+                  <th className="pb-3">{isAmharic ? 'ይሁንታ' : 'Approval'}</th>
+                  <th className="pb-3">{isAmharic ? 'ወጪ ሁኔታ' : 'Issuance'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'የመጋዘን ተግባር' : 'Store Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -348,11 +363,16 @@ export default function StaffRequisitionList() {
 
                       <td className="py-3.5 text-slate-600 dark:text-slate-300">
                         {r.items?.map((it, idx) => (
-                          <div key={idx} className="text-[11px] flex items-center gap-1">
-                            <span className="font-semibold">{it.stockItemId?.name || 'Item'}:</span>
+                          <div key={idx} className="text-[11px] flex items-center gap-1 flex-wrap">
+                            <span className="font-semibold">{it.stockItemId?.name || it.itemName || 'Item'}:</span>
                             <span className="font-mono text-[#00ced1] font-bold">
-                              {it.quantity} {it.stockItemId?.unit || 'unit'}
+                              {it.requestedQuantity ?? it.quantity} {it.stockItemId?.unit || it.unit || ''}
                             </span>
+                            {it.requestedTotalQuantity > 0 && (it.baseUnit || it.stockItemId?.baseUnit) && (
+                              <span className="font-mono text-slate-400">
+                                ({it.requestedTotalQuantity} {it.baseUnit || it.stockItemId?.baseUnit})
+                              </span>
+                            )}
                           </div>
                         ))}
                       </td>
@@ -404,7 +424,7 @@ export default function StaffRequisitionList() {
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] transition-colors cursor-pointer"
                               >
-                                Approve
+                                {isAmharic ? 'አጽድቅ' : 'Approve'}
                               </button>
                               <button
                                 type="button"
@@ -412,12 +432,14 @@ export default function StaffRequisitionList() {
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-[11px] transition-colors cursor-pointer"
                               >
-                                Reject
+                                {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
                               </button>
                             </>
                           )}
                           {isApproved && !isIssued && (
-                            <span className="text-[11px] text-emerald-400 font-semibold">Ready for SIV</span>
+                            <span className="text-[11px] text-emerald-400 font-semibold">
+                              {isAmharic ? 'ለወጪ ዝግጁ (SIV)' : 'Ready for SIV'}
+                            </span>
                           )}
                         </div>
                       </td>
@@ -437,7 +459,7 @@ export default function StaffRequisitionList() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <ClipboardCheck className="w-5 h-5 text-[#00ced1]" />
-                <span>Submit Staff Material Requisition</span>
+                <span>{isAmharic ? 'የሰራተኞች የዕቃ መጠየቂያ አቅርብ' : 'Submit Staff Material Requisition'}</span>
               </h3>
               <button
                 type="button"
@@ -451,20 +473,22 @@ export default function StaffRequisitionList() {
             <form onSubmit={handleCreateSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Request Type *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'የጥያቄ አይነት *' : 'Request Type *'}
+                  </label>
                   <select
                     value={formData.requestType}
                     onChange={(e) => setFormData({ ...formData, requestType: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
-                    <option value="workshop">Workshop / Production</option>
-                    <option value="office">Office / Administrative</option>
+                    <option value="workshop">{isAmharic ? 'ዎርክሾፕ / ምርት' : 'Workshop / Production'}</option>
+                    <option value="office">{isAmharic ? 'ቢሮ / አስተዳደር' : 'Office / Administrative'}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Job Order {formData.requestType === 'workshop' && '*'}
+                    {isAmharic ? 'የስራ ትዕዛዝ (Job Order)' : 'Job Order'} {formData.requestType === 'workshop' && '*'}
                   </label>
                   <select
                     value={formData.jobOrderId}
@@ -479,7 +503,15 @@ export default function StaffRequisitionList() {
                     required={formData.requestType === 'workshop'}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
-                    <option value="">{formData.requestType === 'workshop' ? 'Select Job Order...' : 'N/A (Office)'}</option>
+                    <option value="">
+                      {formData.requestType === 'workshop'
+                        ? isAmharic
+                          ? 'የስራ ትዕዛዝ ይምረጡ...'
+                          : 'Select Job Order...'
+                        : isAmharic
+                        ? 'ለቢሮ አያስፈልግም'
+                        : 'N/A (Office)'}
+                    </option>
                     {jobOrders.map((jo) => (
                       <option key={jo._id} value={jo._id}>
                         {jo.jobOrderNumber} - {jo.projectTitle}
@@ -489,13 +521,15 @@ export default function StaffRequisitionList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Warehouse</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'መጋዘን' : 'Warehouse'}
+                  </label>
                   <select
                     value={formData.warehouseId}
                     onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
-                    <option value="">Default Central Store</option>
+                    <option value="">{isAmharic ? 'ዋናው ማዕከላዊ መጋዘን' : 'Default Central Store'}</option>
                     {warehouses.map((wh) => (
                       <option key={wh._id} value={wh._id}>
                         {wh.name} ({wh.code})
@@ -507,7 +541,9 @@ export default function StaffRequisitionList() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Required Date</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'የሚፈለግበት ቀን' : 'Required Date'}
+                  </label>
                   <input
                     type="date"
                     value={formData.requiredDate}
@@ -525,19 +561,19 @@ export default function StaffRequisitionList() {
                     className="w-4 h-4 rounded text-[#00ced1] focus:ring-[#00ced1]"
                   />
                   <label htmlFor="isSupplemental" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
-                    Is Supplemental Requisition (Extra materials for job order)
+                    {isAmharic ? 'ተጨማሪ የዕቃ መጠየቂያ (Supplemental)' : 'Is Supplemental Requisition (Extra materials for job order)'}
                   </label>
                 </div>
               </div>
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  Purpose / Project Remarks *
+                  {isAmharic ? 'ዓላማ / የፕሮጀክት ማብራሪያ *' : 'Purpose / Project Remarks *'}
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Urgent production run for Commercial Bank billboard letters"
+                  placeholder={isAmharic ? 'ምሳሌ፡ ለንግድ ባንክ ቢልቦርድ ፊደላት ማምረቻ' : 'e.g. Urgent production run for Commercial Bank billboard letters'}
                   value={formData.purpose}
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -546,11 +582,11 @@ export default function StaffRequisitionList() {
 
               <div>
                 <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                  General Notes
+                  {isAmharic ? 'አጠቃላይ ማስታወሻ' : 'General Notes'}
                 </label>
                 <input
                   type="text"
-                  placeholder="Additional specifications or handling notes..."
+                  placeholder={isAmharic ? 'ተጨማሪ መግለጫ...' : 'Additional specifications or handling notes...'}
                   value={formData.notes}
                   onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
@@ -560,78 +596,125 @@ export default function StaffRequisitionList() {
               {/* Items Table */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Requested Items</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">
+                    {isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Requested Items'}
+                  </span>
                   <button
                     type="button"
                     onClick={handleAddItemRow}
                     className="text-xs text-[#00ced1] hover:underline font-bold"
                   >
-                    + Add Another Item
+                    {isAmharic ? '+ ሌላ ዕቃ ጨምር' : '+ Add Another Item'}
                   </button>
                 </div>
 
-                {formData.items.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex-1">
-                        <select
-                          value={row.stockItemId}
-                          onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
-                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="">Select Stock Item...</option>
-                          {stockItems.map((it) => (
-                            <option key={it._id} value={it._id}>
-                              {it.name} ({it.code}) - {it.unit}
+                {formData.items.map((row, idx) => {
+                  const mult = Number(row.multiplier) || 1;
+                  const qtyNum = Number(row.requestedQuantity) || 0;
+                  const isBase = row.requestUnitType === 'base';
+                  const computedPkgQty = isBase
+                    ? (mult > 0 ? Number((qtyNum / mult).toFixed(4)) : qtyNum)
+                    : qtyNum;
+                  const computedBaseQty = isBase
+                    ? qtyNum
+                    : Number((qtyNum * mult).toFixed(4));
+
+                  return (
+                    <div
+                      key={idx}
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2"
+                    >
+                      <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                        <div className="flex-1 min-w-[180px]">
+                          <select
+                            required
+                            value={row.stockItemId}
+                            onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
+                            className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">{isAmharic ? 'ከመጋዘን ዕቃ ይምረጡ...' : 'Select Existing Stock Item...'}</option>
+                            {stockItems.map((it) => (
+                              <option key={it._id} value={it._id}>
+                                {it.name} ({it.code}) — {Number(it.totalQuantityOnHand ?? it.initialQuantity ?? 0).toLocaleString()} {it.unit}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="w-36">
+                          <select
+                            value={row.requestUnitType || 'package'}
+                            onChange={(e) => handleItemRowChange(idx, 'requestUnitType', e.target.value)}
+                            disabled={!row.stockItemId}
+                            className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-semibold text-[11px]"
+                            title={isAmharic ? 'የመጠየቂያ መለኪያ ይምረጡ' : 'Choose Package Unit or Base Unit'}
+                          >
+                            <option value="package">
+                              {isAmharic ? 'በጥቅል:' : 'Package:'} {row.unit || (isAmharic ? 'ጥቅል' : 'Unit')}
                             </option>
-                          ))}
-                        </select>
+                            <option value="base">
+                              {isAmharic ? 'በመሠረታዊ:' : 'Base:'} {row.baseUnit || row.unit || (isAmharic ? 'መሠረታዊ' : 'Base')}
+                            </option>
+                          </select>
+                        </div>
+
+                        <div className="w-24">
+                          <input
+                            type="number"
+                            min="0.0001"
+                            step="any"
+                            required
+                            placeholder={isAmharic ? 'ብዛት' : 'Qty'}
+                            value={row.requestedQuantity}
+                            onChange={(e) => handleItemRowChange(idx, 'requestedQuantity', e.target.value)}
+                            className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                          />
+                        </div>
+
+                        {formData.items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItemRow(idx)}
+                            className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
 
-                      <div className="w-28">
+                      {row.stockItemId && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 bg-[#00ced1]/5 border border-[#00ced1]/20 rounded-lg font-mono">
+                          <span className="text-slate-500">
+                            {isAmharic ? 'ብዜት (Multiplier):' : 'Multiplier:'}{' '}
+                            <strong className="text-slate-700 dark:text-slate-300">
+                              1 {row.unit} = {mult} {row.baseUnit || row.unit}
+                            </strong>
+                          </span>
+                          <span className="text-[#00ced1] font-bold">
+                            {computedPkgQty} {row.unit} = {computedBaseQty} {row.baseUnit || row.unit}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-2">
                         <input
-                          type="number"
-                          min="0.001"
-                          step="any"
-                          placeholder="Qty"
-                          value={row.requestedQuantity}
-                          onChange={(e) => handleItemRowChange(idx, 'requestedQuantity', e.target.value)}
-                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                          type="text"
+                          placeholder={isAmharic ? 'የዕቃው ልዩ ዓላማ (አማራጭ)...' : 'Item specific purpose (optional)...'}
+                          value={row.purpose || ''}
+                          onChange={(e) => handleItemRowChange(idx, 'purpose', e.target.value)}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
+                        />
+                        <input
+                          type="text"
+                          placeholder={isAmharic ? 'የዕቃ ማስታወሻ / መግለጫ...' : 'Item notes / specs...'}
+                          value={row.notes || ''}
+                          onChange={(e) => handleItemRowChange(idx, 'notes', e.target.value)}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
                         />
                       </div>
-
-                      {formData.items.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItemRow(idx)}
-                          className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
                     </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Item specific purpose (optional)..."
-                        value={row.purpose || ''}
-                        onChange={(e) => handleItemRowChange(idx, 'purpose', e.target.value)}
-                        className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
-                      />
-                      <input
-                        type="text"
-                        placeholder="Item notes / specs..."
-                        value={row.notes || ''}
-                        onChange={(e) => handleItemRowChange(idx, 'notes', e.target.value)}
-                        className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
-                      />
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
@@ -640,14 +723,20 @@ export default function StaffRequisitionList() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Submitting...' : 'Submit Requisition'}
+                  {saving
+                    ? isAmharic
+                      ? 'በመላክ ላይ...'
+                      : 'Submitting...'
+                    : isAmharic
+                    ? 'መጠየቂያውን ላክ'
+                    : 'Submit Requisition'}
                 </button>
               </div>
             </form>
@@ -659,13 +748,17 @@ export default function StaffRequisitionList() {
       {rejectModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
           <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
-            <h3 className="text-base font-bold text-rose-500">Reject Staff Requisition</h3>
-            <p className="text-slate-500">Please provide a reason for rejecting this material requisition:</p>
+            <h3 className="text-base font-bold text-rose-500">
+              {isAmharic ? 'የሰራተኛ መጠየቂያ ውድቅ አድርግ' : 'Reject Staff Requisition'}
+            </h3>
+            <p className="text-slate-500">
+              {isAmharic ? 'እባክዎ መጠየቂያው ውድቅ የተደረገበትን ምክንያት ይግለጹ:' : 'Please provide a reason for rejecting this material requisition:'}
+            </p>
             <textarea
               rows={3}
               value={rejectionReason}
               onChange={(e) => setRejectionReason(e.target.value)}
-              placeholder="e.g. Insufficient warehouse stock; item reserved for ongoing project..."
+              placeholder={isAmharic ? 'ምሳሌ፡ በመጋዘን ውስጥ በቂ ዕቃ የለም...' : 'e.g. Insufficient warehouse stock; item reserved for ongoing project...'}
               className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 resize-none"
             />
             <div className="flex items-center justify-end gap-3 pt-2">
@@ -674,7 +767,7 @@ export default function StaffRequisitionList() {
                 onClick={() => setRejectModalOpen(false)}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
               >
-                Cancel
+                {isAmharic ? 'ሰርዝ' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -682,7 +775,13 @@ export default function StaffRequisitionList() {
                 disabled={saving}
                 className="px-4 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold cursor-pointer disabled:opacity-50"
               >
-                {saving ? 'Rejecting...' : 'Confirm Rejection'}
+                {saving
+                  ? isAmharic
+                    ? 'በመሰረዝ ላይ...'
+                    : 'Rejecting...'
+                  : isAmharic
+                  ? 'ውድቅ ማድረግን አረጋግጥ'
+                  : 'Confirm Rejection'}
               </button>
             </div>
           </div>

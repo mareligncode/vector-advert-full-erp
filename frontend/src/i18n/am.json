@@ -248,7 +248,13 @@
     "modulePlans": "የስራ እቅዶች",
     "modulePlansDesc": "ስትራቴጂካዊ ግቦች፣ ኢላማዎች እና አፈጻጸም",
     "moduleTraining": "ስልጠና እና ማሻሻያ",
-    "moduleTrainingDesc": "ሙያዊ ደረጃ ማሻሻያ እና የክህሎት ስልጠና"
+    "moduleTrainingDesc": "ሙያዊ ደረጃ ማሻሻያ እና የክህሎት ስልጠና",
+    "moduleFrontDesk": "የፊት ጠረጴዛ እና ደንበኞች",
+    "moduleFrontDeskDesc": "የደንበኛ ጥያቄዎች፣ የሽያጭ ሂደት እና የቦታ ቅኝት",
+    "moduleLeave": "የፈቃድ ጥያቄዎች",
+    "moduleLeaveDesc": "ለዓመት፣ ለህመም ወይም ለድንገተኛ ፈቃድ ያመልክቱ",
+    "modulePayroll": "ደመወዝ እና ክፍያ",
+    "modulePayrollDesc": "የኢትዮጵያ ግብር፣ ጡረታ፣ ብድር እና የደመወዝ ደረሰኞች"
   },
   "roles": {
     "superadmin": "ዋና አስተዳዳሪ (Super Admin)",
@@ -279,6 +285,8 @@
     "delete": "ሰርዝ",
     "edit": "አስተካክል",
     "save": "አስቀምጥ",
+    "saving": "በማስቀመጥ ላይ...",
+    "confirm": "አረጋግጥ",
     "submit": "አስገባ",
     "submitting": "በመላክ ላይ...",
     "actions": "እርምጃዎች",
@@ -793,7 +801,9 @@
       "totalStaff": "ጠቅላላ ሰራተኞች",
       "grossCost": "ጠቅላላ ወጪ",
       "netDisbursement": "የተጣራ ክፍያ",
-      "employeesCount": "{{count}} ሰራተኞች"
+      "employeesCount": "{{count}} ሰራተኞች",
+      "loading": "የደመወዝ መረጃ በመጫን ላይ...",
+      "empty": "ምንም የደመወዝ መረጃ አልተገኘም።"
     },
     "clearance": {
       "title": "የሰራተኛ መልቀቂያ እና ክሊራንስ",

@@ -109,7 +109,7 @@ export default function StockOperations() {
       setLoading(true);
       const [whRes, itemsRes] = await Promise.allSettled([
         inventoryService.getWarehouses(),
-        inventoryService.getStockItems({ limit: 200 })
+        inventoryService.getStockItems({ limit: 1000 })
       ]);
 
       if (whRes.status === 'fulfilled') {
@@ -200,7 +200,9 @@ export default function StockOperations() {
             <span>{isAmharic ? 'የእቃ ማስተካከያና ዝውውር ስራዎች' : 'Stock Operations & Logistics'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Warehouse transfers, staff returns, damage adjustments, scrap write-offs, and physical stock count audits.
+            {isAmharic
+              ? 'የመጋዘን ዝውውሮች፣ የሰራተኛ ተመላሾች፣ የብልሽት ማስተካከያዎች፣ ብክነት መሰረዝ እና አካላዊ የክምችት ቆጠራዎች።'
+              : 'Warehouse transfers, staff returns, damage adjustments, scrap write-offs, and physical stock count audits.'}
           </p>
         </div>
 
@@ -225,11 +227,11 @@ export default function StockOperations() {
           >
             <Plus className="w-4 h-4 stroke-[3]" />
             <span>
-              {activeTab === 'adjustments' && 'New Adjustment'}
-              {activeTab === 'transfers' && 'New Transfer'}
-              {activeTab === 'returns' && 'Record Return'}
-              {activeTab === 'waste' && 'Write-Off Scrap'}
-              {activeTab === 'counts' && 'Start Stock Count'}
+              {activeTab === 'adjustments' && (isAmharic ? 'አዲስ ማስተካከያ' : 'New Adjustment')}
+              {activeTab === 'transfers' && (isAmharic ? 'አዲስ ዝውውር' : 'New Transfer')}
+              {activeTab === 'returns' && (isAmharic ? 'ተመላሽ መዝግብ' : 'Record Return')}
+              {activeTab === 'waste' && (isAmharic ? 'ብክነት መዝግብ' : 'Write-Off Scrap')}
+              {activeTab === 'counts' && (isAmharic ? 'ቆጠራ ጀምር' : 'Start Stock Count')}
             </span>
           </button>
         </div>
@@ -252,11 +254,11 @@ export default function StockOperations() {
       {/* Operation Tabs Navigation */}
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
         {[
-          { id: 'adjustments', label: 'Stock Adjustments', icon: SlidersHorizontal },
-          { id: 'transfers', label: 'Warehouse Transfers', icon: ArrowRightLeft },
-          { id: 'returns', label: 'Staff Returns', icon: RotateCcw },
-          { id: 'waste', label: 'Scrap & Waste Write-offs', icon: Trash2 },
-          { id: 'counts', label: 'Physical Stock Audits', icon: CheckSquare }
+          { id: 'adjustments', label: isAmharic ? 'የክምችት ማስተካከያ' : 'Stock Adjustments', icon: SlidersHorizontal },
+          { id: 'transfers', label: isAmharic ? 'የመጋዘን ዝውውር' : 'Warehouse Transfers', icon: ArrowRightLeft },
+          { id: 'returns', label: isAmharic ? 'የሰራተኛ ተመላሽ' : 'Staff Returns', icon: RotateCcw },
+          { id: 'waste', label: isAmharic ? 'ብክነትና ውድቅ' : 'Scrap & Waste Write-offs', icon: Trash2 },
+          { id: 'counts', label: isAmharic ? 'አካላዊ የክምችት ቆጠራ' : 'Physical Stock Audits', icon: CheckSquare }
         ].map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -281,21 +283,23 @@ export default function StockOperations() {
       {/* Data Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading operations records...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የስራ መዝገቦች በመጫን ላይ...' : 'Loading operations records...'}
+          </div>
         ) : itemsList.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No records found for this operation category.
+            {isAmharic ? 'ለዚህ ክፍል የተመዘገበ መረጃ የለም።' : 'No records found for this operation category.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Reference Code / Date</th>
-                  <th className="pb-3">Details</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3">Items / Qty</th>
-                  <th className="pb-3 text-right pr-1">Status</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የማጣቀሻ ኮድ / ቀን' : 'Reference Code / Date'}</th>
+                  <th className="pb-3">{isAmharic ? 'ዝርዝር' : 'Details'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
+                  <th className="pb-3">{isAmharic ? 'ዕቃዎች / ብዛት' : 'Items / Qty'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -353,11 +357,11 @@ export default function StockOperations() {
           <div className="w-full max-w-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                {activeTab === 'adjustments' && 'New Stock Adjustment'}
-                {activeTab === 'transfers' && 'Dispatch Warehouse Transfer'}
-                {activeTab === 'returns' && 'Record Staff Return'}
-                {activeTab === 'waste' && 'Scrap & Waste Write-off'}
-                {activeTab === 'counts' && 'Start Physical Stock Audit'}
+                {activeTab === 'adjustments' && (isAmharic ? 'አዲስ የክምችት ማስተካከያ' : 'New Stock Adjustment')}
+                {activeTab === 'transfers' && (isAmharic ? 'የመጋዘን ዝውውር ላክ' : 'Dispatch Warehouse Transfer')}
+                {activeTab === 'returns' && (isAmharic ? 'የሰራተኛ ተመላሽ መዝግብ' : 'Record Staff Return')}
+                {activeTab === 'waste' && (isAmharic ? 'ብክነትና ውድቅ መዝግብ' : 'Scrap & Waste Write-off')}
+                {activeTab === 'counts' && (isAmharic ? 'አካላዊ የክምችት ቆጠራ ጀምር' : 'Start Physical Stock Audit')}
               </h3>
               <button
                 type="button"
@@ -417,11 +421,11 @@ export default function StockOperations() {
                       <label className="block font-semibold mb-1">Quantity</label>
                       <input
                         type="number"
-                        min="0.1"
+                        min="0.0001"
                         step="any"
                         required
                         value={adjustmentForm.quantity}
-                        onChange={(e) => setAdjustmentForm({ ...adjustmentForm, quantity: Number(e.target.value) })}
+                        onChange={(e) => setAdjustmentForm({ ...adjustmentForm, quantity: e.target.value })}
                         className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
                       />
                     </div>
@@ -498,13 +502,13 @@ export default function StockOperations() {
                     <label className="block font-semibold mb-1">Transfer Quantity</label>
                     <input
                       type="number"
-                      min="1"
+                      min="0.0001"
                       step="any"
                       value={transferForm.items[0]?.quantity}
                       onChange={(e) =>
                         setTransferForm({
                           ...transferForm,
-                          items: [{ ...transferForm.items[0], quantity: Number(e.target.value) }]
+                          items: [{ ...transferForm.items[0], quantity: e.target.value }]
                         })
                       }
                       className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
@@ -553,13 +557,13 @@ export default function StockOperations() {
                     <label className="block font-semibold mb-1">Quantity Returned</label>
                     <input
                       type="number"
-                      min="0.1"
+                      min="0.0001"
                       step="any"
                       value={returnForm.items[0]?.quantity}
                       onChange={(e) =>
                         setReturnForm({
                           ...returnForm,
-                          items: [{ ...returnForm.items[0], quantity: Number(e.target.value) }]
+                          items: [{ ...returnForm.items[0], quantity: e.target.value }]
                         })
                       }
                       className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
@@ -608,13 +612,13 @@ export default function StockOperations() {
                     <label className="block font-semibold mb-1">Scrap Quantity</label>
                     <input
                       type="number"
-                      min="0.1"
+                      min="0.0001"
                       step="any"
                       value={wasteForm.items[0]?.quantity}
                       onChange={(e) =>
                         setWasteForm({
                           ...wasteForm,
-                          items: [{ ...wasteForm.items[0], quantity: Number(e.target.value) }]
+                          items: [{ ...wasteForm.items[0], quantity: e.target.value }]
                         })
                       }
                       className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
@@ -657,14 +661,20 @@ export default function StockOperations() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Processing...' : 'Confirm Operation'}
+                  {saving
+                    ? isAmharic
+                      ? 'በማስኬድ ላይ...'
+                      : 'Processing...'
+                    : isAmharic
+                    ? 'ተግባሩን አረጋግጥ'
+                    : 'Confirm Operation'}
                 </button>
               </div>
             </form>

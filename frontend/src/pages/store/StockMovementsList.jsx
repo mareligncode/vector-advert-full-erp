@@ -58,7 +58,9 @@ export default function StockMovementsList() {
             <span>{isAmharic ? 'የእቃዎች እንቅስቃሴ መዝገብ (Movement Ledger)' : 'Stock Movement Ledger & Audit Trail'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Complete immutable ledger of all inbound GRVs, outbound SIVs, adjustments, transfers, and write-offs.
+            {isAmharic
+              ? 'ሁሉንም የገቢ (GRV)፣ ወጪ (SIV)፣ ማስተካከያ፣ ዝውውር እና ብክነት እንቅስቃሴዎች የያዘ ቋሚ መዝገብ።'
+              : 'Complete immutable ledger of all inbound GRVs, outbound SIVs, adjustments, transfers, and write-offs.'}
           </p>
         </div>
 
@@ -94,15 +96,15 @@ export default function StockMovementsList() {
             onChange={(e) => setMovementTypeFilter(e.target.value)}
             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
           >
-            <option value="">All Movement Types</option>
-            <option value="grv">GRV (Goods Received Receipt)</option>
-            <option value="siv">SIV (Store Issue Voucher)</option>
-            <option value="transfer_in">Transfer In</option>
-            <option value="transfer_out">Transfer Out</option>
-            <option value="adjustment">Stock Adjustment</option>
-            <option value="return">Staff / Supplier Return</option>
-            <option value="waste">Scrap &amp; Waste Write-off</option>
-            <option value="count">Count Reconciliation</option>
+            <option value="">{isAmharic ? 'ሁሉም የእንቅስቃሴ አይነቶች' : 'All Movement Types'}</option>
+            <option value="grv">{isAmharic ? 'GRV (ገቢ ዕቃ)' : 'GRV (Goods Received Receipt)'}</option>
+            <option value="siv">{isAmharic ? 'SIV (ወጪ ዕቃ)' : 'SIV (Store Issue Voucher)'}</option>
+            <option value="transfer_in">{isAmharic ? 'ወደ ውስጥ ዝውውር' : 'Transfer In'}</option>
+            <option value="transfer_out">{isAmharic ? 'ወደ ውጭ ዝውውር' : 'Transfer Out'}</option>
+            <option value="adjustment">{isAmharic ? 'የክምችት ማስተካከያ' : 'Stock Adjustment'}</option>
+            <option value="return">{isAmharic ? 'የሰራተኛ / አቅራቢ ተመላሽ' : 'Staff / Supplier Return'}</option>
+            <option value="waste">{isAmharic ? 'ብክነትና ውድቅ' : 'Scrap & Waste Write-off'}</option>
+            <option value="count">{isAmharic ? 'የቆጠራ ማስታረቂያ' : 'Count Reconciliation'}</option>
           </select>
         </div>
       </div>
@@ -110,24 +112,26 @@ export default function StockMovementsList() {
       {/* Ledger Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading ledger audit records...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የእንቅስቃሴ መዝገብ በመጫን ላይ...' : 'Loading ledger audit records...'}
+          </div>
         ) : filteredMovements.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No stock movements found matching filter.
+            {isAmharic ? 'ከማጣሪያው ጋር የሚዛመድ የእቃ እንቅስቃሴ አልተገኘም።' : 'No stock movements found matching filter.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Timestamp</th>
-                  <th className="pb-3">Type</th>
-                  <th className="pb-3">Reference Code &amp; Doc</th>
-                  <th className="pb-3">Stock Item</th>
-                  <th className="pb-3">Warehouse &amp; Location</th>
-                  <th className="pb-3 text-right">Pack Movement</th>
-                  <th className="pb-3 text-right">Base Total Qty</th>
-                  <th className="pb-3 text-right pr-1">MAC Snapshot</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'ቀንና ሰዓት' : 'Timestamp'}</th>
+                  <th className="pb-3">{isAmharic ? 'አይነት' : 'Type'}</th>
+                  <th className="pb-3">{isAmharic ? 'የማጣቀሻ ኮድ' : 'Reference Code & Doc'}</th>
+                  <th className="pb-3">{isAmharic ? 'ዕቃ' : 'Stock Item'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘንና ቦታ' : 'Warehouse & Location'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'የጥቅል እንቅስቃሴ' : 'Pack Movement'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ መሠረታዊ ብዛት' : 'Base Total Qty'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'MAC Snapshot'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

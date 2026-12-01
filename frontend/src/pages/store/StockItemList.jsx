@@ -156,10 +156,10 @@ export default function StockItemList() {
   };
 
   const handleFormChange = (e) => {
-    const { name, value, type } = e.target;
+    const { name, value } = e.target;
     setFormData((prev) => ({
       ...prev,
-      [name]: type === 'number' ? (value === '' ? '' : Number(value)) : value
+      [name]: value
     }));
   };
 
@@ -180,6 +180,10 @@ export default function StockItemList() {
 
       const payload = {
         ...formData,
+        multiplierNumerator: Number(formData.multiplierNumerator) || 1,
+        multiplierDenominator: Number(formData.multiplierDenominator) || 1,
+        initialQuantity: Number(formData.initialQuantity) || 0,
+        unitCost: Number(formData.unitCost) || 0,
         reorderLevelQuantity: Number(formData.reorderLevelQuantity) || 0,
         reorderLevelTotalQuantity: (Number(formData.reorderLevelQuantity) || 0) * calculatedMultiplier,
         minimumStockQuantity: Number(formData.minimumStockQuantity) || 0,
@@ -242,7 +246,9 @@ export default function StockItemList() {
             <span>{isAmharic ? 'የእቃዎች ዝርዝርና ካታሎግ' : 'Master Stock Catalog'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Raw materials, printing vinyl rolls, acrylic sheets, inks, profile metals, and workshop supplies.
+            {isAmharic
+              ? 'ጥሬ ዕቃዎች፣ የህትመት ቪኒል ጥቅሎች፣ አክሬሊክ ሽቶች፣ ቀለሞች፣ የብረት ፕሮፋይሎች እና የዎርክሾፕ አቅርቦቶች።'
+              : 'Raw materials, printing vinyl rolls, acrylic sheets, inks, profile metals, and workshop supplies.'}
           </p>
         </div>
 
@@ -315,25 +321,29 @@ export default function StockItemList() {
       {/* Items Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading master stock items...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የዕቃዎች ዝርዝር በመጫን ላይ...' : 'Loading master stock items...'}
+          </div>
         ) : items.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No stock items found matching your criteria. Click "Add Stock Item" to create one.
+            {isAmharic
+              ? 'ከፍለጋዎ ጋር የሚዛመድ ዕቃ አልተገኘም። አዲስ ለመመዝገብ "አዲስ እቃ ጨምር" የሚለውን ይጫኑ።'
+              : 'No stock items found matching your criteria. Click "Add Stock Item" to create one.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold whitespace-nowrap">
-                  <th className="pb-3 pl-1">Item Code &amp; Name</th>
-                  <th className="pb-3">Category</th>
-                  <th className="pb-3">Unit</th>
-                  <th className="pb-3 text-right">Quantity</th>
-                  <th className="pb-3 text-right">Standard Cost</th>
-                  <th className="pb-3 text-right">Total Valuation Cost</th>
-                  <th className="pb-3 text-center">Status</th>
-                  <th className="pb-3">Registered Date</th>
-                  <th className="pb-3 text-right pr-1">Actions</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የዕቃ ኮድና ስም' : 'Item Code & Name'}</th>
+                  <th className="pb-3">{isAmharic ? 'ምድብ' : 'Category'}</th>
+                  <th className="pb-3">{isAmharic ? 'መለኪያ' : 'Unit'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ብዛት' : 'Quantity'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'የአንዱ ዋጋ' : 'Standard Cost'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Valuation Cost'}</th>
+                  <th className="pb-3 text-center">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
+                  <th className="pb-3">{isAmharic ? 'የተመዘገበበት ቀን' : 'Registered Date'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -450,7 +460,15 @@ export default function StockItemList() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <Boxes className="w-5 h-5 text-[#00ced1]" />
-                <span>{editingItem ? 'Edit Stock Item' : 'Register New Master Stock Item'}</span>
+                <span>
+                  {editingItem
+                    ? isAmharic
+                      ? 'የዕቃ መረጃ አስተካክል'
+                      : 'Edit Stock Item'
+                    : isAmharic
+                    ? 'አዲስ ዋና ዕቃ መዝግብ'
+                    : 'Register New Master Stock Item'}
+                </span>
               </h3>
               <button
                 type="button"
@@ -472,21 +490,23 @@ export default function StockItemList() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Item Name *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'የዕቃ ስም *' : 'Item Name *'}
+                  </label>
                   <input
                     type="text"
                     name="name"
                     required
                     value={formData.name}
                     onChange={handleFormChange}
-                    placeholder="e.g. StarFlex 440g Frontlit Banner"
+                    placeholder={isAmharic ? 'ምሳሌ፡ StarFlex 440g ባነር' : 'e.g. StarFlex 440g Frontlit Banner'}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Item Code / SKU (Auto if blank)
+                    {isAmharic ? 'የዕቃ ኮድ / SKU (ባዶ ከተተወ በራሱ ይፈጠራል)' : 'Item Code / SKU (Auto if blank)'}
                   </label>
                   <input
                     type="text"
@@ -499,7 +519,9 @@ export default function StockItemList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Category *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'ምድብ *' : 'Category *'}
+                  </label>
                   <select
                     name="category"
                     value={formData.category}
@@ -515,7 +537,9 @@ export default function StockItemList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Item Type *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'የዕቃ አይነት *' : 'Item Type *'}
+                  </label>
                   <select
                     name="itemType"
                     value={formData.itemType}
@@ -535,15 +559,19 @@ export default function StockItemList() {
               <div className="p-4 rounded-2xl bg-[#00ced1]/5 border border-[#00ced1]/20 space-y-3">
                 <div className="flex items-center gap-2 text-[#00ced1] font-bold">
                   <Info className="w-4 h-4" />
-                  <span>Dual Unit Conversion &amp; Rational Multiplier</span>
+                  <span>{isAmharic ? 'ድርብ መለኪያና የብዜት ስሌት (Multiplier)' : 'Dual Unit Conversion & Rational Multiplier'}</span>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  Defines how packaged purchase units translate to consumption base units (e.g., 1 roll = 50 meters, or 1 box = 100 screws).
+                  {isAmharic
+                    ? 'የግዥ ጥቅል መለኪያ ወደ ፍጆታ መለኪያ እንዴት እንደሚቀየር ይገልጻል (ምሳሌ፡ 1 roll = 50 meters)።'
+                    : 'Defines how packaged purchase units translate to consumption base units (e.g., 1 roll = 50 meters, or 1 box = 100 screws).'}
                 </p>
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Package Unit</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {isAmharic ? 'የጥቅል መለኪያ' : 'Package Unit'}
+                    </label>
                     <select
                       name="unit"
                       value={formData.unit}
@@ -559,7 +587,9 @@ export default function StockItemList() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Base Unit</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {isAmharic ? 'መሠረታዊ መለኪያ' : 'Base Unit'}
+                    </label>
                     <select
                       name="baseUnit"
                       value={formData.baseUnit}
@@ -575,7 +605,9 @@ export default function StockItemList() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Numerator</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {isAmharic ? 'ተባዢ (Numerator)' : 'Numerator'}
+                    </label>
                     <input
                       type="number"
                       step="any"
@@ -587,7 +619,9 @@ export default function StockItemList() {
                   </div>
 
                   <div>
-                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">Denominator</label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300 mb-1">
+                      {isAmharic ? 'አካፋይ (Denominator)' : 'Denominator'}
+                    </label>
                     <input
                       type="number"
                       step="any"
@@ -600,7 +634,7 @@ export default function StockItemList() {
                 </div>
 
                 <div className="p-2.5 rounded-xl bg-white dark:bg-[#121c2e] border border-[#00ced1]/30 flex items-center justify-between text-xs">
-                  <span className="text-slate-500">Live Relationship:</span>
+                  <span className="text-slate-500">{isAmharic ? 'ቀጥታ ልወጣ:' : 'Live Relationship:'}</span>
                   <span className="font-mono font-bold text-[#00ced1]">
                     1 {formData.unit} = {calculatedMultiplier} {formData.baseUnit}
                   </span>
@@ -611,17 +645,17 @@ export default function StockItemList() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                    Initial Stock &amp; Total Value Calculation
+                    {isAmharic ? 'የመጀመሪያ ክምችትና ጠቅላላ ዋጋ ስሌት' : 'Initial Stock & Total Value Calculation'}
                   </span>
                   <span className="text-[11px] text-slate-500">
-                    Formula: Unit Price &times; Quantity = Total Value
+                    {isAmharic ? 'ቀመር፡ የአንዱ ዋጋ × ብዛት = ጠቅላላ ዋጋ' : 'Formula: Unit Price × Quantity = Total Value'}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Unit Price / Cost (ETB) *
+                      {isAmharic ? 'የአንዱ ዋጋ (ብር) *' : 'Unit Price / Cost (ETB) *'}
                     </label>
                     <input
                       type="number"
@@ -635,13 +669,13 @@ export default function StockItemList() {
                       className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
                     />
                     <span className="text-[10px] text-slate-400 block mt-1">
-                      Per {formData.unit} (or ETB {(Number(formData.unitCost || 0) / (calculatedMultiplier || 1)).toFixed(2)} / {formData.baseUnit})
+                      {isAmharic ? 'በ' : 'Per'} {formData.unit} ({isAmharic ? 'ወይም' : 'or'} ETB {(Number(formData.unitCost || 0) / (calculatedMultiplier || 1)).toFixed(2)} / {formData.baseUnit})
                     </span>
                   </div>
 
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Initial Physical Quantity
+                      {isAmharic ? 'የመጀመሪያ ብዛት' : 'Initial Physical Quantity'}
                     </label>
                     <input
                       type="number"
@@ -660,16 +694,16 @@ export default function StockItemList() {
 
                   <div>
                     <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                      Calculated Total Price (ETB)
+                      {isAmharic ? 'ጠቅላላ የተሰላ ዋጋ (ብር)' : 'Calculated Total Price (ETB)'}
                     </label>
                     <div className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#090e17] border border-[#00ced1]/40 flex items-center justify-between text-slate-900 dark:text-white font-mono font-bold">
-                      <span className="text-slate-400 text-xs">Total:</span>
+                      <span className="text-slate-400 text-xs">{isAmharic ? 'ጠቅላላ:' : 'Total:'}</span>
                       <span className="text-sm text-[#00ced1]">
                         ETB {calculatedTotalPrice.toLocaleString()}
                       </span>
                     </div>
                     <span className="text-[10px] text-emerald-500 block mt-1 font-semibold">
-                      ✓ Auto-computed dynamically
+                      {isAmharic ? '✓ በራሱ የሚሰላ' : '✓ Auto-computed dynamically'}
                     </span>
                   </div>
                 </div>
@@ -679,10 +713,12 @@ export default function StockItemList() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Min Stock (Safety)
+                    {isAmharic ? 'ዝቅተኛ የክምችት ገደብ' : 'Min Stock (Safety)'}
                   </label>
                   <input
                     type="number"
+                    step="any"
+                    min="0"
                     name="minimumStockQuantity"
                     value={formData.minimumStockQuantity}
                     onChange={handleFormChange}
@@ -692,10 +728,12 @@ export default function StockItemList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Reorder Alert Qty
+                    {isAmharic ? 'የማስጠንቀቂያ መጠን' : 'Reorder Alert Qty'}
                   </label>
                   <input
                     type="number"
+                    step="any"
+                    min="0"
                     name="reorderLevelQuantity"
                     value={formData.reorderLevelQuantity}
                     onChange={handleFormChange}
@@ -705,10 +743,12 @@ export default function StockItemList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Max Stock Level
+                    {isAmharic ? 'ከፍተኛ የክምችት ገደብ' : 'Max Stock Level'}
                   </label>
                   <input
                     type="number"
+                    step="any"
+                    min="0"
                     name="maximumStockQuantity"
                     value={formData.maximumStockQuantity}
                     onChange={handleFormChange}
@@ -721,7 +761,7 @@ export default function StockItemList() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Default Warehouse
+                    {isAmharic ? 'ዋና መጋዘን' : 'Default Warehouse'}
                   </label>
                   <select
                     name="defaultWarehouseId"
@@ -729,7 +769,7 @@ export default function StockItemList() {
                     onChange={handleFormChange}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="">No Default Warehouse</option>
+                    <option value="">{isAmharic ? 'መጋዘን አልተመረጠም' : 'No Default Warehouse'}</option>
                     {warehouses.map((w) => (
                       <option key={w._id} value={w._id}>
                         {w.name} ({w.code})
@@ -740,7 +780,7 @@ export default function StockItemList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Preferred Supplier
+                    {isAmharic ? 'ተመራጭ አቅራቢ' : 'Preferred Supplier'}
                   </label>
                   <select
                     name="supplierId"
@@ -748,7 +788,7 @@ export default function StockItemList() {
                     onChange={handleFormChange}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="">No Preferred Supplier</option>
+                    <option value="">{isAmharic ? 'አቅራቢ አልተመረጠም' : 'No Preferred Supplier'}</option>
                     {suppliers.map((s) => (
                       <option key={s._id} value={s._id}>
                         {s.name} ({s.code || s.phone || 'Supplier'})
@@ -758,7 +798,9 @@ export default function StockItemList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Stock Status</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {isAmharic ? 'የክምችት ሁኔታ' : 'Stock Status'}
+                  </label>
                   <select
                     name="stockStatus"
                     value={formData.stockStatus}
@@ -775,13 +817,15 @@ export default function StockItemList() {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Item Description</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAmharic ? 'የዕቃ መግለጫ' : 'Item Description'}
+                </label>
                 <textarea
                   name="description"
                   rows={2}
                   value={formData.description}
                   onChange={handleFormChange}
-                  placeholder="Material specs, manufacturer, thickness, grain, usage instructions..."
+                  placeholder={isAmharic ? 'የዕቃው ዝርዝር መግለጫ፣ ውፍረት፣ አምራች...' : 'Material specs, manufacturer, thickness, grain, usage instructions...'}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 resize-none"
                 />
               </div>
@@ -793,14 +837,24 @@ export default function StockItemList() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                 >
-                  Cancel
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Saving...' : editingItem ? 'Save Changes' : 'Register Stock Item'}
+                  {saving
+                    ? isAmharic
+                      ? 'በማስቀመጥ ላይ...'
+                      : 'Saving...'
+                    : editingItem
+                    ? isAmharic
+                      ? 'ለውጦችን አስቀምጥ'
+                      : 'Save Changes'
+                    : isAmharic
+                    ? 'ዕቃውን መዝግብ'
+                    : 'Register Stock Item'}
                 </button>
               </div>
             </form>
@@ -817,21 +871,29 @@ export default function StockItemList() {
                 <Trash2 className="w-6 h-6" />
               </div>
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Master Stock Item</h3>
-                <span className="text-[11px] text-slate-400">Chief Administrative Officer / Executive Action</span>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                  {isAmharic ? 'ዋና ዕቃ ሰርዝ' : 'Delete Master Stock Item'}
+                </h3>
+                <span className="text-[11px] text-slate-400">
+                  {isAmharic ? 'የCAO / የአመራር ውሳኔ' : 'Chief Administrative Officer / Executive Action'}
+                </span>
               </div>
             </div>
 
             <p className="text-slate-600 dark:text-slate-300">
-              Are you sure you want to permanently delete SKU{' '}
+              {isAmharic ? 'ይህን ዕቃ በቋሚነት መሰረዝ እንደሚፈልጉ እርግጠኛ ነዎት? ' : 'Are you sure you want to permanently delete SKU '}
               <span className="font-mono font-bold text-rose-500">{itemToDelete.code}</span> —{' '}
               <span className="font-semibold text-slate-900 dark:text-white">"{itemToDelete.name}"</span>?
             </p>
 
             <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[11px] space-y-1">
-              <span className="font-bold block">⚠️ Safety Policy Enforced:</span>
+              <span className="font-bold block">
+                {isAmharic ? '⚠️ የደህንነት መመሪያ:' : '⚠️ Safety Policy Enforced:'}
+              </span>
               <span>
-                Backend will reject deletion if there is active on-hand inventory across any warehouse.
+                {isAmharic
+                  ? 'በማንኛውም መጋዘን ውስጥ ቀሪ ክምችት ያለው ዕቃ ከሆነ ስርዓቱ መሰረዙን አይፈቅድም።'
+                  : 'Backend will reject deletion if there is active on-hand inventory across any warehouse.'}
               </span>
             </div>
 
@@ -845,7 +907,7 @@ export default function StockItemList() {
                 disabled={saving}
                 className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
-                Cancel
+                {isAmharic ? 'ተመለስ' : 'Cancel'}
               </button>
               <button
                 type="button"
@@ -853,7 +915,13 @@ export default function StockItemList() {
                 disabled={saving}
                 className="px-5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold cursor-pointer transition-colors shadow-md shadow-rose-500/20 disabled:opacity-50"
               >
-                {saving ? 'Deleting...' : 'Confirm Delete'}
+                {saving
+                  ? isAmharic
+                    ? 'በመሰረዝ ላይ...'
+                    : 'Deleting...'
+                  : isAmharic
+                  ? 'መሰረዙን አረጋግጥ'
+                  : 'Confirm Delete'}
               </button>
             </div>
           </div>

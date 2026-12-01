@@ -191,7 +191,9 @@ export default function SupplierCreditList() {
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-amber-500/20 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xs text-amber-500 font-semibold uppercase">Total Outstanding Liabilities</div>
+            <div className="text-xs text-amber-500 font-semibold uppercase">
+              {isAmharic ? 'ጠቅላላ ያልተከፈለ እዳ' : 'Total Outstanding Liabilities'}
+            </div>
             <div className="text-2xl font-black text-amber-500 font-mono mt-1">
               ETB {Math.round(totalOutstanding).toLocaleString()}
             </div>
@@ -203,7 +205,9 @@ export default function SupplierCreditList() {
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-emerald-500/20 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xs text-emerald-400 font-semibold uppercase">Payment Transactions</div>
+            <div className="text-xs text-emerald-400 font-semibold uppercase">
+              {isAmharic ? 'የተፈጸሙ ክፍያዎች' : 'Payment Transactions'}
+            </div>
             <div className="text-2xl font-black text-emerald-400 font-mono mt-1">{payments.length}</div>
           </div>
           <div className="p-3 rounded-xl bg-emerald-500/10 text-emerald-500">
@@ -223,7 +227,7 @@ export default function SupplierCreditList() {
               : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
           }`}
         >
-          Suppliers Directory
+          {isAmharic ? 'የአቅራቢዎች ማውጫ' : 'Suppliers Directory'}
         </button>
 
         <button
@@ -235,7 +239,7 @@ export default function SupplierCreditList() {
               : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
           }`}
         >
-          Vendor Credit Bills (Payables)
+          {isAmharic ? 'የአቅራቢዎች ብድር (Payables)' : 'Vendor Credit Bills (Payables)'}
         </button>
 
         <button
@@ -247,7 +251,7 @@ export default function SupplierCreditList() {
               : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
           }`}
         >
-          Payment History
+          {isAmharic ? 'የክፍያ ታሪክ' : 'Payment History'}
         </button>
       </div>
 
@@ -255,21 +259,25 @@ export default function SupplierCreditList() {
       {activeTab === 'suppliers' && (
         <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
           {loading ? (
-            <div className="py-16 text-center text-xs text-slate-500">Loading suppliers...</div>
+            <div className="py-16 text-center text-xs text-slate-500">
+              {isAmharic ? 'አቅራቢዎች በመጫን ላይ...' : 'Loading suppliers...'}
+            </div>
           ) : suppliers.length === 0 ? (
             <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              No suppliers registered yet. Click "Register New Supplier".
+              {isAmharic
+                ? 'እስካሁን የተመዘገበ አቅራቢ የለም። "አዲስ አቅራቢ መዝግብ" የሚለውን ይጫኑ።'
+                : 'No suppliers registered yet. Click "Register New Supplier".'}
             </div>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                    <th className="pb-3 pl-1">Supplier Code &amp; Name</th>
-                    <th className="pb-3">Contact Details</th>
-                    <th className="pb-3">Payment Terms</th>
-                    <th className="pb-3">TIN Number</th>
-                    <th className="pb-3 text-right pr-1">Status</th>
+                    <th className="pb-3 pl-1">{isAmharic ? 'የአቅራቢ ኮድና ስም' : 'Supplier Code & Name'}</th>
+                    <th className="pb-3">{isAmharic ? 'መገናኛ' : 'Contact Details'}</th>
+                    <th className="pb-3">{isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms'}</th>
+                    <th className="pb-3">{isAmharic ? 'የTIN ቁጥር' : 'TIN Number'}</th>
+                    <th className="pb-3 text-right pr-1">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

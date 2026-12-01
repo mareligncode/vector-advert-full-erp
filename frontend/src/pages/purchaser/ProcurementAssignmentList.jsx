@@ -122,7 +122,7 @@ export default function ProcurementAssignmentList() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Assign PR to Buyer</span>
+            <span>{isAmharic ? 'የግዥ ጥያቄ ለገዢ መድብ' : 'Assign PR to Buyer'}</span>
           </button>
         </div>
       </div>
@@ -144,23 +144,27 @@ export default function ProcurementAssignmentList() {
       {/* Assignments Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading assignments...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'ምደባዎች በመጫን ላይ...' : 'Loading assignments...'}
+          </div>
         ) : assignments.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No procurement assignments active. Click "Assign PR to Buyer" to delegate approved requisitions.
+            {isAmharic
+              ? 'ምንም ንቁ የግዥ ምደባ የለም። የፀደቁ ጥያቄዎችን ለመመደብ "የግዥ ጥያቄ ለገዢ መድብ" የሚለውን ይጫኑ።'
+              : 'No procurement assignments active. Click "Assign PR to Buyer" to delegate approved requisitions.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Assignment Code</th>
-                  <th className="pb-3">Purchase Request</th>
-                  <th className="pb-3">Assigned Buyer</th>
-                  <th className="pb-3">Priority</th>
-                  <th className="pb-3">Due Date</th>
-                  <th className="pb-3">Status</th>
-                  <th className="pb-3 text-right pr-1">Update Progress</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የምደባ ኮድ' : 'Assignment Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'የግዥ ጥያቄ' : 'Purchase Request'}</th>
+                  <th className="pb-3">{isAmharic ? 'የተመደበ ገዢ' : 'Assigned Buyer'}</th>
+                  <th className="pb-3">{isAmharic ? 'ቅድሚያ' : 'Priority'}</th>
+                  <th className="pb-3">{isAmharic ? 'የማለቂያ ቀን' : 'Due Date'}</th>
+                  <th className="pb-3">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ሂደት አዘምን' : 'Update Progress'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

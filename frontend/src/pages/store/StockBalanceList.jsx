@@ -74,7 +74,9 @@ export default function StockBalanceList() {
             <span>{isAmharic ? 'የመጋዘኖች ቀሪ ክምችት ሂሳብ' : 'Warehouse Stock Balances'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Real-time quantity on-hand, allocated job order reserves, moving average costs (MAC), and valuation.
+            {isAmharic
+              ? 'በእጅ ያለው ትክክለኛ የዕቃ መጠን፣ ለስራ የተያዘ መጠን፣ አማካይ ዋጋ (MAC) እና አጠቃላይ የክምችት ዋጋ'
+              : 'Real-time quantity on-hand, allocated job order reserves, moving average costs (MAC), and valuation.'}
           </p>
         </div>
 
@@ -84,7 +86,7 @@ export default function StockBalanceList() {
             onClick={fetchData}
             disabled={loading}
             className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer transition-colors shadow-sm"
-            title="Refresh"
+            title={isAmharic ? 'አድስ' : 'Refresh'}
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
@@ -95,7 +97,9 @@ export default function StockBalanceList() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xs text-slate-500 font-semibold uppercase">Total Tracked Items</div>
+            <div className="text-xs text-slate-500 font-semibold uppercase">
+              {isAmharic ? 'ክትትል የሚደረግባቸው ዕቃዎች' : 'Total Tracked Items'}
+            </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">{filteredBalances.length}</div>
           </div>
           <div className="p-3 rounded-xl bg-[#00ced1]/10 text-[#00ced1]">
@@ -105,7 +109,9 @@ export default function StockBalanceList() {
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-[#00ced1]/30 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xs text-[#00ced1] font-semibold uppercase">Total Inventory Valuation</div>
+            <div className="text-xs text-[#00ced1] font-semibold uppercase">
+              {isAmharic ? 'አጠቃላይ የክምችት ዋጋ' : 'Total Inventory Valuation'}
+            </div>
             <div className="text-2xl font-black text-[#00ced1] font-mono mt-1">
               ETB {Math.round(totalValuation).toLocaleString()}
             </div>
@@ -117,7 +123,9 @@ export default function StockBalanceList() {
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center justify-between">
           <div>
-            <div className="text-xs text-slate-500 font-semibold uppercase">Active Warehouses</div>
+            <div className="text-xs text-slate-500 font-semibold uppercase">
+              {isAmharic ? 'ንቁ መጋዘኖች' : 'Active Warehouses'}
+            </div>
             <div className="text-2xl font-black text-slate-900 dark:text-white mt-1">{warehouses.length}</div>
           </div>
           <div className="p-3 rounded-xl bg-purple-500/10 text-purple-400">
@@ -159,23 +167,25 @@ export default function StockBalanceList() {
       {/* Balances Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Calculating stock balances...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'የመጋዘን ቀሪ ሂሳብ በመስላት ላይ...' : 'Calculating stock balances...'}
+          </div>
         ) : filteredBalances.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No stock balances found for the selected warehouse filter.
+            {isAmharic ? 'ለተመረጠው መጋዘን የተገኘ የክምችት ሂሳብ የለም።' : 'No stock balances found for the selected warehouse filter.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Stock Item &amp; Multiplier</th>
-                  <th className="pb-3">Warehouse &amp; Location</th>
-                  <th className="pb-3 text-right">Physical Balance</th>
-                  <th className="pb-3 text-right">Reserved (Approved)</th>
-                  <th className="pb-3 text-right">Available Balance</th>
-                  <th className="pb-3 text-right">Base Avg Cost (MAC)</th>
-                  <th className="pb-3 text-right pr-1">Total Valuation</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የዕቃው ስምና ብዜት' : 'Stock Item & Multiplier'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘንና ቦታ' : 'Warehouse & Location'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'በእጅ ያለ ቀሪ' : 'Physical Balance'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'የተያዘ (Reserved)' : 'Reserved (Approved)'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ዝግጁ ቀሪ' : 'Available Balance'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'Base Avg Cost (MAC)'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'አጠቃላይ ዋጋ' : 'Total Valuation'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

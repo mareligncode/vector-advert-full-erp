@@ -78,7 +78,7 @@ export default function PurchaserGRVList() {
         procurementService.getPurchaseOrders(),
         supplierCreditService.getSuppliers(),
         inventoryService.getWarehouses(),
-        inventoryService.getStockItems({ limit: 200 })
+        inventoryService.getStockItems({ limit: 1000 })
       ]);
 
       if (grvRes.status === 'fulfilled') setGrvs(grvRes.value.data || []);
@@ -216,7 +216,7 @@ export default function PurchaserGRVList() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Receive Delivery (New GRV)</span>
+            <span>{isAmharic ? 'አዲስ ገቢ ዕቃ ተቀበል (GRV)' : 'Receive Delivery (New GRV)'}</span>
           </button>
         </div>
       </div>
@@ -238,22 +238,26 @@ export default function PurchaserGRVList() {
       {/* GRV Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading incoming shipments...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'ገቢ ዕቃዎች በመጫን ላይ...' : 'Loading incoming shipments...'}
+          </div>
         ) : grvs.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No Goods Received Vouchers found. Click "Receive Delivery (New GRV)" when a supplier arrives.
+            {isAmharic
+              ? 'ምንም ገቢ ዕቃ ሰነድ (GRV) አልተገኘም። አቅራቢ ሲደርስ "አዲስ ገቢ ዕቃ ተቀበል (GRV)" የሚለውን ይጫኑ።'
+              : 'No Goods Received Vouchers found. Click "Receive Delivery (New GRV)" when a supplier arrives.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">GRV Code</th>
-                  <th className="pb-3">Supplier &amp; PO</th>
-                  <th className="pb-3">Invoices</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3">Delivered Items</th>
-                  <th className="pb-3 text-right pr-1">Storekeeper Acceptance</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የGRV ኮድ' : 'GRV Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'አቅራቢና PO' : 'Supplier & PO'}</th>
+                  <th className="pb-3">{isAmharic ? 'ደረሰኞች' : 'Invoices'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
+                  <th className="pb-3">{isAmharic ? 'የገቡ ዕቃዎች' : 'Delivered Items'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'የመጋዘን ኃላፊ ማረጋገጫ' : 'Storekeeper Acceptance'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -472,11 +476,11 @@ export default function PurchaserGRVList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Delivered Qty (Pack)</label>
                         <input
                           type="number"
-                          min="0.1"
+                          min="0.0001"
                           step="any"
                           required
                           value={row.receivedQuantity}
-                          onChange={(e) => handleItemChange(idx, 'receivedQuantity', Number(e.target.value))}
+                          onChange={(e) => handleItemChange(idx, 'receivedQuantity', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>
@@ -485,9 +489,10 @@ export default function PurchaserGRVList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Base Multiplier</label>
                         <input
                           type="number"
+                          min="0.0001"
                           step="any"
-                          value={row.multiplier || 1}
-                          onChange={(e) => handleItemChange(idx, 'multiplier', Number(e.target.value))}
+                          value={row.multiplier ?? 1}
+                          onChange={(e) => handleItemChange(idx, 'multiplier', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                           title="Multiplier translating package to consumption base units"
                         />
@@ -500,9 +505,10 @@ export default function PurchaserGRVList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Unit Cost (ETB)</label>
                         <input
                           type="number"
+                          min="0"
                           step="any"
                           value={row.unitCost}
-                          onChange={(e) => handleItemChange(idx, 'unitCost', Number(e.target.value))}
+                          onChange={(e) => handleItemChange(idx, 'unitCost', e.target.value)}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>

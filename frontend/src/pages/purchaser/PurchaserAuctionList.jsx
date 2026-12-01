@@ -140,7 +140,7 @@ export default function PurchaserAuctionList() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Publish New Tender</span>
+            <span>{isAmharic ? 'አዲስ ጨረታ አውጣ' : 'Publish New Tender'}</span>
           </button>
         </div>
       </div>
@@ -162,10 +162,14 @@ export default function PurchaserAuctionList() {
       {/* Auctions Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
-          <div className="col-span-2 py-16 text-center text-xs text-slate-500">Loading tenders and auctions...</div>
+          <div className="col-span-2 py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'ጨረታዎች በመጫን ላይ...' : 'Loading tenders and auctions...'}
+          </div>
         ) : auctions.length === 0 ? (
           <div className="col-span-2 py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No active procurement tenders. Click "Publish New Tender" to invite supplier bids.
+            {isAmharic
+              ? 'ምንም ንቁ የግዥ ጨረታ የለም። አቅራቢዎችን ለመጋበዝ "አዲስ ጨረታ አውጣ" የሚለውን ይጫኑ።'
+              : 'No active procurement tenders. Click "Publish New Tender" to invite supplier bids.'}
           </div>
         ) : (
           auctions.map((auc) => (
@@ -354,10 +358,11 @@ export default function PurchaserAuctionList() {
                   <label className="block font-semibold mb-1">Bid Price (ETB) *</label>
                   <input
                     type="number"
+                    min="0"
                     step="any"
                     required
                     value={bidForm.bidAmount}
-                    onChange={(e) => setBidForm({ ...bidForm, bidAmount: Number(e.target.value) })}
+                    onChange={(e) => setBidForm({ ...bidForm, bidAmount: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
                   />
                 </div>
@@ -365,8 +370,10 @@ export default function PurchaserAuctionList() {
                   <label className="block font-semibold mb-1">Delivery Days</label>
                   <input
                     type="number"
+                    min="0"
+                    step="any"
                     value={bidForm.deliveryCommitmentDays}
-                    onChange={(e) => setBidForm({ ...bidForm, deliveryCommitmentDays: Number(e.target.value) })}
+                    onChange={(e) => setBidForm({ ...bidForm, deliveryCommitmentDays: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
                   />
                 </div>

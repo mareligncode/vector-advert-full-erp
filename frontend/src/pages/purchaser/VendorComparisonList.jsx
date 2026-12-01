@@ -185,7 +185,7 @@ export default function VendorComparisonList() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-xs hover:opacity-95 shadow-md shadow-purple-500/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>New Quotation Comparison</span>
+            <span>{isAmharic ? 'አዲስ የዋጋ ማወዳደሪያ' : 'New Quotation Comparison'}</span>
           </button>
         </div>
       </div>
@@ -208,11 +208,13 @@ export default function VendorComparisonList() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
           <div className="col-span-2 py-16 text-center text-xs text-slate-500">
-            Loading quotation comparison sheets...
+            {isAmharic ? 'የዋጋ ማወዳደሪያ ሰነዶች በመጫን ላይ...' : 'Loading quotation comparison sheets...'}
           </div>
         ) : comparisons.length === 0 ? (
           <div className="col-span-2 py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No quotation comparison sheets recorded. Click "New Quotation Comparison" to create a 3-way evaluation.
+            {isAmharic
+              ? 'ምንም የዋጋ ማወዳደሪያ አልተመዘገበም። ለመጀመር "አዲስ የዋጋ ማወዳደሪያ" የሚለውን ይጫኑ።'
+              : 'No quotation comparison sheets recorded. Click "New Quotation Comparison" to create a 3-way evaluation.'}
           </div>
         ) : (
           comparisons.map((vpc) => {
@@ -246,10 +248,10 @@ export default function VendorComparisonList() {
                   <table className="w-full text-left">
                     <thead className="bg-slate-50 dark:bg-[#121c2e] text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
                       <tr>
-                        <th className="p-2">Vendor / Proforma</th>
-                        <th className="p-2 text-right">Quoted Total</th>
-                        <th className="p-2 text-right">Delivery Days</th>
-                        <th className="p-2 text-right">Terms</th>
+                        <th className="p-2">{isAmharic ? 'አቅራቢ / ፕሮፎርማ' : 'Vendor / Proforma'}</th>
+                        <th className="p-2 text-right">{isAmharic ? 'ጠቅላላ ዋጋ' : 'Quoted Total'}</th>
+                        <th className="p-2 text-right">{isAmharic ? 'የማቅረቢያ ቀናት' : 'Delivery Days'}</th>
+                        <th className="p-2 text-right">{isAmharic ? 'የክፍያ ሁኔታ' : 'Terms'}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -393,10 +395,11 @@ export default function VendorComparisonList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Quoted Total Amount (ETB)</label>
                         <input
                           type="number"
+                          min="0"
                           step="any"
                           required
                           value={q.quotedTotal}
-                          onChange={(e) => handleQuoteChange(idx, 'quotedTotal', Number(e.target.value))}
+                          onChange={(e) => handleQuoteChange(idx, 'quotedTotal', e.target.value)}
                           className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>
@@ -405,9 +408,10 @@ export default function VendorComparisonList() {
                         <label className="block text-[11px] text-slate-500 mb-0.5">Delivery Time (Days)</label>
                         <input
                           type="number"
-                          min="1"
+                          min="0"
+                          step="any"
                           value={q.deliveryDays}
-                          onChange={(e) => handleQuoteChange(idx, 'deliveryDays', Number(e.target.value))}
+                          onChange={(e) => handleQuoteChange(idx, 'deliveryDays', e.target.value)}
                           className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
                       </div>

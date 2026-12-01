@@ -186,7 +186,7 @@ export default function StoreGRVAcceptanceList() {
               : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
           }`}
         >
-          All GRVs
+          {isAmharic ? 'ሁሉም GRVዎች' : 'All GRVs'}
         </button>
         <button
           type="button"
@@ -197,7 +197,7 @@ export default function StoreGRVAcceptanceList() {
               : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
           }`}
         >
-          Pending Storekeeper Acceptance
+          {isAmharic ? 'ፍተሻ የሚጠብቁ' : 'Pending Storekeeper Acceptance'}
         </button>
         <button
           type="button"
@@ -208,29 +208,31 @@ export default function StoreGRVAcceptanceList() {
               : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
           }`}
         >
-          Accepted &amp; Stocked
+          {isAmharic ? 'ተቀባይነት ያገኙና ወደ መጋዘን የገቡ' : 'Accepted & Stocked'}
         </button>
       </div>
 
       {/* GRV Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading incoming Goods Received Vouchers...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'ገቢ ዕቃ ሰነዶች (GRV) በመጫን ላይ...' : 'Loading incoming Goods Received Vouchers...'}
+          </div>
         ) : grvs.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No Goods Received Vouchers matching this status filter.
+            {isAmharic ? 'ከዚህ ማጣሪያ ጋር የሚዛመድ GRV አልተገኘም።' : 'No Goods Received Vouchers matching this status filter.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">GRV Code</th>
-                  <th className="pb-3">Supplier &amp; Invoices</th>
-                  <th className="pb-3">Destination Warehouse</th>
-                  <th className="pb-3">Delivered Items</th>
-                  <th className="pb-3">Status</th>
-                  <th className="pb-3 text-right pr-1">Storekeeper Action</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የGRV ኮድ' : 'GRV Code'}</th>
+                  <th className="pb-3">{isAmharic ? 'አቅራቢና ደረሰኝ' : 'Supplier & Invoices'}</th>
+                  <th className="pb-3">{isAmharic ? 'መድረሻ መጋዘን' : 'Destination Warehouse'}</th>
+                  <th className="pb-3">{isAmharic ? 'የገቡ ዕቃዎች' : 'Delivered Items'}</th>
+                  <th className="pb-3">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'የመጋዘን ኃላፊ ተግባር' : 'Storekeeper Action'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -310,21 +312,21 @@ export default function StoreGRVAcceptanceList() {
                                 onClick={() => openInspectModal(grv)}
                                 className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 hover:opacity-95 font-bold text-xs shadow-sm cursor-pointer"
                               >
-                                Inspect &amp; Accept
+                                {isAmharic ? 'ፈትሽና ተቀበል' : 'Inspect & Accept'}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleRejectGRV(grv._id)}
                                 className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-xs cursor-pointer"
                               >
-                                Reject
+                                {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
                               </button>
                             </>
                           )}
                           {isAccepted && (
                             <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-semibold">
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Stock Upserted</span>
+                              <span>{isAmharic ? 'ወደ መጋዘን ገብቷል' : 'Stock Upserted'}</span>
                             </span>
                           )}
                         </div>
@@ -345,7 +347,11 @@ export default function StoreGRVAcceptanceList() {
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                 <PackageCheck className="w-5 h-5 text-emerald-400" />
-                <span>Physical Warehouse Inspection &amp; Acceptance ({selectedGrv.grvCode})</span>
+                <span>
+                  {isAmharic
+                    ? `የመጋዘን አካላዊ ፍተሻና ርክክብ (${selectedGrv.grvCode})`
+                    : `Physical Warehouse Inspection & Acceptance (${selectedGrv.grvCode})`}
+                </span>
               </h3>
               <button
                 type="button"
@@ -359,27 +365,27 @@ export default function StoreGRVAcceptanceList() {
             <form onSubmit={handleConfirmAcceptance} className="p-6 overflow-y-auto space-y-4 text-xs">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 grid grid-cols-2 gap-3">
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Supplier:</span>
+                  <span className="text-slate-400 block text-[11px]">{isAmharic ? 'አቅራቢ:' : 'Supplier:'}</span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedGrv.supplierId?.name || 'Vendor'}
+                    {selectedGrv.supplierId?.name || (isAmharic ? 'አቅራቢ' : 'Vendor')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Destination Warehouse:</span>
+                  <span className="text-slate-400 block text-[11px]">{isAmharic ? 'መድረሻ መጋዘን:' : 'Destination Warehouse:'}</span>
                   <span className="font-bold text-slate-900 dark:text-white">
-                    {selectedGrv.warehouseId?.name || 'Main Warehouse'}
+                    {selectedGrv.warehouseId?.name || (isAmharic ? 'ዋና መጋዘን' : 'Main Warehouse')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Supplier Invoice #:</span>
+                  <span className="text-slate-400 block text-[11px]">{isAmharic ? 'የአቅራቢ ደረሰኝ ቁጥር:' : 'Supplier Invoice #:'}</span>
                   <span className="font-mono text-slate-900 dark:text-white font-bold">
-                    {selectedGrv.supplierInvoiceNumber || 'None'}
+                    {selectedGrv.supplierInvoiceNumber || (isAmharic ? 'የለም' : 'None')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[11px]">Purchaser:</span>
+                  <span className="text-slate-400 block text-[11px]">{isAmharic ? 'ገዢ:' : 'Purchaser:'}</span>
                   <span className="text-slate-900 dark:text-white">
-                    {selectedGrv.purchaserId?.email || 'Procurement'}
+                    {selectedGrv.purchaserId?.email || (isAmharic ? 'ግዥ ክፍል' : 'Procurement')}
                   </span>
                 </div>
               </div>
@@ -387,22 +393,22 @@ export default function StoreGRVAcceptanceList() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Delivery Status Verification
+                    {isAmharic ? 'የርክክብ ሁኔታ ማረጋገጫ' : 'Delivery Status Verification'}
                   </label>
                   <select
                     value={acceptForm.deliveryStatus}
                     onChange={(e) => setAcceptForm({ ...acceptForm, deliveryStatus: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="fully_delivered">Fully Delivered (Good Condition)</option>
-                    <option value="partially_delivered">Partially Delivered</option>
-                    <option value="damaged_goods">Damaged Goods Found</option>
+                    <option value="fully_delivered">{isAmharic ? 'ሙሉ በሙሉ የገባ (በጥሩ ሁኔታ)' : 'Fully Delivered (Good Condition)'}</option>
+                    <option value="partially_delivered">{isAmharic ? 'በከፊል የገባ' : 'Partially Delivered'}</option>
+                    <option value="damaged_goods">{isAmharic ? 'ጉዳት ያለባቸው ዕቃዎች ተገኝተዋል' : 'Damaged Goods Found'}</option>
                   </select>
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Storekeeper Inspection Remarks *
+                    {isAmharic ? 'የመጋዘን ኃላፊ ፍተሻ አስተያየት *' : 'Storekeeper Inspection Remarks *'}
                   </label>
                   <input
                     type="text"
@@ -417,7 +423,7 @@ export default function StoreGRVAcceptanceList() {
               {/* Items Acceptance Table */}
               <div className="space-y-2">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 block">
-                  Verify Items &amp; Assign Storage Shelf/Bin Location
+                  {isAmharic ? 'ዕቃዎቹን ያረጋግጡና የመደርደሪያ ቦታ ይመድቡ' : 'Verify Items & Assign Storage Shelf/Bin Location'}
                 </span>
                 {selectedGrv.items?.map((it, idx) => (
                   <div
@@ -429,7 +435,7 @@ export default function StoreGRVAcceptanceList() {
                         {it.itemName || it.stockItemId?.name}
                       </span>
                       <span className="text-[11px] text-slate-400 font-mono">
-                        Delivered Qty: {it.receivedQuantity || it.quantity} {it.unit}
+                        {isAmharic ? 'የገባ ብዛት:' : 'Delivered Qty:'} {it.receivedQuantity || it.quantity} {it.unit}
                       </span>
                     </div>
 
@@ -443,7 +449,7 @@ export default function StoreGRVAcceptanceList() {
                         }}
                         className="p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-[11px]"
                       >
-                        <option value="">Default Warehouse Bin</option>
+                        <option value="">{isAmharic ? 'ዋናው የመጋዘን ቦታ' : 'Default Warehouse Bin'}</option>
                         {locations.map((loc) => (
                           <option key={loc._id} value={loc._id}>
                             {loc.name} ({loc.aisle || 'Zone'}-{loc.shelf || '0'})
@@ -461,14 +467,20 @@ export default function StoreGRVAcceptanceList() {
                   onClick={() => setInspectModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer"
                 >
-                  Cancel
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 font-bold hover:opacity-95 shadow-md shadow-emerald-500/20 cursor-pointer disabled:opacity-50"
                 >
-                  {saving ? 'Processing Acceptance...' : 'Confirm Store Acceptance & Update Stock'}
+                  {saving
+                    ? isAmharic
+                      ? 'በማረጋገጥ ላይ...'
+                      : 'Processing Acceptance...'
+                    : isAmharic
+                    ? 'ርክክብን አረጋግጥና ክምችት ጨምር'
+                    : 'Confirm Store Acceptance & Update Stock'}
                 </button>
               </div>
             </form>

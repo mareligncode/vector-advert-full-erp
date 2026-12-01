@@ -89,7 +89,9 @@ export default function PurchaserDashboard() {
             <span>{isAmharic ? 'የግዥና ፕሮኪውርመንት ማዕከል' : 'Purchasing & Procurement Operations'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            End-to-end procurement pipeline: PR approval, 3-proforma comparison, PO issuance, and vendor delivery handover.
+            {isAmharic
+              ? 'የግዥ ሂደት፡ የግዥ ጥያቄ ማጽደቅ፣ የዋጋ ማወዳደሪያ፣ የግዥ ትዕዛዝ (PO) ማውጣት እና የዕቃ ርክክብ (GRV)።'
+              : 'End-to-end procurement pipeline: PR approval, 3-proforma comparison, PO issuance, and vendor delivery handover.'}
           </p>
         </div>
 
@@ -131,7 +133,7 @@ export default function PurchaserDashboard() {
               {loading ? '...' : stats.activePRs}
             </span>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Ready for quotation &amp; assignment
+              {isAmharic ? 'ለዋጋ ጥያቄና ምደባ ዝግጁ' : 'Ready for quotation & assignment'}
             </div>
           </div>
         </div>
@@ -151,7 +153,7 @@ export default function PurchaserDashboard() {
               {loading ? '...' : stats.activeComparisons}
             </span>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Pending management supplier award
+              {isAmharic ? 'የአመራር አቅራቢ መረጣ የሚጠብቅ' : 'Pending management supplier award'}
             </div>
           </div>
         </div>
@@ -171,7 +173,7 @@ export default function PurchaserDashboard() {
               {loading ? '...' : stats.openPOs}
             </span>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Active orders with vendors
+              {isAmharic ? 'ከአቅራቢዎች ጋር ያሉ ንቁ ትዕዛዞች' : 'Active orders with vendors'}
             </div>
           </div>
         </div>
@@ -191,7 +193,7 @@ export default function PurchaserDashboard() {
               ETB {Math.round(stats.totalPayables).toLocaleString()}
             </span>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              Across {stats.activeSuppliers} registered suppliers
+              {isAmharic ? `በ ${stats.activeSuppliers} የተመዘገቡ አቅራቢዎች` : `Across ${stats.activeSuppliers} registered suppliers`}
             </div>
           </div>
         </div>
@@ -200,37 +202,37 @@ export default function PurchaserDashboard() {
       {/* Procurement Lifecycle Stepper Banner */}
       <div className="p-5 rounded-2xl bg-gradient-to-r from-[#00ced1]/10 via-purple-500/10 to-emerald-500/10 border border-[#00ced1]/20">
         <h3 className="text-xs font-bold uppercase tracking-wider text-[#00ced1] mb-3">
-          Vector Advert Unified Procurement Lifecycle
+          {isAmharic ? 'የቬክተር አድቨርት የተዋሃደ የግዥ ሂደት' : 'Vector Advert Unified Procurement Lifecycle'}
         </h3>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0e1626]/80 border border-slate-200/60 dark:border-slate-800/60">
-            <div className="text-[10px] text-slate-400 font-bold">STEP 01</div>
-            <div className="font-bold text-slate-800 dark:text-slate-200">1. Purchase Request (PR)</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Dual-unit &amp; custom item specs</div>
+            <div className="text-[10px] text-slate-400 font-bold">{isAmharic ? 'ደረጃ 01' : 'STEP 01'}</div>
+            <div className="font-bold text-slate-800 dark:text-slate-200">{isAmharic ? '1. የግዥ ጥያቄ (PR)' : '1. Purchase Request (PR)'}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'የጥቅልና መሠረታዊ መለኪያ' : 'Dual-unit & custom item specs'}</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0e1626]/80 border border-slate-200/60 dark:border-slate-800/60">
-            <div className="text-[10px] text-slate-400 font-bold">STEP 02</div>
-            <div className="font-bold text-slate-800 dark:text-slate-200">2. Buyer Assignment</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Assigned to procurement officer</div>
+            <div className="text-[10px] text-slate-400 font-bold">{isAmharic ? 'ደረጃ 02' : 'STEP 02'}</div>
+            <div className="font-bold text-slate-800 dark:text-slate-200">{isAmharic ? '2. የገዢ ምደባ' : '2. Buyer Assignment'}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'ለግዥ ባለሙያ የተመደበ' : 'Assigned to procurement officer'}</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0e1626]/80 border border-slate-200/60 dark:border-slate-800/60">
-            <div className="text-[10px] text-slate-400 font-bold">STEP 03</div>
-            <div className="font-bold text-slate-800 dark:text-slate-200">3. 3-Proforma Comparison</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Price &amp; payment term analysis</div>
+            <div className="text-[10px] text-slate-400 font-bold">{isAmharic ? 'ደረጃ 03' : 'STEP 03'}</div>
+            <div className="font-bold text-slate-800 dark:text-slate-200">{isAmharic ? '3. 3-ፕሮፎርማ ውድድር' : '3. 3-Proforma Comparison'}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'የዋጋና የክፍያ ሁኔታ ትንተና' : 'Price & payment term analysis'}</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0e1626]/80 border border-slate-200/60 dark:border-slate-800/60">
-            <div className="text-[10px] text-slate-400 font-bold">STEP 04</div>
-            <div className="font-bold text-slate-800 dark:text-slate-200">4. Purchase Order (PO)</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Binding supplier purchase order</div>
+            <div className="text-[10px] text-slate-400 font-bold">{isAmharic ? 'ደረጃ 04' : 'STEP 04'}</div>
+            <div className="font-bold text-slate-800 dark:text-slate-200">{isAmharic ? '4. የግዥ ትዕዛዝ (PO)' : '4. Purchase Order (PO)'}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'የአቅራቢ ግዥ ውል' : 'Binding supplier purchase order'}</div>
           </div>
 
           <div className="p-2.5 rounded-xl bg-white/70 dark:bg-[#0e1626]/80 border border-emerald-500/40">
-            <div className="text-[10px] text-emerald-400 font-bold">STEP 05</div>
-            <div className="font-bold text-emerald-400">5. Delivery &amp; Store GRV</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Physical inspection &amp; MAC update</div>
+            <div className="text-[10px] text-emerald-400 font-bold">{isAmharic ? 'ደረጃ 05' : 'STEP 05'}</div>
+            <div className="font-bold text-emerald-400">{isAmharic ? '5. ርክክብና GRV' : '5. Delivery & Store GRV'}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'ፍተሻና የክምችት ዋጋ ማዘመን' : 'Physical inspection & MAC update'}</div>
           </div>
         </div>
       </div>
@@ -247,7 +249,7 @@ export default function PurchaserDashboard() {
                   <span>{isAmharic ? 'የቅርብ ጊዜ የግዥ ትዕዛዞች (Purchase Orders)' : 'Active Purchase Orders'}</span>
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                  Orders dispatched to suppliers awaiting delivery fulfillment.
+                  {isAmharic ? 'ወደ አቅራቢዎች የተላኩና ርክክብ የሚጠብቁ ትዕዛዞች።' : 'Orders dispatched to suppliers awaiting delivery fulfillment.'}
                 </p>
               </div>
               <Link
@@ -260,21 +262,25 @@ export default function PurchaserDashboard() {
             </div>
 
             {loading ? (
-              <div className="py-8 text-center text-xs text-slate-500">Loading purchase orders...</div>
+              <div className="py-8 text-center text-xs text-slate-500">
+                {isAmharic ? 'የግዥ ትዕዛዞች በመጫን ላይ...' : 'Loading purchase orders...'}
+              </div>
             ) : recentPOs.length === 0 ? (
               <div className="py-8 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-                No active purchase orders. Click "New Purchase Order" to generate one.
+                {isAmharic
+                  ? 'ንቁ የግዥ ትዕዛዝ የለም። አዲስ ለመፍጠር "አዲስ የግዥ ትዕዛዝ" የሚለውን ይጫኑ።'
+                  : 'No active purchase orders. Click "New Purchase Order" to generate one.'}
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                      <th className="pb-3 pl-1">PO Code</th>
-                      <th className="pb-3">Supplier</th>
-                      <th className="pb-3">Terms</th>
-                      <th className="pb-3 text-right">Order Amount</th>
-                      <th className="pb-3 text-right pr-1">Fulfillment</th>
+                      <th className="pb-3 pl-1">{isAmharic ? 'የPO ኮድ' : 'PO Code'}</th>
+                      <th className="pb-3">{isAmharic ? 'አቅራቢ' : 'Supplier'}</th>
+                      <th className="pb-3">{isAmharic ? 'የክፍያ ሁኔታ' : 'Terms'}</th>
+                      <th className="pb-3 text-right">{isAmharic ? 'የትዕዛዝ መጠን' : 'Order Amount'}</th>
+                      <th className="pb-3 text-right pr-1">{isAmharic ? 'ሁኔታ' : 'Fulfillment'}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">

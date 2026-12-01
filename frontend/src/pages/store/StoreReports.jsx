@@ -60,10 +60,17 @@ export default function StoreReports() {
         warehouseId: selectedWarehouse || (warehouses[0] ? warehouses[0]._id : undefined),
         reportDate: new Date()
       });
-      setSuccessMsg('End of Day reconciliation report generated!');
+      setSuccessMsg(
+        isAmharic
+          ? 'የዕለቱ የመጋዘን ማጠቃለያ ሪፖርት ተዘጋጅቷል!'
+          : 'End of Day reconciliation report generated!'
+      );
       fetchReports();
     } catch (err) {
-      setErrorMsg(err.response?.data?.message || 'Failed to generate EOD report');
+      setErrorMsg(
+        err.response?.data?.message ||
+          (isAmharic ? 'ሪፖርቱን ማዘጋጀት አልተቻለም' : 'Failed to generate EOD report')
+      );
     } finally {
       setGenerating(false);
     }
@@ -79,7 +86,9 @@ export default function StoreReports() {
             <span>{isAmharic ? 'ዕለታዊና ወቅታዊ ሪፖርቶች (EOD & Reports)' : 'Store Reports & End-of-Day'}</span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            Generate and archive daily closing stock balance snapshots, valuation totals, and transaction summaries.
+            {isAmharic
+              ? 'ዕለታዊ የመጋዘን መዝጊያ ቀሪ ሂሳቦችን፣ አጠቃላይ ዋጋዎችን እና የእንቅስቃሴ ማጠቃለያዎችን ያዘጋጁ።'
+              : 'Generate and archive daily closing stock balance snapshots, valuation totals, and transaction summaries.'}
           </p>
         </div>
 
@@ -103,7 +112,15 @@ export default function StoreReports() {
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer disabled:opacity-50"
           >
             <TrendingUp className="w-4 h-4 stroke-[3]" />
-            <span>{generating ? 'Generating...' : 'Generate Today’s EOD Report'}</span>
+            <span>
+              {generating
+                ? isAmharic
+                  ? 'በማዘጋጀት ላይ...'
+                  : 'Generating...'
+                : isAmharic
+                ? 'የዛሬን ዕለታዊ ሪፖርት አውጣ'
+                : 'Generate Today’s EOD Report'}
+            </span>
           </button>
         </div>
       </div>
@@ -125,22 +142,26 @@ export default function StoreReports() {
       {/* Reports Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
-          <div className="py-16 text-center text-xs text-slate-500">Loading historical reports...</div>
+          <div className="py-16 text-center text-xs text-slate-500">
+            {isAmharic ? 'ያለፉ ሪፖርቶችን በመጫን ላይ...' : 'Loading historical reports...'}
+          </div>
         ) : reports.length === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            No End of Day reports generated yet. Click "Generate Today’s EOD Report" to create the first closing snapshot.
+            {isAmharic
+              ? 'እስካሁን የተዘጋጀ ዕለታዊ ሪፖርት የለም። ለመጀመር "የዛሬን ዕለታዊ ሪፖርት አውጣ" የሚለውን ይጫኑ።'
+              : 'No End of Day reports generated yet. Click "Generate Today’s EOD Report" to create the first closing snapshot.'}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Report Code / Date</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3 text-right">Items Count</th>
-                  <th className="pb-3 text-right">Inbound Qty</th>
-                  <th className="pb-3 text-right">Outbound Qty</th>
-                  <th className="pb-3 text-right pr-1">Total Valuation</th>
+                  <th className="pb-3 pl-1">{isAmharic ? 'የሪፖርት ኮድ / ቀን' : 'Report Code / Date'}</th>
+                  <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'የዕቃዎች ብዛት' : 'Items Count'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ገቢ ብዛት' : 'Inbound Qty'}</th>
+                  <th className="pb-3 text-right">{isAmharic ? 'ወጪ ብዛት' : 'Outbound Qty'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'አጠቃላይ ዋጋ' : 'Total Valuation'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
