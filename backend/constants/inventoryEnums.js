@@ -16,7 +16,7 @@ export const UNIT_ENUM = [
 
 export const REQUEST_TYPE_ENUM = ['office', 'workshop', 'store_replenishment','external'];
 
-export const ITEM_TYPE_ENUM = ['inventory', 'non_inventory', 'service'];
+export const ITEM_TYPE_ENUM = ['inventory', 'non_inventory', 'service', 'consumable', 'asset'];
 
 export const GENERAL_STATUS_ENUM = [
   'draft',

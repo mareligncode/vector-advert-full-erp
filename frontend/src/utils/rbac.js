@@ -107,7 +107,6 @@ export const MODULE_ALLOWED_ROLES = {
     ROLES.COO,
     ROLES.FRONTDESK,
     ROLES.HR_MANAGER,
-    ROLES.EMPLOYEE,
     'superadmin',
     'manager',
     'departmenthead'

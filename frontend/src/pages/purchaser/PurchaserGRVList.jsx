@@ -467,9 +467,9 @@ export default function PurchaserGRVList() {
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">Delivered Quantity</label>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Delivered Qty (Pack)</label>
                         <input
                           type="number"
                           min="0.1"
@@ -479,6 +479,21 @@ export default function PurchaserGRVList() {
                           onChange={(e) => handleItemChange(idx, 'receivedQuantity', Number(e.target.value))}
                           className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
                         />
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Base Multiplier</label>
+                        <input
+                          type="number"
+                          step="any"
+                          value={row.multiplier || 1}
+                          onChange={(e) => handleItemChange(idx, 'multiplier', Number(e.target.value))}
+                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                          title="Multiplier translating package to consumption base units"
+                        />
+                        <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+                          Total: {(Number(row.receivedQuantity || 0) * Number(row.multiplier || 1)).toFixed(2)} base
+                        </span>
                       </div>
 
                       <div>

@@ -27,8 +27,7 @@ leadRoutes
       ROLES.CAO,
       ROLES.FRONTDESK,
       ROLES.MANAGER,
-      ROLES.DEPARTMENT_HEAD,
-      ROLES.EMPLOYEE
+      ROLES.DEPARTMENT_HEAD
     ),
     validateLeadInput,
     crmController.createLead
@@ -52,8 +51,7 @@ leadRoutes.post(
     ROLES.CEO,
     ROLES.COO,
     ROLES.MANAGER,
-    ROLES.FRONTDESK,
-    ROLES.EMPLOYEE
+    ROLES.FRONTDESK
   ),
   crmController.convertLeadToClient
 );
@@ -76,8 +74,7 @@ clientRoutes
       ROLES.FINANCE,
       ROLES.FRONTDESK,
       ROLES.MANAGER,
-      ROLES.DEPARTMENT_HEAD,
-      ROLES.EMPLOYEE
+      ROLES.DEPARTMENT_HEAD
     ),
     validateClientInput,
     crmController.createClient

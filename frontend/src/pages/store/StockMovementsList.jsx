@@ -122,53 +122,76 @@ export default function StockMovementsList() {
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                   <th className="pb-3 pl-1">Timestamp</th>
                   <th className="pb-3">Type</th>
-                  <th className="pb-3">Reference Code</th>
+                  <th className="pb-3">Reference Code &amp; Doc</th>
                   <th className="pb-3">Stock Item</th>
-                  <th className="pb-3">Warehouse</th>
-                  <th className="pb-3 text-right">Delta Quantity</th>
+                  <th className="pb-3">Warehouse &amp; Location</th>
+                  <th className="pb-3 text-right">Pack Movement</th>
+                  <th className="pb-3 text-right">Base Total Qty</th>
                   <th className="pb-3 text-right pr-1">MAC Snapshot</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {filteredMovements.map((m) => {
-                  const isPositive = Number(m.quantityDelta || 0) > 0;
+                  const item = m.stockItemId || {};
+                  const isPositive =
+                    Number(m.quantityIn || 0) > 0 || Number(m.quantityDelta || 0) > 0;
+                  const deltaPack =
+                    m.quantityIn > 0 ? `+${m.quantityIn}` : m.quantityOut > 0 ? `-${m.quantityOut}` : m.quantityDelta;
+                  const deltaBase =
+                    m.totalQuantityIn > 0
+                      ? `+${m.totalQuantityIn}`
+                      : m.totalQuantityOut > 0
+                      ? `-${m.totalQuantityOut}`
+                      : (Number(deltaPack || 0) * (item.multiplier || 1)).toFixed(2);
+
                   return (
                     <tr key={m._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-mono text-slate-500 text-[11px]">
-                        {new Date(m.createdAt).toLocaleString()}
+                        {new Date(m.createdAt || m.movementDate).toLocaleString()}
                       </td>
 
                       <td className="py-3.5">
                         <span
                           className={`inline-block px-2 py-0.5 rounded-md font-bold text-[10px] uppercase font-mono ${
                             isPositive
-                              ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-rose-500/15 text-rose-400'
+                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                              : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                           }`}
                         >
                           {m.movementType}
                         </span>
                       </td>
 
-                      <td className="py-3.5 font-mono font-bold text-[#00ced1]">{m.referenceCode || 'N/A'}</td>
-
-                      <td className="py-3.5 font-medium text-slate-800 dark:text-slate-200">
-                        {m.stockItemId?.name || 'Stock Item'}
-                        <span className="block text-[10px] text-slate-400 font-mono">
-                          {m.stockItemId?.code || ''}
-                        </span>
+                      <td className="py-3.5 font-mono">
+                        <span className="font-bold text-[#00ced1] block">{m.movementCode || m.referenceCode || 'N/A'}</span>
+                        <span className="text-[10px] text-slate-400 font-sans">{m.referenceType || 'Ledger Entry'}</span>
                       </td>
 
-                      <td className="py-3.5 text-slate-600 dark:text-slate-400">{m.warehouseId?.name || 'Store'}</td>
+                      <td className="py-3.5 font-medium text-slate-800 dark:text-slate-200">
+                        {item.name || 'Stock Item'}
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 font-mono mt-0.5">
+                          <span className="text-[#00ced1] font-bold">{item.code || ''}</span>
+                          <span>(1 {m.unit || item.unit} = {m.multiplier || item.multiplier || 1} {m.baseUnit || item.baseUnit})</span>
+                        </div>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-400">
+                        <span className="font-semibold block">{m.warehouseId?.name || 'Store'}</span>
+                        <span className="text-[10px] text-slate-500 font-mono">{m.locationId?.name || 'General Zone'}</span>
+                      </td>
 
                       <td className="py-3.5 text-right font-mono font-bold">
                         <span className={isPositive ? 'text-emerald-400' : 'text-rose-400'}>
-                          {isPositive ? `+${m.quantityDelta}` : m.quantityDelta}
+                          {deltaPack} {m.unit || item.unit}
                         </span>
                       </td>
 
+                      <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                        {deltaBase} {m.baseUnit || item.baseUnit || item.unit}
+                      </td>
+
                       <td className="py-3.5 pr-1 text-right font-mono text-slate-700 dark:text-slate-300">
-                        ETB {Number(m.movingAverageCostPerBaseUnit || m.unitCost || 0).toFixed(2)}
+                        ETB {Number(m.movingAverageCostPerBaseUnit || m.unitCost || item.averageUnitCost || 0).toFixed(2)}
                       </td>
                     </tr>
                   );

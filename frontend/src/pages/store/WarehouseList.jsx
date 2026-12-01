@@ -14,6 +14,7 @@ import {
   Edit2
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
+import { employeeService } from '../../services/hrService';
 
 export default function WarehouseList() {
   const { i18n } = useTranslation();
@@ -21,6 +22,7 @@ export default function WarehouseList() {
 
   const [warehouses, setWarehouses] = useState([]);
   const [locations, setLocations] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [isLocationModal, setIsLocationModal] = useState(false);
@@ -31,25 +33,33 @@ export default function WarehouseList() {
   const [warehouseForm, setWarehouseForm] = useState({
     name: '',
     code: '',
-    warehouseType: 'workshop',
-    address: 'Bole Subcity, Vector Advertising Workshop'
+    warehouseType: 'central',
+    description: '',
+    address: 'Bole Subcity, Vector Advertising Workshop',
+    managerId: '',
+    status: 'active'
   });
 
   const [locationForm, setLocationForm] = useState({
     warehouseId: '',
+    code: '',
     name: '',
+    description: '',
+    locationType: 'shelf',
     aisle: 'A1',
     rack: 'R1',
     shelf: 'S1',
-    bin: 'B1'
+    bin: 'B1',
+    status: 'active'
   });
 
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [whRes, locRes] = await Promise.allSettled([
+      const [whRes, locRes, empRes] = await Promise.allSettled([
         inventoryService.getWarehouses(),
-        inventoryService.getLocations()
+        inventoryService.getLocations(),
+        employeeService.getEmployees({ limit: 100 })
       ]);
 
       if (whRes.status === 'fulfilled') {
@@ -60,6 +70,7 @@ export default function WarehouseList() {
         }
       }
       if (locRes.status === 'fulfilled') setLocations(locRes.value.data || []);
+      if (empRes.status === 'fulfilled') setEmployees(empRes.value.data?.employees || empRes.value.data || []);
     } catch (err) {
       console.error('Error fetching warehouses:', err);
     } finally {
@@ -92,7 +103,11 @@ export default function WarehouseList() {
     try {
       setSaving(true);
       setErrorMsg('');
-      await inventoryService.createLocation(locationForm);
+      const generatedCode = locationForm.code || `${locationForm.aisle}-${locationForm.rack}-${locationForm.shelf}-${locationForm.bin}`;
+      await inventoryService.createLocation({
+        ...locationForm,
+        code: generatedCode
+      });
       setSuccessMsg('Shelf/Bin location registered!');
       setModalOpen(false);
       fetchData();
@@ -295,12 +310,27 @@ export default function WarehouseList() {
                       onChange={(e) => setWarehouseForm({ ...warehouseForm, warehouseType: e.target.value })}
                       className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
                     >
+                      <option value="central">Central Warehouse</option>
                       <option value="workshop">Workshop Store</option>
-                      <option value="raw_materials">Raw Materials</option>
-                      <option value="finished_goods">Finished Signage</option>
-                      <option value="scrap">Scrap Yard</option>
+                      <option value="office">Office Store</option>
+                      <option value="transit">Transit / Staging</option>
                     </select>
                   </div>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Assigned Manager (Employee)</label>
+                  <select
+                    value={warehouseForm.managerId}
+                    onChange={(e) => setWarehouseForm({ ...warehouseForm, managerId: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  >
+                    <option value="">No Manager Assigned</option>
+                    {employees.map((emp) => (
+                      <option key={emp._id} value={emp._id}>
+                        {emp.firstName} {emp.lastName} ({emp.employeeNumber || 'Emp'})
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Location Address</label>
@@ -308,6 +338,16 @@ export default function WarehouseList() {
                     type="text"
                     value={warehouseForm.address}
                     onChange={(e) => setWarehouseForm({ ...warehouseForm, address: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Description</label>
+                  <input
+                    type="text"
+                    placeholder="Warehouse details, capacity, operating hours..."
+                    value={warehouseForm.description}
+                    onChange={(e) => setWarehouseForm({ ...warehouseForm, description: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
                   />
                 </div>
@@ -330,30 +370,58 @@ export default function WarehouseList() {
               </form>
             ) : (
               <form onSubmit={handleCreateLocation} className="space-y-4">
-                <div>
-                  <label className="block font-semibold mb-1">Warehouse *</label>
-                  <select
-                    value={locationForm.warehouseId}
-                    onChange={(e) => setLocationForm({ ...locationForm, warehouseId: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
-                  >
-                    {warehouses.map((w) => (
-                      <option key={w._id} value={w._id}>
-                        {w.name}
-                      </option>
-                    ))}
-                  </select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Warehouse *</label>
+                    <select
+                      value={locationForm.warehouseId}
+                      onChange={(e) => setLocationForm({ ...locationForm, warehouseId: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                    >
+                      {warehouses.map((w) => (
+                        <option key={w._id} value={w._id}>
+                          {w.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Location Type</label>
+                    <select
+                      value={locationForm.locationType}
+                      onChange={(e) => setLocationForm({ ...locationForm, locationType: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                    >
+                      <option value="shelf">Shelf</option>
+                      <option value="rack">Rack</option>
+                      <option value="aisle">Aisle</option>
+                      <option value="bin">Bin</option>
+                      <option value="floor_area">Floor Area</option>
+                    </select>
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-semibold mb-1">Location / Bin Name *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Vinyl Roll Rack A-01"
-                    value={locationForm.name}
-                    onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
-                  />
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold mb-1">Location Name *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Vinyl Roll Rack A-01"
+                      value={locationForm.name}
+                      onChange={(e) => setLocationForm({ ...locationForm, name: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold mb-1">Location Code *</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. A1-R1-S1-B1"
+                      value={locationForm.code}
+                      onChange={(e) => setLocationForm({ ...locationForm, code: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    />
+                  </div>
                 </div>
                 <div className="grid grid-cols-4 gap-2">
                   <div>
@@ -392,6 +460,16 @@ export default function WarehouseList() {
                       className="w-full p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
                     />
                   </div>
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">Description</label>
+                  <input
+                    type="text"
+                    placeholder="Location specifications, storage guidelines..."
+                    value={locationForm.description}
+                    onChange={(e) => setLocationForm({ ...locationForm, description: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
                 </div>
                 <div className="flex justify-end gap-3 pt-3">
                   <button

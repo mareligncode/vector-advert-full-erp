@@ -15,26 +15,38 @@ export const STOCK_CATEGORIES = [
   { value: 'General Inventory', label: 'General Inventory' }
 ];
 
-export const ITEM_TYPES = [
-  { value: 'inventory', label: 'Inventory (Raw Material / Finished Good)' },
-  { value: 'consumable', label: 'Consumable' },
-  { value: 'asset', label: 'Fixed Asset / Tool' },
-  { value: 'service', label: 'Subcontracted Service' }
+// Units aligned with backend inventoryEnums.js UNIT_ENUM
+export const UNIT_TYPES = [
+  'pcs',
+  'meter_square',
+  'roll',
+  'meter',
+  'gram',
+  'liter',
+  'set',
+  'pack',
+  'centimeter',
+  'gallon',
+  'box',
+  'sheet',
+  'milimeter'
 ];
 
-export const UNIT_TYPES = [
-  'roll',
-  'sheet',
-  'meter',
-  'sqm',
-  'liter',
-  'kg',
-  'piece',
-  'box',
-  'pack',
-  'set',
-  'bottle',
-  'can'
+// Item types aligned with backend ITEM_TYPE_ENUM
+export const ITEM_TYPES = [
+  { value: 'inventory', label: 'Inventory (Raw Material / Finished Stock)' },
+  { value: 'consumable', label: 'Consumable' },
+  { value: 'non_inventory', label: 'Non-Inventory / Supplies' },
+  { value: 'asset', label: 'Fixed Asset / Tool' },
+  { value: 'service', label: 'Service / Subcontracted' }
+];
+
+export const STOCK_STATUS_LIST = [
+  { value: 'in_stock', label: 'In Stock' },
+  { value: 'low_stock', label: 'Low Stock' },
+  { value: 'out_of_stock', label: 'Out of Stock' },
+  { value: 'overstock', label: 'Overstock' },
+  { value: 'discontinued', label: 'Discontinued' }
 ];
 
 export const inventoryService = {

@@ -403,43 +403,59 @@ export default function StoreIssueVoucherList() {
                 {formData.items.map((row, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 flex items-center gap-3"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2"
                   >
-                    <div className="flex-1">
-                      <select
-                        value={row.stockItemId}
-                        onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">Select Stock Item to Issue...</option>
-                        {stockItems.map((it) => (
-                          <option key={it._id} value={it._id}>
-                            {it.name} ({it.code}) - {it.unit}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <select
+                          value={row.stockItemId}
+                          onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="">Select Stock Item to Issue...</option>
+                          {stockItems.map((it) => (
+                            <option key={it._id} value={it._id}>
+                              {it.name} ({it.code}) - {it.unit}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="w-28">
+                        <input
+                          type="number"
+                          min="0.01"
+                          step="any"
+                          placeholder="Pack Qty"
+                          value={row.quantity}
+                          onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                        />
+                      </div>
+
+                      {formData.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItemRow(idx)}
+                          className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
 
-                    <div className="w-24">
-                      <input
-                        type="number"
-                        min="0.01"
-                        step="any"
-                        placeholder="Quantity"
-                        value={row.quantity}
-                        onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
-                      />
-                    </div>
-
-                    {formData.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItemRow(idx)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
+                    {row.stockItemId && (
+                      <div className="flex items-center justify-between text-[11px] px-2 py-1 bg-slate-100 dark:bg-[#0e1626] rounded-lg text-slate-500 font-mono">
+                        <span>Dual Conversion:</span>
+                        <span className="text-[#00ced1] font-bold">
+                          {row.quantity || 1} {stockItems.find((s) => s._id === row.stockItemId)?.unit || 'unit'} ={' '}
+                          {(
+                            Number(row.quantity || 1) *
+                            Number(stockItems.find((s) => s._id === row.stockItemId)?.multiplier || 1)
+                          ).toFixed(2)}{' '}
+                          {stockItems.find((s) => s._id === row.stockItemId)?.baseUnit || 'base'}
+                        </span>
+                      </div>
                     )}
                   </div>
                 ))}

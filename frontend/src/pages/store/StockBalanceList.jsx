@@ -169,12 +169,12 @@ export default function StockBalanceList() {
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                  <th className="pb-3 pl-1">Stock Item</th>
+                  <th className="pb-3 pl-1">Stock Item &amp; Multiplier</th>
                   <th className="pb-3">Warehouse &amp; Location</th>
-                  <th className="pb-3 text-right">On Hand</th>
-                  <th className="pb-3 text-right">Reserved</th>
-                  <th className="pb-3 text-right">Available</th>
-                  <th className="pb-3 text-right">Moving Avg Cost (MAC)</th>
+                  <th className="pb-3 text-right">Physical Balance</th>
+                  <th className="pb-3 text-right">Reserved (Approved)</th>
+                  <th className="pb-3 text-right">Available Balance</th>
+                  <th className="pb-3 text-right">Base Avg Cost (MAC)</th>
                   <th className="pb-3 text-right pr-1">Total Valuation</th>
                 </tr>
               </thead>
@@ -182,29 +182,46 @@ export default function StockBalanceList() {
                 {filteredBalances.map((b) => {
                   const item = b.stockItemId || {};
                   const isDepleted = (b.availableQuantity || 0) <= 0;
-                  const isLow = !isDepleted && (b.availableQuantity || 0) <= (item.minReorderLevel || 5);
+                  const isLow = !isDepleted && (b.availableQuantity || 0) <= (item.reorderLevelQuantity || item.minReorderLevel || 5);
+                  const multiplier = item.multiplier || 1;
+                  const balanceQty = b.balanceQuantity ?? b.quantityOnHand ?? 0;
+                  const balanceTotalQty = b.balanceTotalQuantity ?? (balanceQty * multiplier);
+                  const reservedQty = b.reservedQuantity ?? b.allocatedQuantity ?? 0;
+                  const reservedTotalQty = b.reservedTotalQuantity ?? (reservedQty * multiplier);
+                  const availQty = b.availableQuantity ?? (balanceQty - reservedQty);
+                  const availTotalQty = b.availableTotalQuantity ?? (availQty * multiplier);
+                  const macCost = b.movingAverageCostPerBaseUnit ?? item.averageUnitCost ?? 0;
 
                   return (
                     <tr key={b._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
                         <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{item.code || 'ITEM'}</span>
                         <span className="font-semibold">{item.name || 'Stock Item'}</span>
-                        <span className="text-[10px] text-slate-400 block">Unit: {item.unit || 'unit'}</span>
+                        <div className="flex items-center gap-1.5 text-[10px] text-slate-400 mt-0.5 font-mono">
+                          <span>1 {item.unit} = {multiplier} {item.baseUnit || item.unit}</span>
+                          <span className="text-slate-500">({item.multiplierNumerator || 1}/{item.multiplierDenominator || 1})</span>
+                        </div>
                       </td>
 
                       <td className="py-3.5 text-slate-600 dark:text-slate-300">
                         <span className="font-semibold block">{b.warehouseId?.name || 'Main Warehouse'}</span>
                         <span className="text-[11px] text-slate-400">
-                          {b.locationId?.name ? `Shelf/Bin: ${b.locationId.name}` : 'General Zone'}
+                          {b.locationId?.name ? `Shelf/Bin: ${b.locationId.name}` : b.binLocation || 'General Zone'}
                         </span>
                       </td>
 
-                      <td className="py-3.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                        {Number(b.quantityOnHand || 0).toLocaleString()} {item.unit}
+                      <td className="py-3.5 text-right font-mono text-slate-800 dark:text-slate-200">
+                        <span className="font-bold block">{Number(balanceQty).toLocaleString()} {item.unit}</span>
+                        <span className="text-[10px] text-slate-400 font-normal">
+                          {Number(balanceTotalQty).toLocaleString()} {item.baseUnit || item.unit}
+                        </span>
                       </td>
 
-                      <td className="py-3.5 text-right font-mono text-amber-500 font-semibold">
-                        {Number(b.allocatedQuantity || 0).toLocaleString()} {item.unit}
+                      <td className="py-3.5 text-right font-mono text-amber-500">
+                        <span className="font-semibold block">{Number(reservedQty).toLocaleString()} {item.unit}</span>
+                        <span className="text-[10px] text-amber-400/80 font-normal">
+                          {Number(reservedTotalQty).toLocaleString()} {item.baseUnit || item.unit}
+                        </span>
                       </td>
 
                       <td className="py-3.5 text-right font-mono">
@@ -217,19 +234,24 @@ export default function StockBalanceList() {
                               : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
                           }`}
                         >
-                          {Number(b.availableQuantity || 0).toLocaleString()} {item.unit}
+                          {Number(availQty).toLocaleString()} {item.unit}
+                        </span>
+                        <span className="block text-[10px] text-slate-400 font-normal mt-0.5">
+                          {Number(availTotalQty).toLocaleString()} {item.baseUnit || item.unit}
                         </span>
                       </td>
 
                       <td className="py-3.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                        ETB {Number(b.movingAverageCostPerBaseUnit || 0).toFixed(2)}
+                        ETB {Number(macCost).toFixed(2)}
+                        <span className="block text-[10px] text-slate-400 font-normal">
+                          / {item.baseUnit || item.unit}
+                        </span>
                       </td>
 
                       <td className="py-3.5 pr-1 text-right font-mono font-bold text-[#00ced1]">
                         ETB{' '}
                         {Math.round(
-                          Number(b.totalValue) ||
-                            Number(b.quantityOnHand || 0) * Number(b.movingAverageCostPerBaseUnit || 0)
+                          Number(b.totalValue) || (Number(balanceTotalQty) * Number(macCost))
                         ).toLocaleString()}
                       </td>
                     </tr>

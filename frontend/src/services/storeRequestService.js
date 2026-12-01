@@ -7,6 +7,7 @@ export const storeRequestService = {
   createStaffRequest: async (data) => (await api.post('/store-requests/requests', data)).data,
   approveStaffRequest: async (id, data = {}) => (await api.put(`/store-requests/requests/${id}/approve`, data)).data,
   rejectStaffRequest: async (id, data = {}) => (await api.put(`/store-requests/requests/${id}/reject`, data)).data,
+  getJobOrders: async (params = {}) => (await api.get('/production/job-orders', { params })).data,
 
   // Store Issue Vouchers (SIV)
   getStoreIssueVouchers: async (params = {}) => (await api.get('/store-requests/siv', { params })).data,

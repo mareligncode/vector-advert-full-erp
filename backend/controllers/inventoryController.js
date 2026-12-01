@@ -43,15 +43,56 @@ export const getStockItems = async (req, res) => {
       .populate('supplierId', 'name code')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
-      .limit(Number(limit));
+      .limit(Number(limit))
+      .lean();
+
+    // Attach aggregated live stock quantity across all warehouses
+    const itemIds = items.map((it) => it._id);
+    const balances = await StockBalance.aggregate([
+      { $match: { stockItemId: { $in: itemIds } } },
+      {
+        $group: {
+          _id: '$stockItemId',
+          totalQuantityOnHand: { $sum: '$balanceQuantity' },
+          totalQuantityAvailable: { $sum: '$availableQuantity' },
+          totalQuantityReserved: { $sum: '$reservedQuantity' }
+        }
+      }
+    ]);
+
+    const balanceMap = new Map();
+    balances.forEach((b) => {
+      balanceMap.set(String(b._id), b);
+    });
+
+    const itemsWithBalance = items.map((it) => {
+      const bal = balanceMap.get(String(it._id));
+      const onHand = bal?.totalQuantityOnHand !== undefined && bal?.totalQuantityOnHand !== null
+        ? (bal.totalQuantityOnHand > 0 ? bal.totalQuantityOnHand : (it.initialQuantity || 0))
+        : (it.initialQuantity || 0);
+
+      const available = bal?.totalQuantityAvailable !== undefined && bal?.totalQuantityAvailable !== null
+        ? (bal.totalQuantityAvailable > 0 ? bal.totalQuantityAvailable : onHand)
+        : onHand;
+
+      const totalVal = onHand * (Number(it.unitCost) || 0);
+
+      return {
+        ...it,
+        totalQuantityOnHand: onHand,
+        totalQuantityAvailable: available,
+        totalQuantityReserved: bal?.totalQuantityReserved || 0,
+        totalValuation: totalVal
+      };
+    });
 
     res.json({
       success: true,
-      count: items.length,
+      count: itemsWithBalance.length,
       total,
       page: Number(page),
       pages: Math.ceil(total / limit),
-      data: items
+      data: itemsWithBalance
     });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -103,6 +144,7 @@ export const createStockItem = async (req, res) => {
       minimumStockQuantity = 0,
       maximumStockQuantity = 0,
       unitCost = 0,
+      initialQuantity = 0,
       defaultWarehouseId,
       supplierId,
       attachments = []
@@ -116,6 +158,15 @@ export const createStockItem = async (req, res) => {
     });
 
     const avgCostPerBase = multiplier > 0 ? unitCost / multiplier : unitCost;
+    const initialQtyNum = Number(initialQuantity) || 0;
+    const calculatedInitialStockStatus = initialQtyNum > 0 ? 'in_stock' : 'out_of_stock';
+
+    // If no defaultWarehouseId provided, pick the first available warehouse so initial inventory isn't lost
+    let targetWarehouseId = defaultWarehouseId;
+    if (!targetWarehouseId && initialQtyNum > 0) {
+      const firstWh = await Warehouse.findOne({ status: 'active' });
+      if (firstWh) targetWarehouseId = firstWh._id;
+    }
 
     const stockItem = new StockItem({
       code,
@@ -134,14 +185,57 @@ export const createStockItem = async (req, res) => {
       minimumStockTotalQuantity: minimumStockQuantity * multiplier,
       maximumStockQuantity,
       maximumStockTotalQuantity: maximumStockQuantity * multiplier,
+      initialQuantity: initialQtyNum,
       unitCost,
+      totalValuation: initialQtyNum * unitCost,
       averageUnitCost: Number(avgCostPerBase.toFixed(4)),
-      defaultWarehouseId,
+      defaultWarehouseId: targetWarehouseId || undefined,
       supplierId,
-      stockStatus: 'out_of_stock'
+      stockStatus: calculatedInitialStockStatus
     });
 
     await stockItem.save();
+
+    // If initial quantity registered, create initial StockBalance & Movement
+    if (initialQtyNum > 0 && targetWarehouseId) {
+      const balanceTotalQty = initialQtyNum * multiplier;
+      await StockBalance.create({
+        stockItemId: stockItem._id,
+        warehouseId: targetWarehouseId,
+        balanceQuantity: initialQtyNum,
+        balanceTotalQuantity: balanceTotalQty,
+        reservedQuantity: 0,
+        reservedTotalQuantity: 0,
+        availableQuantity: initialQtyNum,
+        availableTotalQuantity: balanceTotalQty,
+        lastMovementDate: new Date()
+      });
+
+      const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
+      await StockMovement.create({
+        movementCode,
+        stockItemId: stockItem._id,
+        warehouseId: targetWarehouseId,
+        movementType: 'initial_balance',
+        referenceType: 'StockAdjustment',
+        referenceId: stockItem._id,
+        quantityIn: initialQtyNum,
+        quantityOut: 0,
+        totalQuantityIn: balanceTotalQty,
+        totalQuantityOut: 0,
+        balanceQuantityAfter: initialQtyNum,
+        balanceTotalQuantityAfter: balanceTotalQty,
+        unit,
+        baseUnit,
+        multiplierNumerator,
+        multiplierDenominator,
+        multiplier,
+        unitCost,
+        movingAverageCostPerBaseUnit: Number(avgCostPerBase.toFixed(4)),
+        totalValue: initialQtyNum * unitCost,
+        performedBy: req.user?._id
+      });
+    }
 
     // Universal Evidence Table Attachment
     if (attachments.length > 0 || req.files?.length > 0) {

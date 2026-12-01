@@ -15,38 +15,77 @@ import {
   ArrowRight,
   Info
 } from 'lucide-react';
-import inventoryService, { STOCK_CATEGORIES, ITEM_TYPES, UNIT_TYPES } from '../../services/inventoryService';
+import inventoryService, { STOCK_CATEGORIES, ITEM_TYPES, UNIT_TYPES, STOCK_STATUS_LIST } from '../../services/inventoryService';
+import supplierCreditService from '../../services/supplierCreditService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import { Paperclip } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { ROLES } from '../../utils/rbac';
 
 export default function StockItemList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+
+  const userRole = String(user?.role || '').toLowerCase();
+  const canDelete =
+    userRole === ROLES.CAO ||
+    userRole === ROLES.CEO ||
+    userRole === 'superadmin' ||
+    userRole === 'manager' ||
+    userRole === 'departmenthead';
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
+  const [warehouses, setWarehouses] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [itemToDelete, setItemToDelete] = useState(null);
   const [editingItem, setEditingItem] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  // Form State
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'StockItem',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (item) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'StockItem',
+      entityId: item._id,
+      entityTitle: `${item.name} (${item.code})`
+    });
+  };
+
+  // Form State containing ALL backend model fields
   const initialForm = {
     name: '',
     code: '',
-    itemType: 'inventory',
+    description: '',
     category: 'Printing Media',
+    itemType: 'inventory',
     unit: 'roll',
     baseUnit: 'meter',
     multiplierNumerator: 50,
     multiplierDenominator: 1,
+    reorderLevelQuantity: 5,
+    minimumStockQuantity: 2,
+    maximumStockQuantity: 100,
+    initialQuantity: 0,
     unitCost: 0,
-    minReorderLevel: 5,
-    safetyStock: 2,
-    maxStockLevel: 100,
-    barcode: '',
-    description: ''
+    defaultWarehouseId: '',
+    supplierId: '',
+    stockStatus: 'out_of_stock',
+    status: 'active'
   };
   const [formData, setFormData] = useState(initialForm);
 
@@ -56,8 +95,14 @@ export default function StockItemList() {
       const params = {};
       if (selectedCategory) params.category = selectedCategory;
       if (searchTerm) params.search = searchTerm;
-      const res = await inventoryService.getStockItems(params);
-      setItems(res.data || []);
+      const [res, whRes, supRes] = await Promise.allSettled([
+        inventoryService.getStockItems(params),
+        inventoryService.getWarehouses(),
+        supplierCreditService.getSuppliers()
+      ]);
+      if (res.status === 'fulfilled') setItems(res.value.data || []);
+      if (whRes.status === 'fulfilled') setWarehouses(whRes.value.data || []);
+      if (supRes.status === 'fulfilled') setSuppliers(supRes.value.data || []);
     } catch (err) {
       console.error('Failed to fetch stock items:', err);
       setErrorMsg(err.response?.data?.message || 'Failed to load stock items');
@@ -88,18 +133,22 @@ export default function StockItemList() {
     setFormData({
       name: item.name || '',
       code: item.code || '',
-      itemType: item.itemType || 'inventory',
+      description: item.description || '',
       category: item.category || 'Printing Media',
+      itemType: item.itemType || 'inventory',
       unit: item.unit || 'roll',
       baseUnit: item.baseUnit || 'meter',
       multiplierNumerator: item.multiplierNumerator ?? 1,
       multiplierDenominator: item.multiplierDenominator ?? 1,
+      reorderLevelQuantity: item.reorderLevelQuantity ?? item.minReorderLevel ?? 5,
+      minimumStockQuantity: item.minimumStockQuantity ?? item.safetyStock ?? 2,
+      maximumStockQuantity: item.maximumStockQuantity ?? item.maxStockLevel ?? 100,
+      initialQuantity: item.initialQuantity || 0,
       unitCost: item.unitCost || 0,
-      minReorderLevel: item.minReorderLevel || 5,
-      safetyStock: item.safetyStock || 2,
-      maxStockLevel: item.maxStockLevel || 100,
-      barcode: item.barcode || '',
-      description: item.description || ''
+      defaultWarehouseId: item.defaultWarehouseId?._id || item.defaultWarehouseId || '',
+      supplierId: item.supplierId?._id || item.supplierId || '',
+      stockStatus: item.stockStatus || 'out_of_stock',
+      status: item.status || 'active'
     });
     setErrorMsg('');
     setSuccessMsg('');
@@ -119,6 +168,10 @@ export default function StockItemList() {
       ? Number((Number(formData.multiplierNumerator || 1) / Number(formData.multiplierDenominator)).toFixed(4))
       : 1;
 
+  const calculatedTotalPrice = Number(
+    (Number(formData.initialQuantity || 0) * Number(formData.unitCost || 0)).toFixed(2)
+  );
+
   const handleFormSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -127,7 +180,15 @@ export default function StockItemList() {
 
       const payload = {
         ...formData,
+        reorderLevelQuantity: Number(formData.reorderLevelQuantity) || 0,
+        reorderLevelTotalQuantity: (Number(formData.reorderLevelQuantity) || 0) * calculatedMultiplier,
+        minimumStockQuantity: Number(formData.minimumStockQuantity) || 0,
+        minimumStockTotalQuantity: (Number(formData.minimumStockQuantity) || 0) * calculatedMultiplier,
+        maximumStockQuantity: Number(formData.maximumStockQuantity) || 0,
+        maximumStockTotalQuantity: (Number(formData.maximumStockQuantity) || 0) * calculatedMultiplier,
         multiplier: calculatedMultiplier,
+        defaultWarehouseId: formData.defaultWarehouseId || undefined,
+        supplierId: formData.supplierId || undefined,
         baseUnitCost:
           calculatedMultiplier > 0 ? Number((Number(formData.unitCost || 0) / calculatedMultiplier).toFixed(4)) : 0
       };
@@ -144,6 +205,28 @@ export default function StockItemList() {
       fetchItems();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to save item');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openDeleteModal = (item) => {
+    setItemToDelete(item);
+    setDeleteModalOpen(true);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!itemToDelete) return;
+    try {
+      setSaving(true);
+      setErrorMsg('');
+      await inventoryService.deleteStockItem(itemToDelete._id);
+      setSuccessMsg(`Stock item "${itemToDelete.name}" (${itemToDelete.code}) was deleted successfully.`);
+      setDeleteModalOpen(false);
+      setItemToDelete(null);
+      fetchItems();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to delete stock item');
     } finally {
       setSaving(false);
     }
@@ -241,78 +324,118 @@ export default function StockItemList() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold whitespace-nowrap">
                   <th className="pb-3 pl-1">Item Code &amp; Name</th>
                   <th className="pb-3">Category</th>
-                  <th className="pb-3">Unit Conversion (Multiplier)</th>
+                  <th className="pb-3">Unit</th>
+                  <th className="pb-3 text-right">Quantity</th>
                   <th className="pb-3 text-right">Standard Cost</th>
-                  <th className="pb-3 text-right">Reorder Min</th>
+                  <th className="pb-3 text-right">Total Valuation Cost</th>
+                  <th className="pb-3 text-center">Status</th>
+                  <th className="pb-3">Registered Date</th>
                   <th className="pb-3 text-right pr-1">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {items.map((item) => (
-                  <tr key={item._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
-                      <div className="flex items-center gap-2">
-                        <div className="p-2 rounded-lg bg-[#00ced1]/10 text-[#00ced1] shrink-0">
-                          <Boxes className="w-4 h-4" />
+                {items.map((item) => {
+                  const qtyOnHand = Number(item.totalQuantityOnHand ?? item.initialQuantity ?? 0);
+                  const totalVal = Number(item.totalValuation ?? (qtyOnHand * Number(item.unitCost || 0)));
+                  const regDate = item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—';
+
+                  return (
+                    <tr key={item._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors whitespace-nowrap">
+                      <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
+                        <div className="flex items-center gap-2">
+                          <div className="p-2 rounded-lg bg-[#00ced1]/10 text-[#00ced1] shrink-0">
+                            <Boxes className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{item.code}</span>
+                            <span className="font-semibold text-slate-900 dark:text-white">{item.name}</span>
+                            {item.description && (
+                              <span className="text-[10px] text-slate-400 block max-w-xs truncate">{item.description}</span>
+                            )}
+                          </div>
                         </div>
-                        <div>
-                          <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{item.code}</span>
-                          <span className="font-semibold text-slate-900 dark:text-white">{item.name}</span>
-                          {item.barcode && (
-                            <span className="text-[10px] text-slate-400 block font-mono">Barcode: {item.barcode}</span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
+                          {item.category || 'General'}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-700 dark:text-slate-300 font-mono font-semibold">
+                        {item.unit}
+                      </td>
+
+                      <td className="py-3.5 text-right font-mono font-bold">
+                        <span className={qtyOnHand > 0 ? 'text-slate-900 dark:text-white font-extrabold text-sm' : 'text-slate-400'}>
+                          {qtyOnHand.toLocaleString()} {item.unit}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                        ETB {Number(item.unitCost || 0).toLocaleString()}
+                      </td>
+
+                      <td className="py-3.5 text-right font-mono font-bold text-[#00ced1] text-sm">
+                        ETB {totalVal.toLocaleString()}
+                      </td>
+
+                      <td className="py-3.5 text-center">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase font-mono ${
+                            item.stockStatus === 'in_stock' || qtyOnHand > 0
+                              ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                              : item.stockStatus === 'low_stock'
+                              ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+                              : item.stockStatus === 'overstock'
+                              ? 'bg-blue-500/15 text-blue-400 border border-blue-500/30'
+                              : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+                          }`}
+                        >
+                          {qtyOnHand > 0 ? 'in stock' : (item.stockStatus ? item.stockStatus.replace('_', ' ') : 'out of stock')}
+                        </span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-400 font-mono text-[11px]">
+                        {regDate}
+                      </td>
+
+                      <td className="py-3.5 pr-1 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openEvidence(item)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title="Files & Notes"
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(item)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title="Edit Item"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => openDeleteModal(item)}
+                              className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900/40 hover:bg-rose-500/10 text-rose-500 transition-colors cursor-pointer"
+                              title="Delete Item (CAO/Executive)"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 text-slate-600 dark:text-slate-300">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[11px]">
-                        {item.category || 'General'}
-                      </span>
-                    </td>
-
-                    {/* Rational Multiplier conversion view */}
-                    <td className="py-3.5 text-slate-600 dark:text-slate-300">
-                      <div className="flex items-center gap-1.5 font-mono text-[11px]">
-                        <span className="font-bold text-slate-800 dark:text-slate-200">1 {item.unit}</span>
-                        <ArrowRight className="w-3.5 h-3.5 text-[#00ced1]" />
-                        <span className="text-[#00ced1] font-bold">
-                          {item.multiplier || 1} {item.baseUnit || item.unit}
-                        </span>
-                      </div>
-                      <div className="text-[10px] text-slate-400">
-                        Ratio: {item.multiplierNumerator || 1}/{item.multiplierDenominator || 1}
-                      </div>
-                    </td>
-
-                    <td className="py-3.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                      ETB {Number(item.unitCost || 0).toLocaleString()}
-                      <span className="block text-[10px] text-slate-400 font-normal">
-                        ETB {Number(item.baseUnitCost || 0).toFixed(2)} / {item.baseUnit || item.unit}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 text-right">
-                      <span className="inline-block px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 font-mono font-bold text-[11px]">
-                        {item.minReorderLevel || 5} {item.unit}
-                      </span>
-                    </td>
-
-                    <td className="py-3.5 pr-1 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(item)}
-                        className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
-                        title="Edit Item"
-                      >
-                        <Edit2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -484,17 +607,84 @@ export default function StockItemList() {
                 </div>
               </div>
 
-              {/* Pricing & Reorder thresholds */}
+              {/* Unit Price, Initial Quantity & Live Calculated Total Price Banner */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
+                    Initial Stock &amp; Total Value Calculation
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Formula: Unit Price &times; Quantity = Total Value
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Unit Price / Cost (ETB) *
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      name="unitCost"
+                      required
+                      value={formData.unitCost}
+                      onChange={handleFormChange}
+                      placeholder="0.00"
+                      className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
+                    />
+                    <span className="text-[10px] text-slate-400 block mt-1">
+                      Per {formData.unit} (or ETB {(Number(formData.unitCost || 0) / (calculatedMultiplier || 1)).toFixed(2)} / {formData.baseUnit})
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Initial Physical Quantity
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      name="initialQuantity"
+                      value={formData.initialQuantity}
+                      onChange={handleFormChange}
+                      placeholder="0"
+                      className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
+                    />
+                    <span className="text-[10px] text-slate-400 block mt-1">
+                      = {(Number(formData.initialQuantity || 0) * calculatedMultiplier).toFixed(2)} {formData.baseUnit}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      Calculated Total Price (ETB)
+                    </label>
+                    <div className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#090e17] border border-[#00ced1]/40 flex items-center justify-between text-slate-900 dark:text-white font-mono font-bold">
+                      <span className="text-slate-400 text-xs">Total:</span>
+                      <span className="text-sm text-[#00ced1]">
+                        ETB {calculatedTotalPrice.toLocaleString()}
+                      </span>
+                    </div>
+                    <span className="text-[10px] text-emerald-500 block mt-1 font-semibold">
+                      ✓ Auto-computed dynamically
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Thresholds (Min, Reorder, Max) */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Standard Unit Cost (ETB)
+                    Min Stock (Safety)
                   </label>
                   <input
                     type="number"
-                    step="any"
-                    name="unitCost"
-                    value={formData.unitCost}
+                    name="minimumStockQuantity"
+                    value={formData.minimumStockQuantity}
                     onChange={handleFormChange}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
                   />
@@ -502,12 +692,12 @@ export default function StockItemList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Reorder Minimum Alert
+                    Reorder Alert Qty
                   </label>
                   <input
                     type="number"
-                    name="minReorderLevel"
-                    value={formData.minReorderLevel}
+                    name="reorderLevelQuantity"
+                    value={formData.reorderLevelQuantity}
                     onChange={handleFormChange}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
                   />
@@ -515,16 +705,72 @@ export default function StockItemList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    Barcode / Scanner ID
+                    Max Stock Level
                   </label>
                   <input
-                    type="text"
-                    name="barcode"
-                    value={formData.barcode}
+                    type="number"
+                    name="maximumStockQuantity"
+                    value={formData.maximumStockQuantity}
                     onChange={handleFormChange}
-                    placeholder="e.g. 6009876543210"
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono"
                   />
+                </div>
+              </div>
+
+              {/* Warehouse & Supplier Associations & Status */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Default Warehouse
+                  </label>
+                  <select
+                    name="defaultWarehouseId"
+                    value={formData.defaultWarehouseId}
+                    onChange={handleFormChange}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">No Default Warehouse</option>
+                    {warehouses.map((w) => (
+                      <option key={w._id} value={w._id}>
+                        {w.name} ({w.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Preferred Supplier
+                  </label>
+                  <select
+                    name="supplierId"
+                    value={formData.supplierId}
+                    onChange={handleFormChange}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    <option value="">No Preferred Supplier</option>
+                    {suppliers.map((s) => (
+                      <option key={s._id} value={s._id}>
+                        {s.name} ({s.code || s.phone || 'Supplier'})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Stock Status</label>
+                  <select
+                    name="stockStatus"
+                    value={formData.stockStatus}
+                    onChange={handleFormChange}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    {STOCK_STATUS_LIST.map((st) => (
+                      <option key={st.value} value={st.value}>
+                        {st.label}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -561,6 +807,67 @@ export default function StockItemList() {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Modal for CAO / Executives */}
+      {deleteModalOpen && itemToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs">
+            <div className="flex items-center gap-3">
+              <div className="p-3 rounded-2xl bg-rose-500/10 text-rose-500">
+                <Trash2 className="w-6 h-6" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Delete Master Stock Item</h3>
+                <span className="text-[11px] text-slate-400">Chief Administrative Officer / Executive Action</span>
+              </div>
+            </div>
+
+            <p className="text-slate-600 dark:text-slate-300">
+              Are you sure you want to permanently delete SKU{' '}
+              <span className="font-mono font-bold text-rose-500">{itemToDelete.code}</span> —{' '}
+              <span className="font-semibold text-slate-900 dark:text-white">"{itemToDelete.name}"</span>?
+            </p>
+
+            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-500 text-[11px] space-y-1">
+              <span className="font-bold block">⚠️ Safety Policy Enforced:</span>
+              <span>
+                Backend will reject deletion if there is active on-hand inventory across any warehouse.
+              </span>
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteModalOpen(false);
+                  setItemToDelete(null);
+                }}
+                disabled={saving}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={saving}
+                className="px-5 py-2 rounded-xl bg-rose-500 hover:bg-rose-600 text-white font-bold cursor-pointer transition-colors shadow-md shadow-rose-500/20 disabled:opacity-50"
+              >
+                {saving ? 'Deleting...' : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
+      />
     </div>
   );
 }

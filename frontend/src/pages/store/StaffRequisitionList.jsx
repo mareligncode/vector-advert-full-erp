@@ -27,6 +27,7 @@ export default function StaffRequisitionList() {
   const [requests, setRequests] = useState([]);
   const [stockItems, setStockItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
+  const [jobOrders, setJobOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -55,13 +56,17 @@ export default function StaffRequisitionList() {
     });
   };
 
-  // Form state for creating staff requisition
+  // Form state for creating staff requisition - complete backend model fields
   const [formData, setFormData] = useState({
     requestType: 'workshop',
+    jobOrderId: '',
+    jobOrderNumber: '',
+    isSupplemental: false,
     purpose: '',
+    notes: '',
     requiredDate: new Date().toISOString().split('T')[0],
     warehouseId: '',
-    items: [{ stockItemId: '', quantity: 1, purpose: '', remarks: '' }]
+    items: [{ stockItemId: '', requestedQuantity: 1, purpose: '', notes: '' }]
   });
 
   const fetchData = async () => {
@@ -71,15 +76,17 @@ export default function StaffRequisitionList() {
       if (statusFilter) params.approvalStatus = statusFilter;
       if (typeFilter) params.requestType = typeFilter;
 
-      const [reqRes, itemsRes, whRes] = await Promise.allSettled([
+      const [reqRes, itemsRes, whRes, joRes] = await Promise.allSettled([
         storeRequestService.getStaffRequests(params),
         inventoryService.getStockItems({ limit: 200 }),
-        inventoryService.getWarehouses()
+        inventoryService.getWarehouses(),
+        storeRequestService.getJobOrders()
       ]);
 
       if (reqRes.status === 'fulfilled') setRequests(reqRes.value.data || []);
       if (itemsRes.status === 'fulfilled') setStockItems(itemsRes.value.data || []);
       if (whRes.status === 'fulfilled') setWarehouses(whRes.value.data || []);
+      if (joRes.status === 'fulfilled') setJobOrders(joRes.value.data?.jobOrders || joRes.value.data || []);
     } catch (err) {
       console.error('Error fetching staff requests:', err);
       setErrorMsg('Failed to load requisitions');
@@ -129,7 +136,7 @@ export default function StaffRequisitionList() {
   const handleAddItemRow = () => {
     setFormData((prev) => ({
       ...prev,
-      items: [...prev.items, { stockItemId: '', quantity: 1, purpose: '', remarks: '' }]
+      items: [...prev.items, { stockItemId: '', requestedQuantity: 1, purpose: '', notes: '' }]
     }));
   };
 
@@ -143,7 +150,22 @@ export default function StaffRequisitionList() {
   const handleItemRowChange = (idx, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.items];
-      updated[idx] = { ...updated[idx], [field]: value };
+      if (field === 'stockItemId') {
+        const itemObj = stockItems.find((s) => s._id === value);
+        updated[idx] = {
+          ...updated[idx],
+          stockItemId: value,
+          itemCode: itemObj?.code || '',
+          itemName: itemObj?.name || '',
+          unit: itemObj?.unit || '',
+          baseUnit: itemObj?.baseUnit || '',
+          multiplier: itemObj?.multiplier || 1,
+          multiplierNumerator: itemObj?.multiplierNumerator || 1,
+          multiplierDenominator: itemObj?.multiplierDenominator || 1
+        };
+      } else {
+        updated[idx] = { ...updated[idx], [field]: value };
+      }
       return { ...prev, items: updated };
     });
   };
@@ -154,15 +176,32 @@ export default function StaffRequisitionList() {
       setSaving(true);
       setErrorMsg('');
 
+      if (formData.requestType === 'workshop' && !formData.jobOrderId) {
+        setErrorMsg('Job Order is required for workshop requisitions.');
+        setSaving(false);
+        return;
+      }
+
       if (!formData.items.length || !formData.items[0].stockItemId) {
         setErrorMsg('Please select at least one stock item');
         setSaving(false);
         return;
       }
 
+      const formattedItems = formData.items.map((it) => {
+        const requestedQty = Number(it.requestedQuantity) || 1;
+        const multiplier = Number(it.multiplier) || 1;
+        return {
+          ...it,
+          requestedQuantity: requestedQty,
+          requestedTotalQuantity: Number((requestedQty * multiplier).toFixed(4))
+        };
+      });
+
       await storeRequestService.createStaffRequest({
         ...formData,
-        warehouseId: formData.warehouseId || (warehouses[0] ? warehouses[0]._id : undefined)
+        warehouseId: formData.warehouseId || (warehouses[0] ? warehouses[0]._id : undefined),
+        items: formattedItems
       });
 
       setSuccessMsg('Requisition submitted successfully!');
@@ -410,19 +449,63 @@ export default function StaffRequisitionList() {
             </div>
 
             <form onSubmit={handleCreateSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Request Type</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Request Type *</label>
                   <select
                     value={formData.requestType}
                     onChange={(e) => setFormData({ ...formData, requestType: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
-                    <option value="workshop">Workshop / Advertising Production</option>
-                    <option value="office">Office &amp; Administrative</option>
+                    <option value="workshop">Workshop / Production</option>
+                    <option value="office">Office / Administrative</option>
                   </select>
                 </div>
 
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Job Order {formData.requestType === 'workshop' && '*'}
+                  </label>
+                  <select
+                    value={formData.jobOrderId}
+                    onChange={(e) => {
+                      const jo = jobOrders.find((j) => j._id === e.target.value);
+                      setFormData({
+                        ...formData,
+                        jobOrderId: e.target.value,
+                        jobOrderNumber: jo?.jobOrderNumber || ''
+                      });
+                    }}
+                    required={formData.requestType === 'workshop'}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
+                  >
+                    <option value="">{formData.requestType === 'workshop' ? 'Select Job Order...' : 'N/A (Office)'}</option>
+                    {jobOrders.map((jo) => (
+                      <option key={jo._id} value={jo._id}>
+                        {jo.jobOrderNumber} - {jo.projectTitle}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Warehouse</label>
+                  <select
+                    value={formData.warehouseId}
+                    onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
+                  >
+                    <option value="">Default Central Store</option>
+                    {warehouses.map((wh) => (
+                      <option key={wh._id} value={wh._id}>
+                        {wh.name} ({wh.code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Required Date</label>
                   <input
@@ -431,6 +514,19 @@ export default function StaffRequisitionList() {
                     onChange={(e) => setFormData({ ...formData, requiredDate: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   />
+                </div>
+
+                <div className="flex items-center gap-2 pt-6">
+                  <input
+                    type="checkbox"
+                    id="isSupplemental"
+                    checked={formData.isSupplemental}
+                    onChange={(e) => setFormData({ ...formData, isSupplemental: e.target.checked })}
+                    className="w-4 h-4 rounded text-[#00ced1] focus:ring-[#00ced1]"
+                  />
+                  <label htmlFor="isSupplemental" className="font-semibold text-slate-700 dark:text-slate-300 cursor-pointer">
+                    Is Supplemental Requisition (Extra materials for job order)
+                  </label>
                 </div>
               </div>
 
@@ -444,6 +540,19 @@ export default function StaffRequisitionList() {
                   placeholder="e.g. Urgent production run for Commercial Bank billboard letters"
                   value={formData.purpose}
                   onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  General Notes
+                </label>
+                <input
+                  type="text"
+                  placeholder="Additional specifications or handling notes..."
+                  value={formData.notes}
+                  onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -464,44 +573,63 @@ export default function StaffRequisitionList() {
                 {formData.items.map((row, idx) => (
                   <div
                     key={idx}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 flex items-center gap-3"
+                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2"
                   >
-                    <div className="flex-1">
-                      <select
-                        value={row.stockItemId}
-                        onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">Select Stock Item...</option>
-                        {stockItems.map((it) => (
-                          <option key={it._id} value={it._id}>
-                            {it.name} ({it.code}) - {it.unit}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1">
+                        <select
+                          value={row.stockItemId}
+                          onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                        >
+                          <option value="">Select Stock Item...</option>
+                          {stockItems.map((it) => (
+                            <option key={it._id} value={it._id}>
+                              {it.name} ({it.code}) - {it.unit}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="w-28">
+                        <input
+                          type="number"
+                          min="0.001"
+                          step="any"
+                          placeholder="Qty"
+                          value={row.requestedQuantity}
+                          onChange={(e) => handleItemRowChange(idx, 'requestedQuantity', e.target.value)}
+                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                        />
+                      </div>
+
+                      {formData.items.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveItemRow(idx)}
+                          className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
 
-                    <div className="w-24">
+                    <div className="grid grid-cols-2 gap-2">
                       <input
-                        type="number"
-                        min="1"
-                        step="any"
-                        placeholder="Qty"
-                        value={row.quantity}
-                        onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                        type="text"
+                        placeholder="Item specific purpose (optional)..."
+                        value={row.purpose || ''}
+                        onChange={(e) => handleItemRowChange(idx, 'purpose', e.target.value)}
+                        className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
+                      />
+                      <input
+                        type="text"
+                        placeholder="Item notes / specs..."
+                        value={row.notes || ''}
+                        onChange={(e) => handleItemRowChange(idx, 'notes', e.target.value)}
+                        className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-[11px] text-slate-900 dark:text-slate-100"
                       />
                     </div>
-
-                    {formData.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItemRow(idx)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
                   </div>
                 ))}
               </div>

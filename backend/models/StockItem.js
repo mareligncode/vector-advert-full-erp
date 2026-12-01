@@ -95,6 +95,16 @@ const stockItemSchema = new mongoose.Schema(
       default: 0,
       min: 0
     },
+    initialQuantity: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    totalValuation: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
     unitCost: {
       type: Number,
       default: 0,
