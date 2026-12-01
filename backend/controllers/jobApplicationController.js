@@ -316,7 +316,15 @@ export const getJobApplicationById = async (req, res) => {
 // @access  Private (HR / Management)
 export const updateApplicationStatus = async (req, res) => {
   try {
-    const { applicationStatus, applicantRating, applicationNotes } = req.body;
+    const {
+      applicationStatus,
+      applicantRating,
+      applicationNotes,
+      rating,
+      notes
+    } = req.body;
+    const resolvedRating = applicantRating !== undefined ? applicantRating : rating;
+    const resolvedNotes = applicationNotes !== undefined ? applicationNotes : notes;
 
     const allowedStatuses = [
       'submitted',
@@ -342,12 +350,12 @@ export const updateApplicationStatus = async (req, res) => {
       updateFields.applicationStatus = applicationStatus;
     }
 
-    if (applicantRating !== undefined) {
-      updateFields.applicantRating = applicantRating;
+    if (resolvedRating !== undefined && resolvedRating !== null && resolvedRating !== '') {
+      updateFields.applicantRating = Number(resolvedRating);
     }
 
-    if (applicationNotes !== undefined) {
-      updateFields.applicationNotes = applicationNotes;
+    if (resolvedNotes !== undefined) {
+      updateFields.applicationNotes = resolvedNotes;
     }
 
     const application = await JobApplication.findByIdAndUpdate(

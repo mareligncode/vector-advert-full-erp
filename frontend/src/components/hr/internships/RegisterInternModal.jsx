@@ -271,7 +271,6 @@ export default function RegisterInternModal({ isOpen, onClose, onSuccess }) {
                 >
                   <option value="male">{isAmharic ? 'ወንድ (Male)' : 'Male'}</option>
                   <option value="female">{isAmharic ? 'ሴት (Female)' : 'Female'}</option>
-                  <option value="other">{isAmharic ? 'ሌላ (Other)' : 'Other'}</option>
                 </select>
               </div>
               <div>

@@ -957,7 +957,6 @@ export default function EmployeeList() {
           onClose={() => setEditingEmployee(null)}
           employee={editingEmployee}
           onSuccess={(updated) => {
-            setEditingEmployee(null);
             fetchEmployees();
             if (updated) {
               setSelectedEmployee(updated);

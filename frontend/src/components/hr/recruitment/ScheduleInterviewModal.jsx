@@ -36,6 +36,12 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
       tmrw.setHours(10, 0, 0, 0);
       setScheduledDate(tmrw.toISOString().slice(0, 16));
 
+      // Default online meeting link to Jitsi Meet room using application ID
+      setOnlineMeetingLink(
+        application?.onlineMeetingLink ||
+          (application?._id ? `https://meet.jit.si/${application._id}` : '')
+      );
+
       // Fetch employees for interviewer selection
       const fetchStaff = async () => {
         try {
@@ -53,7 +59,7 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
       fetchStaff();
       setError('');
     }
-  }, [isOpen]);
+  }, [isOpen, application?._id, application?.onlineMeetingLink]);
 
   if (!isOpen || !application) return null;
 
@@ -210,7 +216,7 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
                 type="url"
                 value={onlineMeetingLink}
                 onChange={(e) => setOnlineMeetingLink(e.target.value)}
-                placeholder="https://meet.google.com/xyz-abcd-efg"
+                placeholder={application?._id ? `https://meet.jit.si/${application._id}` : 'https://meet.jit.si/interview-room'}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1]"
               />
             </div>

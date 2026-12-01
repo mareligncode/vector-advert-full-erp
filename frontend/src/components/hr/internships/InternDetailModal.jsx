@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   X,
@@ -15,13 +15,20 @@ import {
   AlertCircle,
   UserCheck,
   Award,
-  Plus
+  Plus,
+  Upload,
+  Sparkles,
+  Printer
 } from 'lucide-react';
 import { internshipService, evidenceService } from '../../../services/hrService';
 import StatusBadge from '../StatusBadge';
 import EvidenceDrawer from '../EvidenceDrawer';
 import { canConvertApplicant, DEPARTMENTS } from '../../../utils/rbac';
 import { useAuth } from '../../../context/AuthContext';
+import {
+  generateCertificatePngFile,
+  printInternshipCertificate
+} from '../../../utils/internshipCertificate';
 
 export default function InternDetailModal({ isOpen, onClose, internId, onUpdateSuccess }) {
   const { i18n } = useTranslation();
@@ -41,7 +48,12 @@ export default function InternDetailModal({ isOpen, onClose, internId, onUpdateS
   const [evalScore, setEvalScore] = useState(85);
   const [evalFeedback, setEvalFeedback] = useState('');
   const [evalCertIssued, setEvalCertIssued] = useState(false);
+  const [certFile, setCertFile] = useState(null);
+  const [certSource, setCertSource] = useState(''); // 'uploaded' | 'generated' | ''
+  const [certPreviewUrl, setCertPreviewUrl] = useState('');
+  const [generatingCert, setGeneratingCert] = useState(false);
   const [savingEval, setSavingEval] = useState(false);
+  const certInputRef = useRef(null);
 
   // Convert to employee form
   const [isConvertOpen, setIsConvertOpen] = useState(false);
@@ -88,15 +100,52 @@ export default function InternDetailModal({ isOpen, onClose, internId, onUpdateS
   };
 
   useEffect(() => {
+    return () => {
+      if (certPreviewUrl) {
+        URL.revokeObjectURL(certPreviewUrl);
+      }
+    };
+  }, [certPreviewUrl]);
+
+  useEffect(() => {
     if (isOpen && internId) {
       fetchIntern();
       setIsEvalOpen(false);
       setIsConvertOpen(false);
       setConvertSuccess(false);
+      setEvalCertIssued(false);
+      setCertFile(null);
+      setCertSource('');
+      setCertPreviewUrl('');
     }
   }, [isOpen, internId]);
 
   if (!isOpen) return null;
+
+  const setSelectedCertificateFile = (file, source) => {
+    setCertFile(file);
+    setCertSource(source);
+    setCertPreviewUrl(file ? URL.createObjectURL(file) : '');
+  };
+
+  const clearCertificateFile = () => {
+    setCertFile(null);
+    setCertSource('');
+    setCertPreviewUrl('');
+  };
+
+  const handleGenerateCertificate = async () => {
+    try {
+      setGeneratingCert(true);
+      setError('');
+      const generatedFile = await generateCertificatePngFile(intern, evalScore);
+      setSelectedCertificateFile(generatedFile, 'generated');
+    } catch (err) {
+      setError(err.message || 'Failed to generate certificate');
+    } finally {
+      setGeneratingCert(false);
+    }
+  };
 
   const handleStatusChange = async (newStatus) => {
     try {
@@ -114,14 +163,27 @@ export default function InternDetailModal({ isOpen, onClose, internId, onUpdateS
     e.preventDefault();
     try {
       setSavingEval(true);
+      setError('');
+
+      let certificateUrl;
+      if (evalCertIssued && certFile) {
+        const uploadRes = await internshipService.uploadCertificate(certFile);
+        if (uploadRes?.success && uploadRes.data?.fileUrl) {
+          certificateUrl = uploadRes.data.fileUrl;
+        }
+      }
+
       const res = await internshipService.addEvaluation(internId, {
         score: Number(evalScore),
         feedback: evalFeedback,
-        certificateIssued: evalCertIssued
+        certificateIssued: evalCertIssued,
+        ...(certificateUrl ? { certificateUrl } : {})
       });
       if (res.success) {
         setIsEvalOpen(false);
         setEvalFeedback('');
+        setEvalCertIssued(false);
+        clearCertificateFile();
         fetchIntern();
         if (onUpdateSuccess) onUpdateSuccess();
       }
@@ -448,13 +510,109 @@ export default function InternDetailModal({ isOpen, onClose, internId, onUpdateS
                             <input
                               type="checkbox"
                               checked={evalCertIssued}
-                              onChange={(e) => setEvalCertIssued(e.target.checked)}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setEvalCertIssued(checked);
+                                if (!checked) clearCertificateFile();
+                              }}
                               className="w-4 h-4 accent-[#00ced1]"
                             />
                             <span>Completion Certificate Issued</span>
                           </label>
                         </div>
                       </div>
+
+                      {evalCertIssued && (
+                        <div className="p-3.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                              <Award className="w-3.5 h-3.5 text-[#008182] dark:text-[#00ced1]" />
+                              <span>Completion Certificate (Upload or Generate)</span>
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => certInputRef.current?.click()}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-xs transition-colors cursor-pointer"
+                              >
+                                <Upload className="w-3.5 h-3.5 text-[#008182] dark:text-[#00ced1]" />
+                                <span>Upload File</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleGenerateCertificate}
+                                disabled={generatingCert}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00ced1]/15 hover:bg-[#00ced1]/25 text-[#008182] dark:text-[#00ced1] border border-[#00ced1]/30 font-bold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                              >
+                                <Sparkles className="w-3.5 h-3.5" />
+                                <span>{generatingCert ? 'Generating...' : 'Auto-Generate'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  printInternshipCertificate(intern, {
+                                    score: evalScore,
+                                    evaluationDate: new Date()
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs transition-colors cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Print / PDF</span>
+                              </button>
+                            </div>
+                            <input
+                              ref={certInputRef}
+                              type="file"
+                              accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) setSelectedCertificateFile(file, 'uploaded');
+                                e.target.value = '';
+                              }}
+                              className="hidden"
+                            />
+                          </div>
+
+                          {certFile ? (
+                            <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <FileText className="w-4 h-4 text-[#008182] dark:text-[#00ced1] shrink-0" />
+                                <span className="truncate font-bold text-slate-800 dark:text-slate-100">
+                                  {certFile.name}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] shrink-0">
+                                  {certSource === 'generated' ? 'Generated' : 'Uploaded'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {certPreviewUrl && (
+                                  <a
+                                    href={certPreviewUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="text-[11px] font-bold text-[#008182] dark:text-[#00ced1] hover:underline"
+                                  >
+                                    Preview
+                                  </a>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={clearCertificateFile}
+                                  className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                                  aria-label="Remove certificate file"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                              Upload a signed PDF/image certificate or click Auto-Generate to attach a completion certificate automatically.
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <div>
                         <label className="block font-bold mb-1">Supervisor Feedback *</label>
                         <textarea
@@ -489,22 +647,45 @@ export default function InternDetailModal({ isOpen, onClose, internId, onUpdateS
                       {intern.evaluations.map((ev, i) => (
                         <div
                           key={ev._id || i}
-                          className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3"
+                          className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200/80 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3"
                         >
                           <div>
-                            <div className="font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                            <div className="font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                               <span>Score: {ev.score}/100</span>
                               {ev.certificateIssued && (
-                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 text-[10px] font-black">
+                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-black">
                                   Certified
                                 </span>
                               )}
                             </div>
                             <p className="text-slate-500 dark:text-slate-400 mt-1">{ev.feedback}</p>
                           </div>
-                          <span className="text-[11px] text-slate-400 shrink-0">
-                            {new Date(ev.evaluationDate).toLocaleDateString()}
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {ev.certificateUrl && (
+                              <a
+                                href={ev.certificateUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#00ced1]/15 hover:bg-[#00ced1]/25 text-[#008182] dark:text-[#00ced1] text-[11px] font-bold transition-colors"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Certificate</span>
+                              </a>
+                            )}
+                            {ev.certificateIssued && (
+                              <button
+                                type="button"
+                                onClick={() => printInternshipCertificate(intern, ev)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold transition-colors cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                                <span>Print / PDF</span>
+                              </button>
+                            )}
+                            <span className="text-[11px] text-slate-400">
+                              {new Date(ev.evaluationDate).toLocaleDateString()}
+                            </span>
+                          </div>
                         </div>
                       ))}
                     </div>

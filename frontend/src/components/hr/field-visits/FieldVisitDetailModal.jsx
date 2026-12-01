@@ -301,13 +301,13 @@ export default function FieldVisitDetailModal({
           <div className="space-y-2">
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center justify-between">
               <span>{isAmharic ? 'የቦታው መግቢያ ማረጋገጫ ታሪክ' : 'On-Site Verification Check-Ins'}</span>
-              <span className="text-[11px] text-[#00ced1] font-bold">
+              <span className="text-[11px] text-[#008182] dark:text-[#00ced1] font-bold">
                 {visit.checkIns?.length || 0} {isAmharic ? 'መግባቶች' : 'check-ins'}
               </span>
             </span>
 
             {(!visit.checkIns || visit.checkIns.length === 0) ? (
-              <div className="p-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400">
+              <div className="p-4 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800 text-center text-xs text-slate-500 dark:text-slate-400">
                 {isAmharic ? 'እስካሁን በቦታው የተመዘገበ መግቢያ የለም።' : 'No staff check-ins logged yet.'}
               </div>
             ) : (
@@ -315,7 +315,7 @@ export default function FieldVisitDetailModal({
                 {visit.checkIns.map((c, i) => (
                   <div
                     key={c._id || i}
-                    className="p-3 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-850 flex items-start justify-between gap-3"
+                    className="p-3 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/60 flex items-start justify-between gap-3"
                   >
                     <div className="flex items-start gap-2.5">
                       {c.selfie ? (
@@ -323,7 +323,7 @@ export default function FieldVisitDetailModal({
                           <img src={c.selfie} alt="Selfie" className="w-full h-full object-cover" />
                         </div>
                       ) : (
-                        <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
                           <CheckCircle2 className="w-5 h-5" />
                         </div>
                       )}
@@ -331,7 +331,7 @@ export default function FieldVisitDetailModal({
                         <p className="text-xs font-bold text-slate-900 dark:text-white">
                           {getEmployeeFullName(c.employee)}
                         </p>
-                        <p className="text-[11px] text-slate-500 font-mono">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
                           {new Date(c.checkInTime).toLocaleTimeString()} • {c.distanceMeters !== undefined ? `${c.distanceMeters}m away` : 'On-site'}
                         </p>
                         {c.notes && (
@@ -341,7 +341,7 @@ export default function FieldVisitDetailModal({
                         )}
                       </div>
                     </div>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-500/30 shrink-0">
                       VERIFIED
                     </span>
                   </div>

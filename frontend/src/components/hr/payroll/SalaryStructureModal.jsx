@@ -23,6 +23,7 @@ export default function SalaryStructureModal({ isOpen, onClose, employee, onSucc
   const [accountNumber, setAccountNumber] = useState('');
   const [holderName, setHolderName] = useState('');
   const [branch, setBranch] = useState('');
+  const [linkedBankAccounts, setLinkedBankAccounts] = useState([]);
 
   const [isOvertimeEligible, setIsOvertimeEligible] = useState(true);
   const [isPensionEligible, setIsPensionEligible] = useState(true);
@@ -38,29 +39,51 @@ export default function SalaryStructureModal({ isOpen, onClose, employee, onSucc
 
   useEffect(() => {
     if (isOpen && employee) {
+      const empFullName = [employee.name?.first, employee.name?.middle, employee.name?.last]
+        .filter(Boolean)
+        .join(' ');
+      const applyLinkedBank = (bank, fallbackHolder) => {
+        setBankName(bank?.bankName || '');
+        setAccountNumber(bank?.accountNumber || '');
+        setHolderName(bank?.holderName || fallbackHolder || '');
+        setBranch(bank?.branch || '');
+      };
+
       const loadStructure = async () => {
         try {
           setLoading(true);
           setError('');
           const res = await payrollService.getEmployeeStructure(employee._id);
+          const empAccounts = res.employeeBankAccounts || employee.bankAccounts || [];
+          setLinkedBankAccounts(empAccounts);
+          const primaryEmpBank = empAccounts.find((b) => b.isPrimary) || empAccounts[0] || {};
+
           if (res.success && res.data) {
             const s = res.data;
+            const hasStructureBank = Boolean(
+              s.bankAccount?.bankName || s.bankAccount?.accountNumber
+            );
+            const resolvedBank = hasStructureBank ? s.bankAccount : primaryEmpBank;
+
             setBaseSalary(s.baseSalary ?? employee.basicSalary ?? 0);
             setPaymentMethod(s.paymentMethod || 'bank_transfer');
-            setBankName(s.bankAccount?.bankName || '');
-            setAccountNumber(s.bankAccount?.accountNumber || '');
-            setHolderName(s.bankAccount?.holderName || '');
-            setBranch(s.bankAccount?.branch || '');
+            applyLinkedBank(resolvedBank, empFullName);
             setIsOvertimeEligible(s.isOvertimeEligible ?? true);
             setIsPensionEligible(s.isPensionEligible ?? true);
             setIsTaxExempt(s.isTaxExempt ?? false);
             setEarnings(Array.isArray(s.earnings) ? s.earnings : []);
             setDeductions(Array.isArray(s.deductions) ? s.deductions : []);
             setNotes(s.notes || '');
+          } else {
+            applyLinkedBank(primaryEmpBank, empFullName);
           }
         } catch (err) {
           console.error(err);
+          const empAccounts = employee.bankAccounts || [];
+          setLinkedBankAccounts(empAccounts);
+          const primaryEmpBank = empAccounts.find((b) => b.isPrimary) || empAccounts[0] || {};
           setBaseSalary(employee.basicSalary || 0);
+          applyLinkedBank(primaryEmpBank, empFullName);
         } finally {
           setLoading(false);
         }
@@ -271,34 +294,85 @@ export default function SalaryStructureModal({ isOpen, onClose, employee, onSucc
                 </label>
               </div>
 
-              {/* Bank Account */}
+              {/* Bank Account (Linked with Employee Table) */}
               {paymentMethod === 'bank_transfer' && (
-                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200/80 dark:border-slate-800 space-y-2.5">
-                  <div className="font-black text-slate-500 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5" />
-                    <span>Bank Disbursement Details</span>
+                <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200/80 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="font-black text-slate-500 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                      <CreditCard className="w-3.5 h-3.5 text-[#008182] dark:text-[#00ced1]" />
+                      <span>Bank Disbursement Details (Linked to Employee Profile)</span>
+                    </div>
+                    {linkedBankAccounts.length > 0 && (
+                      <span className="text-[10px] font-bold text-[#008182] dark:text-[#00ced1]">
+                        {linkedBankAccounts.length} saved on employee record
+                      </span>
+                    )}
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+
+                  {linkedBankAccounts.length > 0 && (
+                    <div className="flex flex-wrap gap-2">
+                      {linkedBankAccounts.map((acc, idx) => {
+                        const isSelected =
+                          acc.accountNumber === accountNumber && acc.bankName === bankName;
+                        return (
+                          <button
+                            key={acc._id || `${acc.accountNumber}-${idx}`}
+                            type="button"
+                            onClick={() => {
+                              setBankName(acc.bankName || '');
+                              setAccountNumber(acc.accountNumber || '');
+                              setHolderName(acc.holderName || fullName || '');
+                              setBranch(acc.branch || '');
+                            }}
+                            className={`px-3 py-1.5 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                              isSelected
+                                ? 'border-[#00ced1] bg-[#00ced1]/10 text-slate-900 dark:text-white'
+                                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 hover:border-[#00ced1]/60'
+                            }`}
+                          >
+                            <span className="font-bold">{acc.bankName}</span>
+                            <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                              {acc.accountNumber}
+                            </span>
+                            {acc.isPrimary && (
+                              <span className="px-1.5 py-0.5 rounded-full text-[9px] font-black bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300">
+                                Primary
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <input
                       type="text"
-                      placeholder="Bank Name (e.g. CBE)"
+                      placeholder="Bank Name (e.g. Commercial Bank of Ethiopia)"
                       value={bankName}
                       onChange={(e) => setBankName(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626]"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-900 dark:text-white"
                     />
                     <input
                       type="text"
                       placeholder="Account Number"
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626]"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-900 dark:text-white font-mono"
                     />
                     <input
                       type="text"
-                      placeholder="Branch Name"
+                      placeholder="Account Holder Name"
+                      value={holderName}
+                      onChange={(e) => setHolderName(e.target.value)}
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-900 dark:text-white"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Branch Name (Optional)"
                       value={branch}
                       onChange={(e) => setBranch(e.target.value)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626]"
+                      className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-900 dark:text-white"
                     />
                   </div>
                 </div>

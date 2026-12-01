@@ -45,7 +45,8 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
   const { user } = useAuth();
   const isEditMode = !!employee;
   const showFinancials = canViewFinancials(user);
-  const showUserProvisioning = !isEditMode && canManageUserAccount(user);
+  const showUserProvisioning = canManageUserAccount(user);
+  const hasLinkedUser = Boolean(isEditMode && employee?.user);
 
   const [activeTab, setActiveTab] = useState('personal');
   const [loading, setLoading] = useState(false);
@@ -110,6 +111,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     // User Account Provisioning
     createUserAccount: false,
     userRole: 'employee',
+    userAccountStatus: 'active',
     customPassword: ''
   });
 
@@ -189,7 +191,8 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         emergencyPhone: employee.emergencyContacts?.[0]?.phone || '',
         emergencyRelation: employee.emergencyContacts?.[0]?.relationship || 'Spouse',
         createUserAccount: false,
-        userRole: 'employee',
+        userRole: employee.user?.roles?.[0] || 'employee',
+        userAccountStatus: employee.user?.accountStatus || 'active',
         customPassword: ''
       });
     } else {
@@ -239,6 +242,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         emergencyRelation: 'Spouse',
         createUserAccount: false,
         userRole: 'employee',
+        userAccountStatus: 'active',
         customPassword: ''
       });
     }
@@ -393,20 +397,28 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         ];
       }
 
-      // User account inline provisioning (Create mode only)
-      if (!isEditMode && formData.createUserAccount) {
-        if (!formData.email.trim()) {
-          setError(t('employee.emailRequiredForAccount'));
-          setActiveTab('personal');
-          setLoading(false);
-          return;
-        }
+      // User account inline provisioning / updates (Create mode or Edit mode for HR/Admin)
+      if (showUserProvisioning) {
+        if (!hasLinkedUser && formData.createUserAccount) {
+          if (!formData.email.trim()) {
+            setError(t('employee.emailRequiredForAccount'));
+            setActiveTab('personal');
+            setLoading(false);
+            return;
+          }
 
-        payload.createUser = {
-          email: formData.email.trim().toLowerCase(),
-          roles: [formData.userRole],
-          password: formData.customPassword.trim() || undefined
-        };
+          payload.createUser = {
+            email: formData.email.trim().toLowerCase(),
+            roles: [formData.userRole],
+            password: formData.customPassword.trim() || undefined
+          };
+        } else if (hasLinkedUser) {
+          payload.updateUser = {
+            roles: [formData.userRole],
+            accountStatus: formData.userAccountStatus,
+            ...(formData.customPassword.trim() ? { password: formData.customPassword.trim() } : {})
+          };
+        }
       }
 
       let res;
@@ -1312,59 +1324,125 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                     </div>
                   </div>
 
-                  {/* System Account Provisioning (Create mode only) */}
+                  {/* System Account Provisioning / Management (Create & Edit modes) */}
                   {showUserProvisioning && (
                     <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <Key className="w-4 h-4 text-[#00ced1]" />
-                          <span className="font-bold text-slate-900 dark:text-white text-xs">
-                            {t('employee.systemAccountProvisioning')}
-                          </span>
-                        </div>
-                        <label className="relative inline-flex items-center cursor-pointer">
-                          <input
-                            type="checkbox"
-                            name="createUserAccount"
-                            checked={formData.createUserAccount}
-                            onChange={handleChange}
-                            className="sr-only peer"
-                          />
-                          <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#00ced1]"></div>
-                        </label>
-                      </div>
+                      {hasLinkedUser ? (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Key className="w-4 h-4 text-[#00ced1]" />
+                              <span className="font-bold text-slate-900 dark:text-white text-xs">
+                                {t('employee.systemAccountProvisioning')}
+                              </span>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] font-mono">
+                              {employee.user.email}
+                            </span>
+                          </div>
 
-                      {formData.createUserAccount && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {t('employee.erpSystemRole')}
-                            </label>
-                            <select name="userRole" value={formData.userRole} onChange={handleChange} className="brand-input">
-                              {ALL_ROLES.map((role) => (
-                                <option key={role} value={role}>
-                                  {t(`roles.${role}`, role.toUpperCase())}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                {t('employee.erpSystemRole')}
+                              </label>
+                              <select
+                                name="userRole"
+                                value={formData.userRole}
+                                onChange={handleChange}
+                                className="brand-input"
+                              >
+                                {ALL_ROLES.map((role) => (
+                                  <option key={role} value={role}>
+                                    {t(`roles.${role}`, role.toUpperCase())}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                {isAmharic ? 'የመለያ ሁኔታ' : 'Account Status'}
+                              </label>
+                              <select
+                                name="userAccountStatus"
+                                value={formData.userAccountStatus}
+                                onChange={handleChange}
+                                className="brand-input"
+                              >
+                                <option value="active">{isAmharic ? 'ንቁ (Active)' : 'Active'}</option>
+                                <option value="inactive">{isAmharic ? 'ቦዘኔ (Inactive)' : 'Inactive'}</option>
+                                <option value="suspended">{isAmharic ? 'የታገደ (Suspended)' : 'Suspended'}</option>
+                              </select>
+                            </div>
+                            <div>
+                              <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                {isAmharic ? 'አዲስ የይለፍ ቃል (አማራጭ)' : 'Reset Password (Optional)'}
+                              </label>
+                              <input
+                                type="text"
+                                name="customPassword"
+                                value={formData.customPassword}
+                                onChange={handleChange}
+                                placeholder={isAmharic ? 'ያለውን ለማቆየት ባዶ ይተዉ' : 'Leave blank to keep current'}
+                                className="brand-input font-mono"
+                              />
+                            </div>
                           </div>
-                          <div>
-                            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                              {t('employee.customPasswordLabel')}
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <Key className="w-4 h-4 text-[#00ced1]" />
+                              <span className="font-bold text-slate-900 dark:text-white text-xs">
+                                {t('employee.systemAccountProvisioning')}
+                              </span>
+                            </div>
+                            <label className="relative inline-flex items-center cursor-pointer">
+                              <input
+                                type="checkbox"
+                                name="createUserAccount"
+                                checked={formData.createUserAccount}
+                                onChange={handleChange}
+                                className="sr-only peer"
+                              />
+                              <div className="w-9 h-5 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-slate-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#00ced1]"></div>
                             </label>
-                            <input
-                              type="text"
-                              name="customPassword"
-                              value={formData.customPassword}
-                              onChange={handleChange}
-                              placeholder={t('employee.customPasswordPlaceholder')}
-                              className="brand-input font-mono"
-                            />
                           </div>
-                          <p className="text-[10px] text-slate-400 sm:col-span-2">
-                            {t('employee.firstLoginChangeNote')}
-                          </p>
-                        </div>
+
+                          {formData.createUserAccount && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                  {t('employee.erpSystemRole')}
+                                </label>
+                                <select name="userRole" value={formData.userRole} onChange={handleChange} className="brand-input">
+                                  {ALL_ROLES.map((role) => (
+                                    <option key={role} value={role}>
+                                      {t(`roles.${role}`, role.toUpperCase())}
+                                    </option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                  {t('employee.customPasswordLabel')}
+                                </label>
+                                <input
+                                  type="text"
+                                  name="customPassword"
+                                  value={formData.customPassword}
+                                  onChange={handleChange}
+                                  placeholder={t('employee.customPasswordPlaceholder')}
+                                  className="brand-input font-mono"
+                                />
+                              </div>
+                              <p className="text-[10px] text-slate-400 sm:col-span-2">
+                                {t('employee.firstLoginChangeNote')}
+                              </p>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   )}

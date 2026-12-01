@@ -137,7 +137,7 @@ export const initiateClearance = async (req, res) => {
     });
 
     const populated = await Clearance.findById(clearance._id)
-      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone')
+      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager user')
       .populate('clearances.approvedBy', 'email roles');
 
     return res.status(201).json({
@@ -177,7 +177,7 @@ export const getClearances = async (req, res) => {
     const [total, clearances] = await Promise.all([
       Clearance.countDocuments(query),
       Clearance.find(query)
-        .populate('employee', 'name employeeNumber jobTitle department email primaryPhone')
+        .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager user')
         .populate('clearances.approvedBy', 'email roles')
         .populate('completedBy', 'email roles')
         .sort({ createdAt: -1 })
@@ -215,7 +215,7 @@ export const getMyClearance = async (req, res) => {
 
     const clearance = await Clearance.findOne({ employee: selfEmployee._id })
       .sort({ createdAt: -1 })
-      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone')
+      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager user')
       .populate('clearances.approvedBy', 'email roles')
       .populate('completedBy', 'email roles');
 
@@ -245,7 +245,7 @@ export const getClearanceById = async (req, res) => {
   try {
     const { id } = req.params;
     const clearance = await Clearance.findById(id)
-      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager')
+      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager user')
       .populate('clearances.approvedBy', 'email roles')
       .populate('completedBy', 'email roles');
 
@@ -307,6 +307,18 @@ export const updateDepartmentClearance = async (req, res) => {
       });
     }
 
+    // Prevent departing employees from signing off on their own clearance checklist (except Super Admin)
+    const ownerUserId = clearance.employee?.user?._id || clearance.employee?.user;
+    const isSelfClearance =
+      ownerUserId && req.user?._id && ownerUserId.toString() === req.user._id.toString();
+    const isSuperAdmin = Array.isArray(req.user?.roles) && req.user.roles.includes(ROLES.SUPER_ADMIN);
+    if (isSelfClearance && !isSuperAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: Employees cannot approve or modify their own exit clearance checklist'
+      });
+    }
+
     // Role-based authorization for this specific department
     const employeeManager = clearance.employee?.manager;
     const authorized = isAuthorizedForDepartment(req.user, normalizedDept, employeeManager);
@@ -344,7 +356,7 @@ export const updateDepartmentClearance = async (req, res) => {
     await clearance.save();
 
     const populated = await Clearance.findById(clearance._id)
-      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone')
+      .populate('employee', 'name employeeNumber jobTitle department email primaryPhone manager user')
       .populate('clearances.approvedBy', 'email roles');
 
     return res.status(200).json({

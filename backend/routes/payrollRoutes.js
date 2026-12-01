@@ -145,7 +145,7 @@ router.post('/loans', applyForLoan);
 router.post(
   '/loans/:id/approve',
   authorizeRoles(
-    ...MANAGEMENT_ROLES,
+    ...HR_ADMIN_ROLES,
     ROLES.FINANCE,
     ...EXECUTIVE_ROLES
   ),

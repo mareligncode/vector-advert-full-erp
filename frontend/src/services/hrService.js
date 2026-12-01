@@ -209,6 +209,13 @@ export const leaveService = {
     return res.data;
   },
 
+  uploadAttachments: async (files) => {
+    const formData = new FormData();
+    files.forEach((file) => formData.append('files', file));
+    const res = await api.post('/upload/multiple?category=leave', formData);
+    return res.data;
+  },
+
   getMyRequests: async (params = {}) => {
     const res = await api.get('/leave/requests/me', { params });
     return res.data;
@@ -386,11 +393,11 @@ export const recruitmentService = {
     return res.data;
   },
 
-  updateApplicationStatus: async (id, applicationStatus, rating, notes) => {
+  updateApplicationStatus: async (id, applicationStatus, applicantRating, applicationNotes) => {
     const res = await api.patch(`/recruitment/applications/${id}/status`, {
       applicationStatus,
-      rating,
-      notes
+      applicantRating,
+      applicationNotes
     });
     return res.data;
   },
@@ -445,6 +452,13 @@ export const internshipService = {
 
   addEvaluation: async (id, evaluation) => {
     const res = await api.post(`/internships/${id}/evaluations`, evaluation);
+    return res.data;
+  },
+
+  uploadCertificate: async (file) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    const res = await api.post('/upload/single?category=internships', formData);
     return res.data;
   },
 
@@ -600,8 +614,12 @@ export const clearanceService = {
     return res.data;
   },
 
-  updateDepartmentClearance: async (id, department, status, note) => {
-    const res = await api.patch(`/clearances/${id}/department/${department}`, { status, note });
+  updateDepartmentClearance: async (id, department, statusOrPayload, note, items) => {
+    const payload =
+      statusOrPayload && typeof statusOrPayload === 'object'
+        ? statusOrPayload
+        : { status: statusOrPayload, note, ...(items !== undefined ? { items } : {}) };
+    const res = await api.patch(`/clearances/${id}/department/${department}`, payload);
     return res.data;
   },
 

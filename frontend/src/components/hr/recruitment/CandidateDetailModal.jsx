@@ -136,8 +136,15 @@ export default function CandidateDetailModal({
       );
 
       if (res.success) {
-        setCurrentStatus(statusToUse);
-        setRating(ratingToUse);
+        if (res.data) {
+          setApp(res.data);
+          setCurrentStatus(res.data.applicationStatus || statusToUse);
+          setRating(res.data.applicantRating || 0);
+          setNotes(res.data.applicationNotes ?? notesToUse);
+        } else {
+          setCurrentStatus(statusToUse);
+          setRating(ratingToUse);
+        }
         setStatusSuccessMessage(isAmharic ? 'የእጩው ሁኔታ ተሻሽሏል' : 'Candidate dossier updated');
         if (onUpdateSuccess) onUpdateSuccess(res.data);
       }

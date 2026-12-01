@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   CalendarCheck,
@@ -7,6 +7,8 @@ import {
   X,
   AlertCircle,
   Paperclip,
+  Upload,
+  FileText,
   CheckCircle2,
   AlertTriangle,
   Info
@@ -23,9 +25,11 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
   const [endPeriod, setEndPeriod] = useState('full_day');
   const [reason, setReason] = useState('');
   const [attachment, setAttachment] = useState('');
+  const [selectedFiles, setSelectedFiles] = useState([]);
   const [isAdvanceLeave, setIsAdvanceLeave] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const fileInputRef = useRef(null);
 
   // Calculate balances
   const monthlyAccruedBalance = useMemo(() => {
@@ -137,6 +141,19 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
       setSubmitting(true);
       setError('');
 
+      let uploadedUrls = [];
+      if (selectedFiles.length > 0) {
+        const uploadRes = await leaveService.uploadAttachments(selectedFiles);
+        if (uploadRes?.success && Array.isArray(uploadRes.data)) {
+          uploadedUrls = uploadRes.data.map((item) => item.fileUrl).filter(Boolean);
+        }
+      }
+
+      const supportingAttachments = [
+        ...(attachment.trim() ? [attachment.trim()] : []),
+        ...uploadedUrls
+      ];
+
       const payload = {
         leaveType,
         startDate,
@@ -146,11 +163,13 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
         totalLeaveDays: calculatedDays,
         isAdvanceLeave: Boolean(isAdvanceLeave),
         requestReason: reason.trim(),
-        supportingAttachments: attachment ? [attachment] : []
+        supportingAttachments
       };
 
       const res = await leaveService.createRequest(payload);
       if (res.success) {
+        setSelectedFiles([]);
+        setAttachment('');
         onSuccess?.();
         onClose();
       }
@@ -366,10 +385,10 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
             />
           </div>
 
-          {/* Supporting Evidence URL / Note */}
-          <div>
-            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block mb-1">
-              Supporting Attachment URL / File Reference (Optional)
+          {/* Supporting Evidence URL / File Upload */}
+          <div className="space-y-2">
+            <label className="text-xs font-bold text-slate-700 dark:text-slate-300 block">
+              Supporting Attachment URL / File Upload (Optional)
             </label>
             <div className="flex items-center gap-2">
               <div className="relative flex-1">
@@ -378,11 +397,62 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
                   type="text"
                   value={attachment}
                   onChange={(e) => setAttachment(e.target.value)}
-                  placeholder="e.g. Medical certificate URL or file reference..."
-                  className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100"
+                  placeholder="e.g. Medical certificate URL or upload a file..."
+                  className="w-full pl-9 pr-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#00ced1]/15 hover:bg-[#00ced1]/25 text-[#008182] dark:text-[#00ced1] border border-[#00ced1]/30 text-xs font-bold transition-colors cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Upload File</span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.jpg,.jpeg,.png,.webp,.gif,.zip,.rar"
+                onChange={(e) => {
+                  const files = Array.from(e.target.files || []);
+                  if (files.length > 0) {
+                    setSelectedFiles((prev) => [...prev, ...files].slice(0, 10));
+                  }
+                  e.target.value = '';
+                }}
+                className="hidden"
+              />
             </div>
+
+            {selectedFiles.length > 0 && (
+              <div className="space-y-1.5">
+                {selectedFiles.map((file, idx) => (
+                  <div
+                    key={`${file.name}-${file.size}-${idx}`}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <FileText className="w-3.5 h-3.5 text-[#008182] dark:text-[#00ced1] shrink-0" />
+                      <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                        {file.name}
+                      </span>
+                      <span className="text-[11px] text-slate-400 shrink-0">
+                        ({(file.size / 1024).toFixed(1)} KB)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFiles((prev) => prev.filter((_, i) => i !== idx))}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer shrink-0"
+                      aria-label={`Remove ${file.name}`}
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Action Buttons */}

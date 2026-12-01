@@ -168,6 +168,18 @@ export const getSalaryStructures = async (req, res) => {
   }
 };
 
+const getPrimaryEmployeeBank = (employee) => {
+  const accounts = employee?.bankAccounts || [];
+  const primary = accounts.find((b) => b.isPrimary) || accounts[0];
+  if (!primary) return {};
+  return {
+    bankName: primary.bankName || '',
+    holderName: primary.holderName || '',
+    accountNumber: primary.accountNumber || '',
+    branch: primary.branch || ''
+  };
+};
+
 /**
  * @desc    Get salary structure for specific employee
  * @route   GET /api/payroll/structures/employee/:employeeId
@@ -181,20 +193,20 @@ export const getEmployeeSalaryStructure = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
 
-    let structure = await SalaryStructure.findOne({
+    const primaryBank = getPrimaryEmployeeBank(employee);
+    const employeeBankAccounts = employee.bankAccounts || [];
+
+    const structure = await SalaryStructure.findOne({
       employee: employeeId,
       status: 'active'
     }).populate('approvedBy', 'email');
 
-    // If no custom structure yet, return default preview built from Employee basicSalary
+    // If no custom structure yet, return default preview built from Employee basicSalary & bankAccounts
     if (!structure) {
-      const primaryBank = (employee.bankAccounts && employee.bankAccounts.find((b) => b.isPrimary)) ||
-        (employee.bankAccounts && employee.bankAccounts[0]) ||
-        {};
-
       return res.status(200).json({
         success: true,
         isDefaultPreview: true,
+        employeeBankAccounts,
         data: {
           employee: employee._id,
           employeeDetails: {
@@ -216,10 +228,16 @@ export const getEmployeeSalaryStructure = async (req, res) => {
       });
     }
 
+    const structureData = structure.toObject();
+    if (!structureData.bankAccount?.bankName && !structureData.bankAccount?.accountNumber && primaryBank.accountNumber) {
+      structureData.bankAccount = primaryBank;
+    }
+
     return res.status(200).json({
       success: true,
       isDefaultPreview: false,
-      data: structure
+      employeeBankAccounts,
+      data: structureData
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
@@ -258,6 +276,19 @@ export const upsertSalaryStructure = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Employee not found' });
     }
 
+    const primaryBank = getPrimaryEmployeeBank(employee);
+    const hasProvidedBank = Boolean(
+      bankAccount?.bankName?.trim() || bankAccount?.accountNumber?.trim()
+    );
+    const resolvedBank = hasProvidedBank
+      ? {
+          bankName: bankAccount.bankName?.trim() || '',
+          accountNumber: bankAccount.accountNumber?.trim() || '',
+          holderName: bankAccount.holderName?.trim() || employee.fullName || '',
+          branch: bankAccount.branch?.trim() || ''
+        }
+      : primaryBank;
+
     // Deactivate previous active structures for this employee
     await SalaryStructure.updateMany(
       { employee: employeeId, status: 'active' },
@@ -270,7 +301,7 @@ export const upsertSalaryStructure = async (req, res) => {
       status: 'active',
       baseSalary: Number(baseSalary),
       paymentMethod,
-      bankAccount: bankAccount || (employee.bankAccounts && employee.bankAccounts[0]) || {},
+      bankAccount: resolvedBank,
       isOvertimeEligible,
       isPensionEligible,
       isTaxExempt,
@@ -281,12 +312,38 @@ export const upsertSalaryStructure = async (req, res) => {
       notes
     });
 
-    // Also keep Employee.basicSalary in sync for consistency across HR
+    // Keep Employee.basicSalary and Employee.bankAccounts in sync across HR
     employee.basicSalary = Number(baseSalary);
+    if (paymentMethod === 'bank_transfer' && resolvedBank.bankName && resolvedBank.accountNumber) {
+      const existingIdx = (employee.bankAccounts || []).findIndex(
+        (b) => b.accountNumber?.trim() === resolvedBank.accountNumber
+      );
+      if (existingIdx >= 0) {
+        employee.bankAccounts.forEach((b, i) => {
+          b.isPrimary = i === existingIdx;
+        });
+        employee.bankAccounts[existingIdx].bankName = resolvedBank.bankName;
+        employee.bankAccounts[existingIdx].holderName =
+          resolvedBank.holderName ||
+          employee.bankAccounts[existingIdx].holderName ||
+          employee.fullName ||
+          'Account Holder';
+      } else {
+        (employee.bankAccounts || []).forEach((b) => {
+          b.isPrimary = false;
+        });
+        employee.bankAccounts.push({
+          bankName: resolvedBank.bankName,
+          holderName: resolvedBank.holderName || employee.fullName || 'Account Holder',
+          accountNumber: resolvedBank.accountNumber,
+          isPrimary: true
+        });
+      }
+    }
     await employee.save();
 
     const populated = await SalaryStructure.findById(newStructure._id)
-      .populate('employee', 'name employeeNumber department jobTitle')
+      .populate('employee', 'name employeeNumber department jobTitle basicSalary bankAccounts')
       .populate('approvedBy', 'email');
 
     return res.status(201).json({
@@ -1187,6 +1244,28 @@ export const applyForLoan = async (req, res) => {
 export const approveLoanStage = async (req, res) => {
   try {
     const { stage, decision, approvedAmount, comments } = req.body;
+    const userRoles = (Array.isArray(req.user?.roles) ? req.user.roles : [req.user?.role].filter(Boolean)).map((r) =>
+      String(r).toLowerCase().trim()
+    );
+    const hasRole = (allowed) => userRoles.some((r) => allowed.includes(r));
+
+    const stageAllowedRoles = {
+      hrApproval: [...HR_ADMIN_ROLES, ...EXECUTIVE_ROLES],
+      financeApproval: [ROLES.FINANCE, ROLES.SUPER_ADMIN, ROLES.CEO, ROLES.CAO, ROLES.COO],
+      managerApproval: [...MANAGEMENT_ROLES, ...EXECUTIVE_ROLES]
+    };
+
+    if (!stageAllowedRoles[stage]) {
+      return res.status(400).json({ success: false, message: `Invalid approval stage: ${stage}` });
+    }
+
+    if (!hasRole(stageAllowedRoles[stage])) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: your role is not authorized to approve or reject this loan stage'
+      });
+    }
+
     const loan = await SalaryAdvanceLoan.findById(req.params.id);
     if (!loan) {
       return res.status(404).json({ success: false, message: 'Loan request not found' });

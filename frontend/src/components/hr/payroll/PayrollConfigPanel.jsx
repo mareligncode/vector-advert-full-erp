@@ -7,7 +7,9 @@ import {
   AlertCircle,
   Percent,
   Clock,
-  Shield
+  Shield,
+  Trash2,
+  Plus
 } from 'lucide-react';
 import { payrollService } from '../../../services/hrService';
 
@@ -73,6 +75,25 @@ export default function PayrollConfigPanel() {
       ...slabs[idx],
       [field]: field === 'slabName' ? value : value === '' ? null : Number(value)
     };
+    setConfig({ ...config, incomeTaxSlabs: slabs });
+  };
+
+  const removeTaxSlab = (idx) => {
+    const slabs = (config.incomeTaxSlabs || []).filter((_, i) => i !== idx);
+    setConfig({ ...config, incomeTaxSlabs: slabs });
+  };
+
+  const addTaxSlab = () => {
+    const slabs = [...(config.incomeTaxSlabs || [])];
+    const last = slabs[slabs.length - 1];
+    const nextMin = last?.maxIncome != null ? Number(last.maxIncome) + 1 : 0;
+    slabs.push({
+      slabName: `Tier ${slabs.length + 1}`,
+      minIncome: nextMin,
+      maxIncome: null,
+      taxRate: 0,
+      deductibleAmount: 0
+    });
     setConfig({ ...config, incomeTaxSlabs: slabs });
   };
 
@@ -246,19 +267,29 @@ export default function PayrollConfigPanel() {
 
       {/* Ethiopian PAYE Tax Brackets Table */}
       <div className="p-5 rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-2">
             <Percent className="w-4 h-4 text-[#00ced1]" />
             <span>{isAmharic ? 'የኢትዮጵያ የገቢ ግብር (PAYE) ሰንጠረዥ' : 'Ethiopian PAYE Income Tax Brackets'}</span>
           </h3>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-white font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (isAmharic ? 'ህጎችን አስቀምጥ' : 'Save Statutory Rules')}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={addTaxSlab}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-[#00ced1]" />
+              <span>{isAmharic ? 'ደረጃ ጨምር' : 'Add Bracket'}</span>
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-4 h-4" />
+              <span>{saving ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (isAmharic ? 'ህጎችን አስቀምጥ' : 'Save Statutory Rules')}</span>
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
@@ -270,55 +301,78 @@ export default function PayrollConfigPanel() {
                 <th className="py-3 px-4">{isAmharic ? 'ከፍተኛ ገቢ (ብር)' : 'Max Income (ETB)'}</th>
                 <th className="py-3 px-4">{isAmharic ? 'የግብር መጠን (%)' : 'Tax Rate (%)'}</th>
                 <th className="py-3 px-4">{isAmharic ? 'ተቀናሽ (ብር)' : 'Deductible (ETB)'}</th>
+                <th className="py-3 px-4 text-right">{isAmharic ? 'አስወግድ' : 'Remove'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {(config.incomeTaxSlabs || []).map((slab, idx) => (
-                <tr key={slab._id || idx}>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="text"
-                      value={slab.slabName}
-                      onChange={(e) => updateTaxSlab(idx, 'slabName', e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238] font-bold"
-                    />
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="number"
-                      value={slab.minIncome}
-                      onChange={(e) => updateTaxSlab(idx, 'minIncome', e.target.value)}
-                      className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
-                    />
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="number"
-                      placeholder="∞ (Unlimited)"
-                      value={slab.maxIncome ?? ''}
-                      onChange={(e) => updateTaxSlab(idx, 'maxIncome', e.target.value)}
-                      className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
-                    />
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="number"
-                      value={slab.taxRate}
-                      onChange={(e) => updateTaxSlab(idx, 'taxRate', e.target.value)}
-                      className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238] font-black text-[#00ced1]"
-                    />
-                  </td>
-                  <td className="py-2.5 px-4">
-                    <input
-                      type="number"
-                      step="0.5"
-                      value={slab.deductibleAmount}
-                      onChange={(e) => updateTaxSlab(idx, 'deductibleAmount', e.target.value)}
-                      className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
-                    />
+              {(config.incomeTaxSlabs || []).length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="py-6 px-4 text-center text-slate-400">
+                    {isAmharic
+                      ? 'ምንም የገቢ ግብር ደረጃ የለም። ለመጨመር "ደረጃ ጨምር" ይጫኑ።'
+                      : 'No tax brackets configured. Click "Add Bracket" to create one.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                (config.incomeTaxSlabs || []).map((slab, idx) => (
+                  <tr key={slab._id || idx}>
+                    <td className="py-2.5 px-4">
+                      <input
+                        type="text"
+                        value={slab.slabName}
+                        onChange={(e) => updateTaxSlab(idx, 'slabName', e.target.value)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238] font-bold"
+                      />
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <input
+                        type="number"
+                        value={slab.minIncome}
+                        onChange={(e) => updateTaxSlab(idx, 'minIncome', e.target.value)}
+                        className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
+                      />
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <input
+                        type="number"
+                        placeholder="∞ (Unlimited)"
+                        value={slab.maxIncome ?? ''}
+                        onChange={(e) => updateTaxSlab(idx, 'maxIncome', e.target.value)}
+                        className="w-28 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
+                      />
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <input
+                        type="number"
+                        value={slab.taxRate}
+                        onChange={(e) => updateTaxSlab(idx, 'taxRate', e.target.value)}
+                        className="w-20 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238] font-black text-[#00ced1]"
+                      />
+                    </td>
+                    <td className="py-2.5 px-4">
+                      <input
+                        type="number"
+                        step="0.5"
+                        value={slab.deductibleAmount}
+                        onChange={(e) => updateTaxSlab(idx, 'deductibleAmount', e.target.value)}
+                        className="w-24 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#152238]"
+                      />
+                    </td>
+                    <td className="py-2.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => removeTaxSlab(idx)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-rose-500 hover:bg-rose-500/10 font-bold transition-colors cursor-pointer"
+                        aria-label={`Remove ${slab.slabName || `bracket ${idx + 1}`}`}
+                        title={isAmharic ? 'ደረጃውን አስወግድ' : 'Remove bracket'}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>{isAmharic ? 'አስወግድ' : 'Remove'}</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

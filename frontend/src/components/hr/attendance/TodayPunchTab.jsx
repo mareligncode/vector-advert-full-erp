@@ -174,7 +174,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
       const formData = new FormData();
       formData.append('shift', shiftTarget);
 
-      if (geoCoords) {
+      if (Number.isFinite(geoCoords?.lat) && Number.isFinite(geoCoords?.long)) {
         formData.append('lat', geoCoords.lat);
         formData.append('long', geoCoords.long);
       }
@@ -318,9 +318,9 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
       <div
         className={`p-5 sm:p-6 rounded-3xl border shadow-md transition-all flex flex-col md:flex-row items-center justify-between gap-5 ${
           isCurrentlyClockedIn
-            ? 'bg-gradient-to-r from-emerald-950/30 via-slate-900 to-emerald-950/20 border-emerald-500/40 text-white'
+            ? 'bg-gradient-to-r from-emerald-50 via-white to-emerald-50/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-emerald-950/20 border-emerald-200 dark:border-emerald-500/40 text-slate-900 dark:text-white'
             : isAllDone
-            ? 'bg-gradient-to-r from-cyan-950/30 via-slate-900 to-slate-900 border-cyan-500/30 text-white'
+            ? 'bg-gradient-to-r from-cyan-50 via-white to-slate-50 dark:from-cyan-950/30 dark:via-slate-900 dark:to-slate-900 border-cyan-200 dark:border-cyan-500/30 text-slate-900 dark:text-white'
             : 'bg-white dark:bg-[#0e1626] border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-white'
         }`}
       >
@@ -348,13 +348,13 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               <span
                 className={`w-2.5 h-2.5 rounded-full ${
                   isCurrentlyClockedIn
-                    ? 'bg-emerald-400 animate-ping'
+                    ? 'bg-emerald-500 dark:bg-emerald-400 animate-ping'
                     : isAllDone
-                    ? 'bg-cyan-400'
+                    ? 'bg-cyan-500 dark:bg-cyan-400'
                     : 'bg-amber-400'
                 }`}
               />
-              <h3 className="text-base sm:text-lg font-black tracking-tight">
+              <h3 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white">
                 {isCurrentlyClockedIn
                   ? t('hrPages.attendance.currentlyClockedIn')
                   : isAllDone
@@ -415,26 +415,26 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
       {/* Top Hero: Digital Clock & Geofence Radar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Live Digital Clock Card */}
-        <div className="lg:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-slate-900 via-[#0a1220] to-[#0e1626] text-white border border-slate-800 shadow-lg flex flex-col justify-between relative overflow-hidden">
-          <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 rounded-full bg-[#00ced1]/10 blur-2xl pointer-events-none" />
+        <div className="lg:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-white via-cyan-50/30 to-slate-50 dark:from-slate-900 dark:via-[#0a1220] dark:to-[#0e1626] text-slate-900 dark:text-white border border-slate-200/90 dark:border-slate-800 shadow-xs dark:shadow-lg flex flex-col justify-between relative overflow-hidden">
+          <div className="absolute top-0 right-0 -mr-6 -mt-6 w-32 h-32 rounded-full bg-[#00ced1]/15 dark:bg-[#00ced1]/10 blur-2xl pointer-events-none" />
 
           <div>
             <div className="flex items-center justify-between">
-              <span className="text-[10px] uppercase font-bold tracking-wider text-[#00ced1] flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#00ced1] animate-pulse" />
+              <span className="text-[10px] uppercase font-bold tracking-wider text-[#008182] dark:text-[#00ced1] flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full bg-[#008182] dark:bg-[#00ced1] animate-pulse" />
                 <span>Live Time</span>
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">
-                Shift: <span className="text-[#00ced1] font-bold capitalize">{effectiveShift}</span>
+              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                Shift: <span className="text-[#008182] dark:text-[#00ced1] font-bold capitalize">{effectiveShift}</span>
               </span>
             </div>
 
             {/* Time String */}
             <div className="mt-3">
-              <h2 className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-white">
+              <h2 className="text-3xl sm:text-4xl font-black font-mono tracking-tight text-slate-900 dark:text-white">
                 {currentTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
               </h2>
-              <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" />
                 <span>
                   {currentTime.toLocaleDateString(undefined, {
@@ -449,12 +449,12 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
           </div>
 
           {/* Today Attendance Summary Pill */}
-          <div className="mt-4 pt-3 border-t border-slate-800 flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">Today Status:</span>
+          <div className="mt-4 pt-3 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">Today Status:</span>
             {todayLog?.attendanceStatus ? (
               <StatusBadge status={todayLog.attendanceStatus} size="sm" />
             ) : (
-              <span className="text-xs text-slate-400 font-medium">Not Logged Yet</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Not Logged Yet</span>
             )}
           </div>
         </div>

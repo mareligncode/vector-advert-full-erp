@@ -18,7 +18,7 @@ import { clearanceService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import { useAuth } from '../../../context/AuthContext';
-import { HR_ADMIN_ROLES, MANAGEMENT_ROLES, hasAnyRole } from '../../../utils/rbac';
+import { HR_ADMIN_ROLES, MANAGEMENT_ROLES, ROLES, hasAnyRole } from '../../../utils/rbac';
 
 const DEPT_LABELS = {
   department_head: { en: 'Department Head', am: 'የዲፓርትመንት ኃላፊ' },
@@ -34,7 +34,34 @@ export default function ClearanceList() {
   const { user } = useAuth();
 
   const isManagement = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewAllClearances = hasAnyRole(user, [
+    ...MANAGEMENT_ROLES,
+    ROLES.FINANCE,
+    ROLES.STOREKEEPER,
+    ROLES.PURCHASING
+  ]);
   const isHRAdmin = hasAnyRole(user, HR_ADMIN_ROLES);
+
+  const canSignOffDepartment = (deptKey, clearance) => {
+    if (!user || !clearance || clearance.overallClearanceStatus === 'completed') return false;
+    const ownerUserId = clearance.employee?.user?._id || clearance.employee?.user;
+    const isSelf = ownerUserId && user._id && String(ownerUserId) === String(user._id);
+    const isSuperAdmin = hasAnyRole(user, [ROLES.SUPER_ADMIN]);
+    if (isSelf && !isSuperAdmin) return false;
+
+    if (hasAnyRole(user, [ROLES.SUPER_ADMIN, ROLES.CEO])) return true;
+
+    const normalized = String(deptKey || '').toLowerCase().replace('-', '_');
+    const deptRoleMap = {
+      department_head: [ROLES.DEPARTMENT_HEAD, ROLES.MANAGER, ROLES.COO, ROLES.CAO, ROLES.HR_MANAGER],
+      store: [ROLES.STOREKEEPER, ROLES.PURCHASING, ROLES.HR_MANAGER],
+      it: [ROLES.COO, ROLES.CAO, ROLES.HR_MANAGER],
+      finance: [ROLES.FINANCE, ROLES.HR_MANAGER],
+      hr: [ROLES.HR_MANAGER, ROLES.HR_OFFICER]
+    };
+
+    return hasAnyRole(user, deptRoleMap[normalized] || []);
+  };
 
   const [clearances, setClearances] = useState([]);
   const [myClearance, setMyClearance] = useState(null);
@@ -63,11 +90,11 @@ export default function ClearanceList() {
     try {
       setLoading(true);
       const calls = [clearanceService.getMyClearance().catch(() => ({ data: null }))];
+      if (canViewAllClearances) {
+        calls.push(clearanceService.getClearances({ limit: 100 }));
+      }
       if (isManagement) {
-        calls.push(
-          clearanceService.getClearances({ limit: 100 }),
-          employeeService.getEmployees({ limit: 200 })
-        );
+        calls.push(employeeService.getEmployees({ limit: 200 }));
       }
       const results = await Promise.allSettled(calls);
       if (results[0].status === 'fulfilled' && results[0].value?.data) {
@@ -75,12 +102,16 @@ export default function ClearanceList() {
       } else {
         setMyClearance(null);
       }
-      if (isManagement) {
-        if (results[1]?.status === 'fulfilled' && results[1].value?.success) {
-          setClearances(results[1].value.data || []);
+      let nextIdx = 1;
+      if (canViewAllClearances) {
+        if (results[nextIdx]?.status === 'fulfilled' && results[nextIdx].value?.success) {
+          setClearances(results[nextIdx].value.data || []);
         }
-        if (results[2]?.status === 'fulfilled' && results[2].value?.success) {
-          setEmployees(results[2].value.data || []);
+        nextIdx += 1;
+      }
+      if (isManagement) {
+        if (results[nextIdx]?.status === 'fulfilled' && results[nextIdx].value?.success) {
+          setEmployees(results[nextIdx].value.data || []);
         }
       }
     } catch (err) {
@@ -155,7 +186,7 @@ export default function ClearanceList() {
     }
   };
 
-  const listToDisplay = isManagement
+  const listToDisplay = canViewAllClearances
     ? clearances
     : myClearance
     ? [myClearance]
@@ -436,6 +467,7 @@ export default function ClearanceList() {
 
               {(selectedClearance.clearances || []).map((dept) => {
                 const label = DEPT_LABELS[dept.department]?.[isAmharic ? 'am' : 'en'] || dept.department;
+                const canDeptSignOff = canSignOffDepartment(dept.department, selectedClearance);
                 return (
                   <div
                     key={dept._id || dept.department}
@@ -448,7 +480,7 @@ export default function ClearanceList() {
                         <StatusBadge status={dept.status} />
                       </div>
 
-                      {dept.status !== 'approved' && isManagement && (
+                      {dept.status !== 'approved' && canDeptSignOff && (
                         <div className="flex gap-1.5">
                           <button
                             type="button"
@@ -478,11 +510,17 @@ export default function ClearanceList() {
                           key={item._id || idx}
                           className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200/70 dark:border-slate-700/60"
                         >
-                          <label className="flex items-center gap-2 cursor-pointer text-slate-700 dark:text-slate-200 font-medium">
+                          <label
+                            className={`flex items-center gap-2 text-slate-700 dark:text-slate-200 font-medium ${
+                              !canDeptSignOff || dept.status === 'approved'
+                                ? 'cursor-not-allowed opacity-80'
+                                : 'cursor-pointer'
+                            }`}
+                          >
                             <input
                               type="checkbox"
                               checked={Boolean(item.cleared)}
-                              disabled={!isManagement || dept.status === 'approved'}
+                              disabled={!canDeptSignOff || dept.status === 'approved'}
                               onChange={() => {
                                 const updatedItems = dept.items.map((it, i) =>
                                   i === idx ? { ...it, cleared: !it.cleared } : it

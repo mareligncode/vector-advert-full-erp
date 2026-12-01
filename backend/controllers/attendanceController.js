@@ -33,6 +33,73 @@ const isPrivileged = (user, allowedRoles = MANAGEMENT_ROLES) => {
 };
 
 /**
+ * Parse optional lat/long coordinates safely, returning null when absent or non-finite
+ */
+const parseCoordinates = (lat, long) => {
+  if (lat === undefined || lat === null || lat === '' || long === undefined || long === null || long === '') {
+    return null;
+  }
+  const parsedLat = Number(lat);
+  const parsedLong = Number(long);
+  if (!Number.isFinite(parsedLat) || !Number.isFinite(parsedLong)) {
+    return null;
+  }
+  return { lat: parsedLat, long: parsedLong };
+};
+
+/**
+ * Validate geolocation against AttendanceConfig and compute proximity when coordinates exist
+ */
+const verifyPunchLocation = (lat, long, config, actionLabel) => {
+  const coords = parseCoordinates(lat, long);
+
+  if (config.isLocationRequired && !coords) {
+    return {
+      errorStatus: 400,
+      errorMessage: `GPS coordinates (lat and long) are required for ${actionLabel}`,
+      coords: null,
+      proximity: { isAllowed: false, nearestOffice: null, distanceMeters: null }
+    };
+  }
+
+  if (!coords) {
+    return {
+      errorStatus: null,
+      coords: null,
+      proximity: { isAllowed: true, nearestOffice: null, distanceMeters: null }
+    };
+  }
+
+  const proximity = checkOfficeProximity(
+    coords.lat,
+    coords.long,
+    config.locationReferences,
+    config.maxAllowedDistanceMeters
+  );
+
+  if (config.isLocationRequired && !proximity.isAllowed) {
+    const officeSuffix =
+      actionLabel === 'check-in'
+        ? ` (${proximity.nearestOffice?.officeName || 'Office'})`
+        : '';
+    return {
+      errorStatus: 400,
+      errorMessage: `Location verification failed: You are ${proximity.distanceMeters}m away from the nearest office${officeSuffix}, exceeding the allowed ${proximity.allowedRadius}m radius.`,
+      distanceMeters: proximity.distanceMeters,
+      allowedRadius: proximity.allowedRadius,
+      coords,
+      proximity
+    };
+  }
+
+  return {
+    errorStatus: null,
+    coords,
+    proximity
+  };
+};
+
+/**
  * @desc    Get active attendance configuration
  * @route   GET /api/attendance/config
  * @access  Private
@@ -117,31 +184,18 @@ export const checkIn = async (req, res) => {
     }
 
     // 2. Validate Geolocation
-    let proximity = { isAllowed: true, nearestOffice: null, distanceMeters: null };
-    if (config.isLocationRequired) {
-      if (lat === undefined || long === undefined) {
-        return res.status(400).json({
-          success: false,
-          message: 'GPS coordinates (lat and long) are required for check-in'
-        });
-      }
-
-      proximity = checkOfficeProximity(
-        Number(lat),
-        Number(long),
-        config.locationReferences,
-        config.maxAllowedDistanceMeters
-      );
-
-      if (!proximity.isAllowed) {
-        return res.status(400).json({
-          success: false,
-          message: `Location verification failed: You are ${proximity.distanceMeters}m away from the nearest office (${proximity.nearestOffice?.officeName || 'Office'}), exceeding the allowed ${proximity.allowedRadius}m radius.`,
-          distanceMeters: proximity.distanceMeters,
-          allowedRadius: proximity.allowedRadius
-        });
-      }
+    const locationCheck = verifyPunchLocation(lat, long, config, 'check-in');
+    if (locationCheck.errorStatus) {
+      return res.status(locationCheck.errorStatus).json({
+        success: false,
+        message: locationCheck.errorMessage,
+        ...(locationCheck.distanceMeters !== undefined && {
+          distanceMeters: locationCheck.distanceMeters,
+          allowedRadius: locationCheck.allowedRadius
+        })
+      });
     }
+    const { coords, proximity } = locationCheck;
 
     // 3. Determine Shift
     const now = new Date();
@@ -205,7 +259,7 @@ export const checkIn = async (req, res) => {
       checkIn: {
         time: now,
         selfie: selfie || null,
-        location: { lat: Number(lat), long: Number(long) },
+        ...(coords ? { location: coords } : {}),
         distanceMeters: proximity.distanceMeters,
         status: checkInStatus
       }
@@ -275,31 +329,18 @@ export const checkOut = async (req, res) => {
     }
 
     // 2. Validate Geolocation
-    let proximity = { isAllowed: true, nearestOffice: null, distanceMeters: null };
-    if (config.isLocationRequired) {
-      if (lat === undefined || long === undefined) {
-        return res.status(400).json({
-          success: false,
-          message: 'GPS coordinates (lat and long) are required for check-out'
-        });
-      }
-
-      proximity = checkOfficeProximity(
-        Number(lat),
-        Number(long),
-        config.locationReferences,
-        config.maxAllowedDistanceMeters
-      );
-
-      if (!proximity.isAllowed) {
-        return res.status(400).json({
-          success: false,
-          message: `Location verification failed: You are ${proximity.distanceMeters}m away from the nearest office, exceeding the allowed ${proximity.allowedRadius}m radius.`,
-          distanceMeters: proximity.distanceMeters,
-          allowedRadius: proximity.allowedRadius
-        });
-      }
+    const locationCheck = verifyPunchLocation(lat, long, config, 'check-out');
+    if (locationCheck.errorStatus) {
+      return res.status(locationCheck.errorStatus).json({
+        success: false,
+        message: locationCheck.errorMessage,
+        ...(locationCheck.distanceMeters !== undefined && {
+          distanceMeters: locationCheck.distanceMeters,
+          allowedRadius: locationCheck.allowedRadius
+        })
+      });
     }
+    const { coords, proximity } = locationCheck;
 
     // 3. Determine Shift
     const now = new Date();
@@ -382,7 +423,7 @@ export const checkOut = async (req, res) => {
     attendance[shiftProperty].checkOut = {
       time: now,
       selfie: selfie || null,
-      location: { lat: Number(lat), long: Number(long) },
+      ...(coords ? { location: coords } : {}),
       distanceMeters: proximity.distanceMeters,
       status: checkOutStatus
     };

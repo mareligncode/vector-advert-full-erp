@@ -1,12 +1,11 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Camera, X, RotateCcw, Check, Upload, AlertCircle, RefreshCw } from 'lucide-react';
+import { Camera, X, RotateCcw, Check, AlertCircle, RefreshCw } from 'lucide-react';
 
 export default function CameraCaptureModal({ isOpen, onClose, onCapture }) {
   const { t } = useTranslation();
   const videoRef = useRef(null);
   const streamRef = useRef(null);
-  const fileInputRef = useRef(null);
 
   const [cameraError, setCameraError] = useState('');
   const [capturedImage, setCapturedImage] = useState(null);
@@ -99,20 +98,6 @@ export default function CameraCaptureModal({ isOpen, onClose, onCapture }) {
     stopCamera();
   };
 
-  // Fallback: Upload from file picker
-  const handleFileSelect = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setCapturedFile(file);
-      const reader = new FileReader();
-      reader.onload = (uploadEvent) => {
-        setCapturedImage(uploadEvent.target?.result);
-      };
-      reader.readAsDataURL(file);
-      stopCamera();
-    }
-  };
-
   const handleRetake = () => {
     setCapturedImage(null);
     setCapturedFile(null);
@@ -165,11 +150,11 @@ export default function CameraCaptureModal({ isOpen, onClose, onCapture }) {
                 </p>
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
+                  onClick={startCamera}
                   className="px-4 py-2 rounded-xl text-xs font-bold bg-[#00ced1] text-slate-950 hover:brightness-95 transition-all inline-flex items-center gap-2 cursor-pointer"
                 >
-                  <Upload className="w-4 h-4" />
-                  <span>{t('hrPages.attendance.uploadFallback')}</span>
+                  <RefreshCw className="w-4 h-4" />
+                  <span>{t('common.refresh')}</span>
                 </button>
               </div>
             ) : (
@@ -195,15 +180,6 @@ export default function CameraCaptureModal({ isOpen, onClose, onCapture }) {
             )}
           </div>
 
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            capture="user"
-            className="hidden"
-            onChange={handleFileSelect}
-          />
-
           {/* Action buttons */}
           <div className="w-full mt-6 flex items-center justify-between gap-3">
             {capturedImage ? (
@@ -226,27 +202,15 @@ export default function CameraCaptureModal({ isOpen, onClose, onCapture }) {
                 </button>
               </>
             ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="py-2.5 px-3 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-1.5 transition-colors cursor-pointer"
-                  title={t('hrPages.attendance.uploadFallback')}
-                >
-                  <Upload className="w-4 h-4" />
-                  <span className="hidden sm:inline">Upload</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleSnap}
-                  disabled={startingCamera || !!cameraError}
-                  className="flex-1 py-3 px-6 rounded-2xl text-xs font-bold bg-[#00ced1] text-slate-950 hover:brightness-95 flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
-                >
-                  <Camera className="w-4 h-4" />
-                  <span>{t('hrPages.attendance.takeSelfie')}</span>
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={handleSnap}
+                disabled={startingCamera || !!cameraError}
+                className="flex-1 py-3 px-6 rounded-2xl text-xs font-bold bg-[#00ced1] text-slate-950 hover:brightness-95 flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-50"
+              >
+                <Camera className="w-4 h-4" />
+                <span>{t('hrPages.attendance.takeSelfie')}</span>
+              </button>
             )}
           </div>
         </div>

@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import Employee from '../models/Employee.js';
 import User from '../models/User.js';
-import { ALL_ROLES, ROLES, HR_ADMIN_ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
+import { ALL_ROLES, ROLES, HR_ADMIN_ROLES, MANAGEMENT_ROLES, ACCOUNT_STATUS } from '../constants/roles.js';
 import { deleteLocalFile, formatFileUrl } from '../utils/fileUtils.js';
 import { generateRandomTemporaryPassword } from './authController.js';
 
@@ -31,6 +31,59 @@ const generateEmployeeNumber = async () => {
 const isHrOrAdmin = (user) => {
   if (!user || !Array.isArray(user.roles)) return false;
   return user.roles.some((role) => HR_ADMIN_ROLES.includes(role));
+};
+
+/**
+ * Helper: Provision a new User login account for an employee
+ */
+const provisionEmployeeUser = async (createUserInput, fallbackEmail, creatorId) => {
+  const createUserPayload = typeof createUserInput === 'object' ? createUserInput : {};
+  const { roles } = createUserPayload;
+  const userEmail = createUserPayload.email || fallbackEmail;
+  let password = createUserPayload.password;
+
+  if (!userEmail) {
+    return {
+      errorStatus: 400,
+      errorMessage: 'An email is required to provision a user account for this employee'
+    };
+  }
+
+  if (!password || password.trim() === '') {
+    password = generateRandomTemporaryPassword();
+  }
+  const temporaryPassword = password;
+
+  const existingUser = await User.findOne({ email: userEmail.toLowerCase() });
+  if (existingUser) {
+    return {
+      errorStatus: 400,
+      errorMessage: `A user account with email '${userEmail}' already exists`
+    };
+  }
+
+  let userRoles = [ROLES.EMPLOYEE];
+  if (roles && Array.isArray(roles) && roles.length > 0) {
+    const invalidRoles = roles.filter((r) => !ALL_ROLES.includes(r));
+    if (invalidRoles.length > 0) {
+      return {
+        errorStatus: 400,
+        errorMessage: `Invalid role(s): ${invalidRoles.join(', ')}`
+      };
+    }
+    userRoles = roles;
+  }
+
+  const createdUser = await User.create({
+    email: userEmail.toLowerCase(),
+    password,
+    roles: userRoles,
+    mustChangePassword: true,
+    isTemporaryPassword: true,
+    createdBy: creatorId || null
+  });
+
+  return { createdUser, temporaryPassword };
 };
 
 /**
@@ -93,54 +146,19 @@ export const createEmployee = async (req, res) => {
     let createdUser = null;
     let temporaryPassword = null;
     if (req.body.createUser) {
-      const createUserPayload = typeof req.body.createUser === 'object' ? req.body.createUser : {};
-      const { roles } = createUserPayload;
-      const userEmail = createUserPayload.email || employeeData.email;
-      let password = createUserPayload.password;
-
-      if (!userEmail) {
-        return res.status(400).json({
+      const result = await provisionEmployeeUser(
+        req.body.createUser,
+        employeeData.email,
+        req.user?._id
+      );
+      if (result.errorStatus) {
+        return res.status(result.errorStatus).json({
           success: false,
-          message: 'An email is required to provision a user account for this employee'
+          message: result.errorMessage
         });
       }
-
-      if (!password || password.trim() === '') {
-        password = generateRandomTemporaryPassword();
-        temporaryPassword = password;
-      } else {
-        temporaryPassword = password;
-      }
-
-      const existingUser = await User.findOne({ email: userEmail.toLowerCase() });
-      if (existingUser) {
-        return res.status(400).json({
-          success: false,
-          message: `A user account with email '${userEmail}' already exists`
-        });
-      }
-
-      let userRoles = [ROLES.EMPLOYEE];
-      if (roles && Array.isArray(roles) && roles.length > 0) {
-        const invalidRoles = roles.filter((r) => !ALL_ROLES.includes(r));
-        if (invalidRoles.length > 0) {
-          return res.status(400).json({
-            success: false,
-            message: `Invalid role(s): ${invalidRoles.join(', ')}`
-          });
-        }
-        userRoles = roles;
-      }
-
-      createdUser = await User.create({
-        email: userEmail.toLowerCase(),
-        password,
-        roles: userRoles,
-        mustChangePassword: true,
-        isTemporaryPassword: true,
-        createdBy: req.user ? req.user._id : null
-      });
-
+      createdUser = result.createdUser;
+      temporaryPassword = result.temporaryPassword;
       employeeData.user = createdUser._id;
     }
 
@@ -428,6 +446,62 @@ export const updateEmployee = async (req, res) => {
     }
 
     const updatePayload = { ...req.body };
+    delete updatePayload.createUser;
+    delete updatePayload.updateUser;
+
+    // Optional inline user provisioning in Edit mode when employee has no linked account yet
+    let provisionedUser = null;
+    let temporaryPassword = null;
+    if (!employee.user && req.body.createUser) {
+      const result = await provisionEmployeeUser(
+        req.body.createUser,
+        updatePayload.email || employee.email,
+        req.user?._id
+      );
+      if (result.errorStatus) {
+        return res.status(result.errorStatus).json({
+          success: false,
+          message: result.errorMessage
+        });
+      }
+      provisionedUser = result.createdUser;
+      temporaryPassword = result.temporaryPassword;
+      updatePayload.user = provisionedUser._id;
+    } else if (employee.user && req.body.updateUser && typeof req.body.updateUser === 'object') {
+      const { roles, accountStatus, password } = req.body.updateUser;
+      const linkedUser = await User.findById(employee.user).select('+password');
+      if (linkedUser) {
+        if (Array.isArray(roles) && roles.length > 0) {
+          const invalidRoles = roles.filter((r) => !ALL_ROLES.includes(r));
+          if (invalidRoles.length > 0) {
+            return res.status(400).json({
+              success: false,
+              message: `Invalid role(s): ${invalidRoles.join(', ')}`
+            });
+          }
+          linkedUser.roles = roles;
+        }
+        if (accountStatus && Object.values(ACCOUNT_STATUS).includes(accountStatus)) {
+          linkedUser.accountStatus = accountStatus;
+        }
+        if (typeof password === 'string' && password.trim() !== '') {
+          if (password.trim().length < 6) {
+            return res.status(400).json({
+              success: false,
+              message: 'Password must be at least 6 characters long'
+            });
+          }
+          linkedUser.password = password.trim();
+          linkedUser.mustChangePassword = true;
+          linkedUser.isTemporaryPassword = true;
+          temporaryPassword = password.trim();
+        }
+        await linkedUser.save();
+        if (temporaryPassword) {
+          provisionedUser = linkedUser;
+        }
+      }
+    }
 
     // PRESERVE NATIONAL ID VERIFICATION STATUS & IMAGES (CRITICAL: DO NOT RESET TO PENDING)
     if (updatePayload.nationalId) {
@@ -480,7 +554,18 @@ export const updateEmployee = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Employee updated successfully',
-      data: updatedEmployee
+      data: updatedEmployee,
+      ...(provisionedUser
+        ? {
+            createdUser: {
+              _id: provisionedUser._id,
+              email: provisionedUser.email,
+              roles: provisionedUser.roles,
+              mustChangePassword: true,
+              temporaryPassword
+            }
+          }
+        : {})
     });
   } catch (error) {
     return res.status(500).json({

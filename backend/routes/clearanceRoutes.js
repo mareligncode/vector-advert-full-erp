@@ -11,7 +11,7 @@ import {
 } from '../controllers/clearanceController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { upload, setUploadCategory } from '../middleware/uploadMiddleware.js';
-import { HR_ADMIN_ROLES, MANAGEMENT_ROLES, EXECUTIVE_ROLES } from '../constants/roles.js';
+import { ROLES, HR_ADMIN_ROLES, MANAGEMENT_ROLES, EXECUTIVE_ROLES } from '../constants/roles.js';
 
 const router = express.Router();
 
@@ -21,7 +21,10 @@ router.use(protect);
 router
   .route('/')
   .post(initiateClearance)
-  .get(authorizeRoles(...MANAGEMENT_ROLES), getClearances);
+  .get(
+    authorizeRoles(...MANAGEMENT_ROLES, ROLES.FINANCE, ROLES.STOREKEEPER, ROLES.PURCHASING),
+    getClearances
+  );
 
 router.get('/me', getMyClearance);
 
