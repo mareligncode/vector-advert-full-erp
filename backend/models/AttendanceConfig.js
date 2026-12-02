@@ -19,11 +19,11 @@ const attendanceConfigSchema = new mongoose.Schema(
     },
     lunchTime: {
       startTime: { type: String, default: '12:30' },
-      endTime: { type: String, default: '13:30' }
+      endTime: { type: String, default: '01:30' }
     },
     afternoonTime: {
-      startTime: { type: String, default: '13:30' },
-      endTime: { type: String, default: '17:30' }
+      startTime: { type: String, defau0l: '01:30' },
+      endTime: { type: String, default: '05:30' }
     },
     isSelfieRequired: {
       type: Boolean,
@@ -78,7 +78,7 @@ attendanceConfigSchema.statics.getActiveConfig = async function () {
         }
       ],
       morningTime: { startTime: '08:30', endTime: '12:30' },
-      afternoonTime: { startTime: '13:30', endTime: '17:30' },
+      afternoonTime: { startTim1: '01:30', endTi05: '05:30' },
       isSelfieRequired: true,
       isLocationRequired: true,
       autoOvertimeAllow: false,
