@@ -266,7 +266,9 @@
     "moduleLeave": "የፈቃድ ጥያቄዎች",
     "moduleLeaveDesc": "ለዓመት፣ ለህመም ወይም ለድንገተኛ ፈቃድ ያመልክቱ",
     "modulePayroll": "ደመወዝ እና ክፍያ",
-    "modulePayrollDesc": "የኢትዮጵያ ግብር፣ ጡረታ፣ ብድር እና የደመወዝ ደረሰኞች"
+    "modulePayrollDesc": "የኢትዮጵያ ግብር፣ ጡረታ፣ ብድር እና የደመወዝ ደረሰኞች",
+    "moduleStaffRequests": "የሰራተኞች ዕቃ መጠየቂያ",
+    "moduleStaffRequestsDesc": "የስራ ቦታ እና የቢሮ ዕቃዎችን ከመጋዘን ይጠይቁ"
   },
   "roles": {
     "superadmin": "ዋና አስተዳዳሪ (Super Admin)",

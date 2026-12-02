@@ -13,12 +13,15 @@ import {
   Warehouse,
   Layers,
   FileText,
-  Paperclip
+  Paperclip,
+  Trash2
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 const formatEmployeeName = (emp) => {
   if (!emp) return '';
@@ -30,6 +33,8 @@ const formatEmployeeName = (emp) => {
 export default function StoreIssueVoucherList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [vouchers, setVouchers] = useState([]);
   const [stockItems, setStockItems] = useState([]);
@@ -354,6 +359,20 @@ export default function StoreIssueVoucherList() {
                         >
                           <Printer className="w-3.5 h-3.5" />
                         </button>
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(isAmharic ? `SIV "${siv.sivCode}" መሰረዝ ይፈልጋሉ?` : `Delete SIV "${siv.sivCode}"?`)) return;
+                              await storeRequestService.deleteStoreIssueVoucher(siv._id);
+                              fetchData();
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                       </div>
                     </td>
                   </tr>

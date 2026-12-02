@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
-import { AuthProvider } from './context/AuthContext';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { SidebarProvider } from './context/SidebarContext';
 import Navbar from './components/Navbar';
 import Sidebar, { ERP_MODULES } from './components/Sidebar';
@@ -10,8 +10,10 @@ import {
   CAN_REGISTER_ROLES,
   MANAGEMENT_ROLES,
   HR_ADMIN_ROLES,
+  STORE_ADMIN_ROLES,
   ROLES,
-  MODULE_ALLOWED_ROLES
+  MODULE_ALLOWED_ROLES,
+  hasAnyRole
 } from './utils/rbac';
 
 import Login from './pages/auth/Login';
@@ -75,6 +77,14 @@ import PurchaseOrderList from './pages/purchaser/PurchaseOrderList';
 import PurchaserGRVList from './pages/purchaser/PurchaserGRVList';
 import PurchaserAuctionList from './pages/purchaser/PurchaserAuctionList';
 import SupplierCreditList from './pages/purchaser/SupplierCreditList';
+
+function StoreIndexRoute() {
+  const { user } = useAuth();
+  if (hasAnyRole(user, STORE_ADMIN_ROLES)) {
+    return <StoreDashboard />;
+  }
+  return <Navigate to="/store/requests" replace />;
+}
 
 export default function App() {
   const [pausedMessage, setPausedMessage] = useState(null);
@@ -243,14 +253,7 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
-                      <Route
-                        path="payroll"
-                        element={
-                          <ProtectedRoute allowedRoles={[...HR_ADMIN_ROLES, ROLES.FINANCE]}>
-                            <PayrollDashboard />
-                          </ProtectedRoute>
-                        }
-                      />
+                      <Route path="payroll" element={<PayrollDashboard />} />
                       <Route path="clearance" element={<ClearanceList />} />
                       <Route path="training" element={<TrainingList />} />
                       <Route path="upgrades" element={<ProfessionalUpgradeList />} />
@@ -290,16 +293,72 @@ export default function App() {
                         </ProtectedRoute>
                       }
                     >
-                      <Route index element={<StoreDashboard />} />
-                      <Route path="items" element={<StockItemList />} />
-                      <Route path="balances" element={<StockBalanceList />} />
+                      <Route index element={<StoreIndexRoute />} />
+                      <Route
+                        path="items"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StockItemList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="balances"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StockBalanceList />
+                          </ProtectedRoute>
+                        }
+                      />
                       <Route path="requests" element={<StaffRequisitionList />} />
-                      <Route path="siv" element={<StoreIssueVoucherList />} />
-                      <Route path="returns" element={<StaffReturnList />} />
-                      <Route path="grv-receipts" element={<StoreGRVAcceptanceList />} />
-                      <Route path="movements" element={<StockMovementsList />} />
-                      <Route path="operations" element={<StockOperations />} />
-                      <Route path="warehouses" element={<WarehouseList />} />
+                      <Route
+                        path="siv"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StoreIssueVoucherList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="returns"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StaffReturnList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="grv-receipts"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StoreGRVAcceptanceList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="movements"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StockMovementsList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="operations"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StockOperations />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="warehouses"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <WarehouseList />
+                          </ProtectedRoute>
+                        }
+                      />
                     </Route>
 
                     {/* Protected Purchaser Subsystem Routes (Module 03) */}

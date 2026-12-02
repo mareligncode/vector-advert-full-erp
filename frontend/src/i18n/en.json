@@ -266,7 +266,9 @@
     "moduleLeave": "Leave Requests",
     "moduleLeaveDesc": "Apply for annual, sick, or emergency leave",
     "modulePayroll": "Payroll & Compensation",
-    "modulePayrollDesc": "Ethiopian tax, pension, loans & payslip batches"
+    "modulePayrollDesc": "Ethiopian tax, pension, loans & payslip batches",
+    "moduleStaffRequests": "Staff Requisitions",
+    "moduleStaffRequestsDesc": "Request workshop materials & office supplies from store"
   },
   "roles": {
     "superadmin": "Super Admin",

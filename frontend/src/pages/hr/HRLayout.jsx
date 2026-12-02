@@ -30,7 +30,7 @@ export const HR_NAV_ITEMS = [
   { key: 'fieldVisits', to: '/hr/field-visits', label: 'Field Visits', icon: MapPin },
   { key: 'recruitment', to: '/hr/recruitment', label: 'Recruitment', icon: Briefcase, allowedRoles: HR_ADMIN_ROLES },
   { key: 'internships', to: '/hr/internships', label: 'Internships', icon: GraduationCap, allowedRoles: [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER] },
-  { key: 'payroll', to: '/hr/payroll', label: 'Payroll', icon: Banknote, allowedRoles: [...HR_ADMIN_ROLES, ROLES.FINANCE] },
+  { key: 'payroll', to: '/hr/payroll', label: 'Payroll', icon: Banknote },
   { key: 'clearance', to: '/hr/clearance', label: 'Clearance', icon: LogOut },
   { key: 'training', to: '/hr/training', label: 'Training', icon: Award },
   { key: 'upgrades', to: '/hr/upgrades', label: 'Upgrades', icon: BookOpen },

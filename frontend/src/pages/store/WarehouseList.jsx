@@ -11,10 +11,13 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Edit2
+  Edit2,
+  Trash2
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 const formatEmployeeName = (emp) => {
   if (!emp) return '';
@@ -26,6 +29,8 @@ const formatEmployeeName = (emp) => {
 export default function WarehouseList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [warehouses, setWarehouses] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -236,7 +241,23 @@ export default function WarehouseList() {
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-xs">
                 <span className="text-slate-500">{locsForWh.length} Storage Bins</span>
-                <span className="font-semibold text-emerald-400">Active</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-emerald-400">Active</span>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        if (!window.confirm(isAmharic ? `መጋዘን "${wh.name}" መሰረዝ ይፈልጋሉ?` : `Delete warehouse "${wh.name}"?`)) return;
+                        await inventoryService.deleteWarehouse(wh._id);
+                        fetchData();
+                      }}
+                      className="p-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                      title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           );
@@ -270,6 +291,7 @@ export default function WarehouseList() {
                   <th className="pb-3">{isAmharic ? 'ራክ (Rack)' : 'Rack'}</th>
                   <th className="pb-3">{isAmharic ? 'መደርደሪያ (Shelf)' : 'Shelf'}</th>
                   <th className="pb-3 text-right pr-1">{isAmharic ? 'ቢን (Bin ID)' : 'Bin ID'}</th>
+                  {canDelete && <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰርዝ' : 'Delete'}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -289,6 +311,22 @@ export default function WarehouseList() {
                     <td className="py-3 font-mono text-slate-500">{loc.rack || '-'}</td>
                     <td className="py-3 font-mono text-slate-500">{loc.shelf || '-'}</td>
                     <td className="py-3 pr-1 text-right font-mono font-bold text-[#00ced1]">{loc.bin || '-'}</td>
+                    {canDelete && (
+                      <td className="py-3 pr-1 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm(isAmharic ? 'ይህን የመደርደሪያ ቦታ መሰረዝ ይፈልጋሉ?' : 'Delete this shelf/bin location?')) return;
+                            await inventoryService.deleteLocation(loc._id);
+                            fetchData();
+                          }}
+                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>

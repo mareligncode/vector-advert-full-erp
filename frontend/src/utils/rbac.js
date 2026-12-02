@@ -98,6 +98,18 @@ export const CAN_REGISTER_ROLES = [
   'superadmin'
 ];
 
+// Store management & catalog roles (regular employees only see Staff Requisitions)
+export const STORE_ADMIN_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.STOREKEEPER,
+  ROLES.PURCHASING,
+  'superadmin',
+  'manager',
+  'departmenthead'
+];
+
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
   hr: ALL_ROLES, // All employees access self-service; sensitive sub-tabs restricted
@@ -135,16 +147,7 @@ export const MODULE_ALLOWED_ROLES = {
     'manager',
     'departmenthead'
   ],
-  store: [
-    ROLES.CEO,
-    ROLES.CAO,
-    ROLES.COO,
-    ROLES.STOREKEEPER,
-    ROLES.PURCHASING,
-    'superadmin',
-    'manager',
-    'departmenthead'
-  ],
+  store: ALL_ROLES, // All staff can access Staff Requisitions; store admin tabs restricted
   purchaser: [
     ROLES.CEO,
     ROLES.CAO,

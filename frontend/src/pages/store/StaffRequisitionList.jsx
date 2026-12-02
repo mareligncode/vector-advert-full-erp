@@ -14,7 +14,8 @@ import {
   Calendar,
   User,
   ArrowRight,
-  Paperclip
+  Paperclip,
+  Trash2
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
@@ -445,6 +446,20 @@ export default function StaffRequisitionList() {
                             <span className="text-[11px] text-emerald-400 font-semibold">
                               {isAmharic ? 'ለወጪ ዝግጁ (SIV)' : 'Ready for SIV'}
                             </span>
+                          )}
+                          {canApprove && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? `መጠየቂያ "${r.requestCode}" መሰረዝ ይፈልጋሉ?` : `Delete requisition "${r.requestCode}"?`)) return;
+                                await storeRequestService.deleteStaffRequest(r._id);
+                                fetchData();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                       </td>

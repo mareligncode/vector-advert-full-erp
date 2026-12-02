@@ -5,7 +5,8 @@ import {
   createGRVByPurchaser,
   updateGRVByPurchaser,
   acceptGRVByStoreKeeper,
-  rejectGRVByStoreKeeper
+  rejectGRVByStoreKeeper,
+  deleteGRV
 } from '../controllers/grvController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
@@ -44,5 +45,7 @@ router.put(
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   rejectGRVByStoreKeeper
 );
+
+router.delete('/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteGRV);
 
 export default router;

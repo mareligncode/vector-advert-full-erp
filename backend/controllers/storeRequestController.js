@@ -14,6 +14,7 @@ import {
   withTransaction
 } from '../utils/inventoryService.js';
 import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHelper.js';
+import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
 
 // ==========================================
 // 1. Staff Requisitions (Office & Workshop)
@@ -24,10 +25,18 @@ export const getStaffRequests = async (req, res) => {
     const { requestType, approvalStatus, issuedStatus, requestedBy, page = 1, limit = 50 } = req.query;
     const query = {};
 
+    const privilegedRoles = [ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES];
+    const isPrivileged = req.user?.roles?.some((r) => privilegedRoles.includes(r));
+
+    if (!isPrivileged) {
+      query.requestedBy = req.user._id;
+    } else if (requestedBy) {
+      query.requestedBy = requestedBy;
+    }
+
     if (requestType) query.requestType = requestType;
     if (approvalStatus) query.approvalStatus = approvalStatus;
     if (issuedStatus) query.issuedStatus = issuedStatus;
-    if (requestedBy) query.requestedBy = requestedBy;
 
     const total = await StaffRequest.countDocuments(query);
     const requests = await StaffRequest.find(query)
@@ -1111,3 +1120,34 @@ export const rejectSIVWaste = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+// ==========================================
+// 5. CAO / Management Delete Handlers
+// ==========================================
+
+const deleteStoreRequestRecord = async (Model, req, res, label) => {
+  try {
+    const doc = await Model.findByIdAndDelete(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ success: false, message: `${label} not found` });
+    }
+    res.json({ success: true, message: `${label} deleted` });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const deleteStaffRequest = (req, res) =>
+  deleteStoreRequestRecord(StaffRequest, req, res, 'Staff request');
+
+export const deleteStoreIssueVoucher = (req, res) =>
+  deleteStoreRequestRecord(StoreIssueVoucher, req, res, 'Store issue voucher');
+
+export const deleteStaffReturn = (req, res) =>
+  deleteStoreRequestRecord(StaffReturn, req, res, 'Staff return');
+
+export const deleteGRVReturn = (req, res) =>
+  deleteStoreRequestRecord(GRVReturn, req, res, 'Supplier return');
+
+export const deleteSIVWaste = (req, res) =>
+  deleteStoreRequestRecord(SIVWaste, req, res, 'Waste record');

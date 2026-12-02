@@ -6,7 +6,9 @@ import {
   updateStockItem,
   deleteStockItem,
   getStockBalances,
+  deleteStockBalance,
   getStockMovements,
+  deleteStockMovement,
   getWarehouses,
   createWarehouse,
   updateWarehouse,
@@ -14,21 +16,25 @@ import {
   getWarehouseLocations,
   createWarehouseLocation,
   updateWarehouseLocation,
+  deleteWarehouseLocation,
   getUnitsOfMeasure,
   createUnitOfMeasure,
   getStockAdjustments,
   createStockAdjustment,
   approveStockAdjustment,
   rejectStockAdjustment,
+  deleteStockAdjustment,
   getStockTransfers,
   createStockTransfer,
   approveStockTransfer,
   rejectStockTransfer,
   receiveStockTransfer,
+  deleteStockTransfer,
   getStockCounts,
   createStockCount,
   reconcileStockCount,
   cancelStockCount,
+  deleteStockCount,
   getAssetRegisters,
   getAssetRegisterById,
   createAssetRegister,
@@ -36,7 +42,8 @@ import {
   getAssetMaintenances,
   createAssetMaintenance,
   getEndOfDayReports,
-  generateEndOfDayReport
+  generateEndOfDayReport,
+  deleteEndOfDayReport
 } from '../controllers/inventoryController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
@@ -66,7 +73,9 @@ router.delete(
 
 // Stock Balances & Movements
 router.get('/balances', getStockBalances);
+router.delete('/balances/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStockBalance);
 router.get('/movements', getStockMovements);
+router.delete('/movements/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStockMovement);
 
 // Warehouses & Locations
 router.get('/warehouses', getWarehouses);
@@ -84,6 +93,7 @@ router.put(
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   updateWarehouseLocation
 );
+router.delete('/locations/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteWarehouseLocation);
 
 // Units of Measure
 router.get('/units', getUnitsOfMeasure);
@@ -106,6 +116,7 @@ router.put(
   authorizeRoles(...MANAGEMENT_ROLES),
   rejectStockAdjustment
 );
+router.delete('/adjustments/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStockAdjustment);
 
 router.get('/transfers', getStockTransfers);
 router.post(
@@ -128,6 +139,7 @@ router.put(
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   receiveStockTransfer
 );
+router.delete('/transfers/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStockTransfer);
 
 // Stock Counting & Audits
 router.get('/counts', getStockCounts);
@@ -146,6 +158,7 @@ router.put(
   authorizeRoles(...MANAGEMENT_ROLES),
   cancelStockCount
 );
+router.delete('/counts/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStockCount);
 
 // Asset Management
 router.get('/assets', getAssetRegisters);
@@ -166,5 +179,6 @@ router.post(
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   generateEndOfDayReport
 );
+router.delete('/eod-reports/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteEndOfDayReport);
 
 export default router;

@@ -11,13 +11,18 @@ import {
   AlertTriangle,
   XCircle,
   ArrowRight,
-  TrendingUp
+  TrendingUp,
+  Trash2
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 export default function StockBalanceList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [balances, setBalances] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -186,6 +191,7 @@ export default function StockBalanceList() {
                   <th className="pb-3 text-right">{isAmharic ? 'ዝግጁ ቀሪ' : 'Available Balance'}</th>
                   <th className="pb-3 text-right">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'Base Avg Cost (MAC)'}</th>
                   <th className="pb-3 text-right pr-1">{isAmharic ? 'አጠቃላይ ዋጋ' : 'Total Valuation'}</th>
+                  {canDelete && <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰርዝ' : 'Delete'}</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -264,6 +270,23 @@ export default function StockBalanceList() {
                           Number(b.totalValue) || (Number(balanceTotalQty) * Number(macCost))
                         ).toLocaleString()}
                       </td>
+
+                      {canDelete && (
+                        <td className="py-3.5 pr-1 text-right">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(isAmharic ? 'ይህን የቀሪ ሂሳብ መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this stock balance record?')) return;
+                              await inventoryService.deleteStockBalance(b._id);
+                              fetchData();
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}

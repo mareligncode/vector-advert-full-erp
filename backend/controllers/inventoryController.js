@@ -1466,3 +1466,40 @@ export const generateEndOfDayReport = async (req, res) => {
     res.status(400).json({ success: false, message: error.message });
   }
 };
+
+// ==========================================
+// 7. CAO / Management Delete Handlers
+// ==========================================
+
+const deleteInventoryRecord = async (Model, req, res, label) => {
+  try {
+    const doc = await Model.findByIdAndDelete(req.params.id);
+    if (!doc) {
+      return res.status(404).json({ success: false, message: `${label} not found` });
+    }
+    res.json({ success: true, message: `${label} deleted` });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const deleteStockBalance = (req, res) =>
+  deleteInventoryRecord(StockBalance, req, res, 'Stock balance');
+
+export const deleteStockMovement = (req, res) =>
+  deleteInventoryRecord(StockMovement, req, res, 'Stock movement');
+
+export const deleteWarehouseLocation = (req, res) =>
+  deleteInventoryRecord(WarehouseLocation, req, res, 'Warehouse location');
+
+export const deleteStockAdjustment = (req, res) =>
+  deleteInventoryRecord(StockAdjustment, req, res, 'Stock adjustment');
+
+export const deleteStockTransfer = (req, res) =>
+  deleteInventoryRecord(StockTransfer, req, res, 'Stock transfer');
+
+export const deleteStockCount = (req, res) =>
+  deleteInventoryRecord(StockCount, req, res, 'Stock count');
+
+export const deleteEndOfDayReport = (req, res) =>
+  deleteInventoryRecord(EndOfDayReport, req, res, 'End of day report');

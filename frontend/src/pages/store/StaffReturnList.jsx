@@ -7,7 +7,8 @@ import {
   AlertCircle,
   CheckCircle2,
   X,
-  Paperclip
+  Paperclip,
+  Trash2
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
@@ -441,6 +442,20 @@ export default function StaffReturnList() {
                             <span className="text-[11px] text-amber-500 font-semibold">
                               {isAmharic ? 'የሥራ አስኪያጅ ይሁንታ የሚጠብቅ' : 'Awaiting Manager Approval'}
                             </span>
+                          )}
+                          {canApprove && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? `ተመላሽ "${ret.returnCode}" መሰረዝ ይፈልጋሉ?` : `Delete return "${ret.returnCode}"?`)) return;
+                                await storeRequestService.deleteStaffReturn(ret._id);
+                                fetchData();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                       </td>

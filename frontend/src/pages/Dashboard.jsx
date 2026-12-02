@@ -20,7 +20,8 @@ import {
   UserPlus,
   Headphones,
   Banknote,
-  CalendarCheck
+  CalendarCheck,
+  ClipboardCheck
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { authService } from '../services/authService';
@@ -121,8 +122,14 @@ export default function Dashboard() {
       icon: Banknote,
       color: 'from-emerald-600 to-green-700',
       desc: t('dashboard.modulePayrollDesc', 'Ethiopian tax, pension, loans & payslip batches'),
-      to: '/hr/payroll',
-      allowedRoles: [...HR_ADMIN_ROLES, ROLES.FINANCE]
+      to: '/hr/payroll'
+    },
+    {
+      title: t('dashboard.moduleStaffRequests', 'Staff Requisitions'),
+      icon: ClipboardCheck,
+      color: 'from-sky-500 to-indigo-600',
+      desc: t('dashboard.moduleStaffRequestsDesc', 'Request workshop materials & office supplies from store'),
+      to: '/store/requests'
     },
     {
       title: t('dashboard.moduleRecruitment'),

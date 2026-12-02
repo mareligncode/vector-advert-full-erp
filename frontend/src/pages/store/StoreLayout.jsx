@@ -17,19 +17,19 @@ import {
   ShoppingCart
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole } from '../../utils/rbac';
+import { hasAnyRole, STORE_ADMIN_ROLES } from '../../utils/rbac';
 
 export const STORE_NAV_ITEMS = [
-  { key: 'overview', to: '/store', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard },
-  { key: 'items', to: '/store/items', label: 'Stock Catalog', amLabel: 'የዕቃዎች ዝርዝር', icon: Boxes },
-  { key: 'balances', to: '/store/balances', label: 'Stock Balances', amLabel: 'የመጋዘን ቀሪ ሂሳብ', icon: Layers },
+  { key: 'overview', to: '/store', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'items', to: '/store/items', label: 'Stock Catalog', amLabel: 'የዕቃዎች ዝርዝር', icon: Boxes, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'balances', to: '/store/balances', label: 'Stock Balances', amLabel: 'የመጋዘን ቀሪ ሂሳብ', icon: Layers, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'requests', to: '/store/requests', label: 'Staff Requisitions', amLabel: 'የሰራተኞች መጠየቂያ', icon: ClipboardCheck },
-  { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send },
-  { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw },
-  { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck },
-  { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity },
-  { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal },
-  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse }
+  { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse, allowedRoles: STORE_ADMIN_ROLES }
 ];
 
 export default function StoreLayout() {

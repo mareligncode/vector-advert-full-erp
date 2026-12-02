@@ -59,7 +59,9 @@ export const inventoryService = {
 
   // Stock Balances & Movements
   getStockBalances: async (params = {}) => (await api.get('/inventory/balances', { params })).data,
+  deleteStockBalance: async (id) => (await api.delete(`/inventory/balances/${id}`)).data,
   getStockMovements: async (params = {}) => (await api.get('/inventory/movements', { params })).data,
+  deleteStockMovement: async (id) => (await api.delete(`/inventory/movements/${id}`)).data,
 
   // Warehouses & Locations
   getWarehouses: async (params = {}) => (await api.get('/inventory/warehouses', { params })).data,
@@ -70,6 +72,7 @@ export const inventoryService = {
   getLocations: async (params = {}) => (await api.get('/inventory/locations', { params })).data,
   createLocation: async (data) => (await api.post('/inventory/locations', data)).data,
   updateLocation: async (id, data) => (await api.put(`/inventory/locations/${id}`, data)).data,
+  deleteLocation: async (id) => (await api.delete(`/inventory/locations/${id}`)).data,
 
   // Units of Measure
   getUnitsOfMeasure: async (params = {}) => (await api.get('/inventory/units', { params })).data,
@@ -80,18 +83,21 @@ export const inventoryService = {
   createStockAdjustment: async (data) => (await api.post('/inventory/adjustments', data)).data,
   approveStockAdjustment: async (id) => (await api.put(`/inventory/adjustments/${id}/approve`)).data,
   rejectStockAdjustment: async (id, data = {}) => (await api.put(`/inventory/adjustments/${id}/reject`, data)).data,
+  deleteStockAdjustment: async (id) => (await api.delete(`/inventory/adjustments/${id}`)).data,
 
   getStockTransfers: async (params = {}) => (await api.get('/inventory/transfers', { params })).data,
   createStockTransfer: async (data) => (await api.post('/inventory/transfers', data)).data,
   approveStockTransfer: async (id) => (await api.put(`/inventory/transfers/${id}/approve`)).data,
   rejectStockTransfer: async (id, data = {}) => (await api.put(`/inventory/transfers/${id}/reject`, data)).data,
   receiveStockTransfer: async (id, data = {}) => (await api.put(`/inventory/transfers/${id}/receive`, data)).data,
+  deleteStockTransfer: async (id) => (await api.delete(`/inventory/transfers/${id}`)).data,
 
   // Stock Counts & Audits
   getStockCounts: async (params = {}) => (await api.get('/inventory/counts', { params })).data,
   createStockCount: async (data) => (await api.post('/inventory/counts', data)).data,
   reconcileStockCount: async (id, data = {}) => (await api.put(`/inventory/counts/${id}/reconcile`, data)).data,
   cancelStockCount: async (id, data = {}) => (await api.put(`/inventory/counts/${id}/cancel`, data)).data,
+  deleteStockCount: async (id) => (await api.delete(`/inventory/counts/${id}`)).data,
 
   // Asset Management
   getAssets: async (params = {}) => (await api.get('/inventory/assets', { params })).data,

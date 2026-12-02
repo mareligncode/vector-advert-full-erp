@@ -392,3 +392,15 @@ export const rejectGRVByStoreKeeper = async (req, res) => {
     res.status(500).json({ success: false, message: error.message });
   }
 };
+
+export const deleteGRV = async (req, res) => {
+  try {
+    const grv = await GoodsReceivedVoucher.findByIdAndDelete(req.params.id);
+    if (!grv) {
+      return res.status(404).json({ success: false, message: 'GRV not found' });
+    }
+    res.json({ success: true, message: 'GRV deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};

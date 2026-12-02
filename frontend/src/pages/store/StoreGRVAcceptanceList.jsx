@@ -14,15 +14,20 @@ import {
   ArrowRight,
   ShieldCheck,
   X,
-  Paperclip
+  Paperclip,
+  Trash2
 } from 'lucide-react';
 import grvService from '../../services/grvService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 export default function StoreGRVAcceptanceList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [grvs, setGrvs] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -328,6 +333,20 @@ export default function StoreGRVAcceptanceList() {
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>{isAmharic ? 'ወደ መጋዘን ገብቷል' : 'Stock Upserted'}</span>
                             </span>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? `GRV "${grv.grvCode}" መሰረዝ ይፈልጋሉ?` : `Delete GRV "${grv.grvCode}"?`)) return;
+                                await grvService.deleteGRV(grv._id);
+                                fetchGrvs();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
                           )}
                         </div>
                       </td>

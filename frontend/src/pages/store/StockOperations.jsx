@@ -600,6 +600,31 @@ export default function StockOperations() {
                               {isAmharic ? 'ተረክቧል' : 'Mark Received'}
                             </button>
                           )}
+
+                          {canApprove && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? 'ይህን መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this operation record?')) return;
+                                if (activeTab === 'adjustments') {
+                                  await inventoryService.deleteStockAdjustment(row._id);
+                                } else if (activeTab === 'transfers') {
+                                  await inventoryService.deleteStockTransfer(row._id);
+                                } else if (activeTab === 'counts') {
+                                  await inventoryService.deleteStockCount(row._id);
+                                } else if (activeTab === 'waste') {
+                                  await storeRequestService.deleteSIVWaste(row._id);
+                                } else if (activeTab === 'supplierReturns') {
+                                  await storeRequestService.deleteGRVReturn(row._id);
+                                }
+                                fetchData();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

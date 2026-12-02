@@ -20,20 +20,13 @@ import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import { Paperclip } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES } from '../../utils/rbac';
+import { ROLES, hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 export default function StockItemList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
-
-  const userRole = String(user?.role || '').toLowerCase();
-  const canDelete =
-    userRole === ROLES.CAO ||
-    userRole === ROLES.CEO ||
-    userRole === 'superadmin' ||
-    userRole === 'manager' ||
-    userRole === 'departmenthead';
+  const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
