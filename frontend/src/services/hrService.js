@@ -1,4 +1,4 @@
-import api from './api';
+import api, { API_BASE_URL } from './api';
 
 // ============================================================================
 // 1. EMPLOYEES SERVICE
@@ -557,7 +557,7 @@ export const payrollService = {
     return res.data;
   },
 
-  getPayslipHtmlUrl: (id) => `/api/payroll/payslips/${id}/html`,
+  getPayslipHtmlUrl: (id) => `${API_BASE_URL}/payroll/payslips/${id}/html`,
 
   getPayslipHtml: async (id) => {
     const res = await api.get(`/payroll/payslips/${id}/html`, { responseType: 'text' });

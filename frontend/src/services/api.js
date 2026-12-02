@@ -1,9 +1,21 @@
 import axios from 'axios';
 
+const rawEnvUrl = (import.meta.env.VITE_API_URL || import.meta.env.VITE_BASE_URL || '').replace(/\/+$/, '');
+
+export const API_BASE_URL =
+  import.meta.env.DEV && !import.meta.env.VITE_API_URL
+    ? '/api'
+    : rawEnvUrl
+    ? rawEnvUrl.endsWith('/api')
+      ? rawEnvUrl
+      : `${rawEnvUrl}/api`
+    : '/api';
+
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || '/api',
+  baseURL: API_BASE_URL,
   headers: {
-    'Content-Type': 'application/json'
+    'Content-Type': 'application/json',
+    ...(API_BASE_URL.includes('ngrok') ? { 'ngrok-skip-browser-warning': 'true' } : {})
   }
 });
 
