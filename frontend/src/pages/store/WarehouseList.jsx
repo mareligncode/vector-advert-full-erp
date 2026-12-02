@@ -16,6 +16,13 @@ import {
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 
+const formatEmployeeName = (emp) => {
+  if (!emp) return '';
+  if (emp.fullName) return emp.fullName;
+  const full = [emp.name?.first, emp.name?.middle, emp.name?.last].filter(Boolean).join(' ');
+  return full || [emp.firstName, emp.lastName].filter(Boolean).join(' ') || emp.email || emp.employeeNumber || '';
+};
+
 export default function WarehouseList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
@@ -87,7 +94,10 @@ export default function WarehouseList() {
     try {
       setSaving(true);
       setErrorMsg('');
-      await inventoryService.createWarehouse(warehouseForm);
+      await inventoryService.createWarehouse({
+        ...warehouseForm,
+        managerId: warehouseForm.managerId || undefined
+      });
       setSuccessMsg('Warehouse registered successfully!');
       setModalOpen(false);
       fetchData();
@@ -103,13 +113,23 @@ export default function WarehouseList() {
     try {
       setSaving(true);
       setErrorMsg('');
-      const generatedCode = locationForm.code || `${locationForm.aisle}-${locationForm.rack}-${locationForm.shelf}-${locationForm.bin}`;
+      const generatedCode =
+        locationForm.code ||
+        [locationForm.aisle, locationForm.rack, locationForm.shelf, locationForm.bin]
+          .filter(Boolean)
+          .join('-');
       await inventoryService.createLocation({
         ...locationForm,
         code: generatedCode
       });
       setSuccessMsg('Shelf/Bin location registered!');
       setModalOpen(false);
+      setLocationForm((prev) => ({
+        ...prev,
+        code: '',
+        name: '',
+        description: ''
+      }));
       fetchData();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to create shelf/bin');
@@ -207,6 +227,11 @@ export default function WarehouseList() {
                   <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                   <span>{wh.address || 'Vector Facility'}</span>
                 </p>
+                {wh.managerId && (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                    Manager: <span className="font-semibold text-slate-700 dark:text-slate-200">{formatEmployeeName(wh.managerId)}</span>
+                  </p>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-100 dark:border-slate-800/60 flex items-center justify-between text-xs">
@@ -250,7 +275,13 @@ export default function WarehouseList() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {locations.map((loc) => (
                   <tr key={loc._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3 pl-1 font-semibold text-slate-800 dark:text-slate-200">{loc.name}</td>
+                    <td className="py-3 pl-1 font-semibold text-slate-800 dark:text-slate-200">
+                      {loc.name || loc.code}
+                      <span className="block text-[10px] font-mono font-normal text-slate-400">
+                        {loc.code}
+                        {loc.locationType ? ` · ${loc.locationType}` : ''}
+                      </span>
+                    </td>
                     <td className="py-3 text-slate-600 dark:text-slate-400 font-medium">
                       {loc.warehouseId?.name || 'Store'}
                     </td>
@@ -331,7 +362,8 @@ export default function WarehouseList() {
                     <option value="">No Manager Assigned</option>
                     {employees.map((emp) => (
                       <option key={emp._id} value={emp._id}>
-                        {emp.firstName} {emp.lastName} ({emp.employeeNumber || 'Emp'})
+                        {formatEmployeeName(emp)} ({emp.employeeNumber || 'Emp'})
+                        {emp.jobTitle ? ` — ${emp.jobTitle}` : ''}
                       </option>
                     ))}
                   </select>
@@ -378,6 +410,7 @@ export default function WarehouseList() {
                   <div>
                     <label className="block font-semibold mb-1">Warehouse *</label>
                     <select
+                      required
                       value={locationForm.warehouseId}
                       onChange={(e) => setLocationForm({ ...locationForm, warehouseId: e.target.value })}
                       className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"

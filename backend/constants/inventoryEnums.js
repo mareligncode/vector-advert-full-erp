@@ -83,5 +83,7 @@ export const ADJUSTMENT_TYPE_ENUM = [
   'theft_loss',
   'count_discrepancy',
   'data_correction',
-  'revaluation'
+  'revaluation',
+  'increase',
+  'decrease'
 ];

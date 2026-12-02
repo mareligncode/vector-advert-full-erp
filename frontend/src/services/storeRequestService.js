@@ -17,6 +17,8 @@ export const storeRequestService = {
   // Staff Returns
   getStaffReturns: async (params = {}) => (await api.get('/store-requests/returns', { params })).data,
   createStaffReturn: async (data) => (await api.post('/store-requests/returns', data)).data,
+  approveStaffReturn: async (id) => (await api.put(`/store-requests/returns/${id}/approve`)).data,
+  rejectStaffReturn: async (id, data = {}) => (await api.put(`/store-requests/returns/${id}/reject`, data)).data,
 
   // Supplier Returns (GRV Returns)
   getGRVReturns: async (params = {}) => (await api.get('/store-requests/supplier-returns', { params })).data,
@@ -24,7 +26,9 @@ export const storeRequestService = {
 
   // Scrap & Waste Write-Offs
   getSIVWastes: async (params = {}) => (await api.get('/store-requests/waste', { params })).data,
-  createSIVWaste: async (data) => (await api.post('/store-requests/waste', data)).data
+  createSIVWaste: async (data) => (await api.post('/store-requests/waste', data)).data,
+  approveSIVWaste: async (id) => (await api.put(`/store-requests/waste/${id}/approve`)).data,
+  rejectSIVWaste: async (id, data = {}) => (await api.put(`/store-requests/waste/${id}/reject`, data)).data
 };
 
 export default storeRequestService;

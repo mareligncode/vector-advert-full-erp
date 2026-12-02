@@ -27,11 +27,15 @@ export async function withTransaction(fn) {
       }
     }
     // If standalone MongoDB does not support transactions, execute directly
+    const msg = error?.message || '';
+    const origMsg = error?.originalError?.message || error?.originalError?.errmsg || '';
+    const combinedMsg = `${msg} ${origMsg}`;
     if (
-      error.message &&
-      (error.message.includes('replica set') ||
-        error.message.includes('Transaction numbers are only allowed') ||
-        error.message.includes('Transactions are not supported'))
+      combinedMsg.includes('replica set') ||
+      combinedMsg.includes('Transaction numbers are only allowed') ||
+      combinedMsg.includes('Transactions are not supported') ||
+      combinedMsg.includes('does not support retryable writes') ||
+      combinedMsg.includes('retryWrites=false')
     ) {
       return await fn(null);
     }

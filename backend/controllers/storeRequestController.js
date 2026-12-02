@@ -1,6 +1,7 @@
 import StaffRequest from '../models/StaffRequest.js';
 import StockItem from '../models/StockItem.js';
 import StoreIssueVoucher from '../models/StoreIssueVoucher.js';
+import Employee from '../models/Employee.js';
 import StaffReturn from '../models/StaffReturn.js';
 import GRVReturn from '../models/GRVReturn.js';
 import SIVWaste from '../models/SIVWaste.js';
@@ -92,14 +93,6 @@ export const createStaffRequest = async (req, res) => {
       attachments = []
     } = req.body;
 
-    // Rule 9.4 & 9.6: Workshop request MUST require jobOrderId; office must not
-    if (requestType === 'workshop' && !jobOrderId) {
-      return res.status(400).json({
-        success: false,
-        message: 'jobOrderId is mandatory for workshop material requests'
-      });
-    }
-
     if (!items || items.length === 0) {
       return res.status(400).json({
         success: false,
@@ -164,9 +157,9 @@ export const createStaffRequest = async (req, res) => {
     const staffRequest = new StaffRequest({
       requestCode,
       requestType,
-      jobOrderId: requestType === 'workshop' ? jobOrderId : null,
+      jobOrderId: requestType === 'workshop' && jobOrderId ? jobOrderId : null,
       requestedBy: req.user._id,
-      departmentId,
+      departmentId: departmentId || null,
       workshopId: requestType === 'workshop' ? workshopId : null,
       warehouseId,
       requiredDate,
@@ -331,7 +324,8 @@ export const getStoreIssueVouchers = async (req, res) => {
       .populate('warehouseId', 'name code')
       .populate('issuedBy', 'email')
       .populate('receivedBy', 'email')
-      .populate('items.stockItemId', 'name code unit')
+      .populate('receivedByEmployeeId', 'name employeeNumber jobTitle department')
+      .populate('items.stockItemId', 'name code unit baseUnit')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -356,6 +350,7 @@ export const getStoreIssueVoucherById = async (req, res) => {
       .populate('warehouseId')
       .populate('issuedBy', 'email')
       .populate('receivedBy', 'email')
+      .populate('receivedByEmployeeId', 'name employeeNumber jobTitle department')
       .populate('items.stockItemId');
 
     if (!siv) {
@@ -382,24 +377,76 @@ export const createStoreIssueVoucher = async (req, res) => {
       staffRequestId,
       warehouseId,
       receivedBy,
+      receivedByEmployeeId,
+      issuedToName = '',
+      department = '',
+      purpose = '',
       items = [],
       notes = '',
       attachments = []
     } = req.body;
 
-    const staffRequest = await StaffRequest.findById(staffRequestId);
-    if (!staffRequest) {
-      return res.status(404).json({ success: false, message: 'Staff request not found' });
+    let staffRequest = null;
+    if (staffRequestId) {
+      staffRequest = await StaffRequest.findById(staffRequestId);
+      if (!staffRequest) {
+        return res.status(404).json({ success: false, message: 'Staff request not found' });
+      }
     }
 
+    const targetWarehouseId = warehouseId || staffRequest?.warehouseId;
+    if (!targetWarehouseId) {
+      return res.status(400).json({ success: false, message: 'Issuing warehouse is required' });
+    }
+
+    if (!items || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'At least one item is required to issue' });
+    }
+
+    let recipientEmployee = null;
+    if (receivedByEmployeeId) {
+      recipientEmployee = await Employee.findById(receivedByEmployeeId).lean();
+      if (!recipientEmployee) {
+        return res.status(404).json({ success: false, message: 'Recipient employee not found' });
+      }
+    }
+
+    const empFullName = recipientEmployee
+      ? [recipientEmployee.name?.first, recipientEmployee.name?.middle, recipientEmployee.name?.last]
+          .filter(Boolean)
+          .join(' ')
+      : '';
+
     const sivCode = await generateCode('SIV', StoreIssueVoucher, 'sivCode');
+
+    const stockItemIds = items.map((it) => it.stockItemId).filter(Boolean);
+    const stockDocs = await StockItem.find({ _id: { $in: stockItemIds } }).lean();
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+
+    const reqItemsById = new Map(
+      (staffRequest?.items || []).map((ri) => [String(ri._id), ri])
+    );
+    const reqItemsByStockId = new Map(
+      (staffRequest?.items || []).map((ri) => [String(ri.stockItemId), ri])
+    );
 
     let totalQuantity = 0;
     let totalTotalQuantity = 0;
 
     const formattedItems = items.map((item) => {
-      const issuedQty = Number(item.issuedQuantity) || 0;
-      const multiplier = Number(item.multiplier) || 1;
+      const stock = stockMap.get(String(item.stockItemId));
+      const matchedReqItem =
+        (item.staffRequestItemId && reqItemsById.get(String(item.staffRequestItemId))) ||
+        (item.stockItemId && reqItemsByStockId.get(String(item.stockItemId))) ||
+        null;
+
+      const multNum = stock?.multiplierNumerator ?? Number(item.multiplierNumerator) ?? 1;
+      const multDen = stock?.multiplierDenominator ?? Number(item.multiplierDenominator) ?? 1;
+      const multiplier =
+        stock?.multiplier ||
+        (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : Number(item.multiplier) || 1);
+
+      const issuedQty = Number(item.issuedQuantity ?? item.quantity) || 0;
       const issuedTotal = Number((issuedQty * multiplier).toFixed(4));
 
       totalQuantity += issuedQty;
@@ -407,6 +454,18 @@ export const createStoreIssueVoucher = async (req, res) => {
 
       return {
         ...item,
+        staffRequestItemId: item.staffRequestItemId || matchedReqItem?._id || null,
+        itemCode: stock?.code || item.itemCode,
+        itemName: stock?.name || item.itemName,
+        unit: stock?.unit || item.unit,
+        baseUnit: stock?.baseUnit || item.baseUnit,
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
+        multiplier,
+        requestedQuantity: item.requestedQuantity ?? matchedReqItem?.requestedQuantity ?? 0,
+        requestedTotalQuantity: item.requestedTotalQuantity ?? matchedReqItem?.requestedTotalQuantity ?? 0,
+        approvedQuantity: item.approvedQuantity ?? matchedReqItem?.approvedQuantity ?? 0,
+        approvedTotalQuantity: item.approvedTotalQuantity ?? matchedReqItem?.approvedTotalQuantity ?? 0,
         issuedQuantity: issuedQty,
         issuedTotalQuantity: issuedTotal
       };
@@ -414,10 +473,14 @@ export const createStoreIssueVoucher = async (req, res) => {
 
     const siv = new StoreIssueVoucher({
       sivCode,
-      staffRequestId,
-      warehouseId: warehouseId || staffRequest.warehouseId,
+      staffRequestId: staffRequest?._id || null,
+      warehouseId: targetWarehouseId,
       issuedBy: req.user._id,
-      receivedBy: receivedBy || staffRequest.requestedBy,
+      receivedBy: receivedBy || recipientEmployee?.user || staffRequest?.requestedBy || null,
+      receivedByEmployeeId: recipientEmployee?._id || null,
+      issuedToName: issuedToName || empFullName || '',
+      department: department || recipientEmployee?.department || '',
+      purpose: purpose || staffRequest?.purpose || '',
       issueDate: new Date(),
       items: formattedItems,
       totalItems: formattedItems.length,
@@ -431,11 +494,16 @@ export const createStoreIssueVoucher = async (req, res) => {
     const result = await withTransaction(async (session) => {
       const opts = session ? { session } : {};
       await siv.save(opts);
-      return await processSIVIssuance({
+      const processed = await processSIVIssuance({
         siv,
         issuedBy: req.user._id,
         session
       });
+      siv.totalCost = Number(
+        siv.items.reduce((sum, it) => sum + (Number(it.totalCost) || 0), 0).toFixed(2)
+      );
+      await siv.save(opts);
+      return processed;
     });
 
     // Universal Evidence Table Integration (Signed collection slip photo)
@@ -470,6 +538,7 @@ export const getStaffReturns = async (req, res) => {
       .populate('sivId', 'sivCode')
       .populate('staffRequestId', 'requestCode')
       .populate('returnedBy', 'email')
+      .populate('returnedByEmployeeId', 'name employeeNumber jobTitle')
       .populate('receivedBy', 'email')
       .populate('warehouseId', 'name code')
       .populate('items.stockItemId', 'name code unit')
@@ -483,59 +552,119 @@ export const getStaffReturns = async (req, res) => {
 
 export const createStaffReturn = async (req, res) => {
   try {
+    const {
+      warehouseId,
+      sivId,
+      staffRequestId,
+      returnedBy,
+      returnedByEmployeeId,
+      returnedByName = '',
+      reason = '',
+      notes = '',
+      items = []
+    } = req.body;
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one item is required for staff return'
+      });
+    }
+
+    let sivDoc = null;
+    if (sivId) {
+      sivDoc = await StoreIssueVoucher.findById(sivId).lean();
+      if (!sivDoc) {
+        return res.status(404).json({ success: false, message: 'Referenced SIV not found' });
+      }
+    }
+
+    const targetWarehouseId = warehouseId || sivDoc?.warehouseId;
+    if (!targetWarehouseId) {
+      return res.status(400).json({ success: false, message: 'Receiving warehouse is required' });
+    }
+
+    let returnerEmployee = null;
+    if (returnedByEmployeeId) {
+      returnerEmployee = await Employee.findById(returnedByEmployeeId).lean();
+      if (!returnerEmployee) {
+        return res.status(404).json({ success: false, message: 'Returning employee not found' });
+      }
+    }
+
+    const empFullName = returnerEmployee
+      ? [returnerEmployee.name?.first, returnerEmployee.name?.middle, returnerEmployee.name?.last]
+          .filter(Boolean)
+          .join(' ')
+      : '';
+
+    const stockIds = items.map((it) => it.stockItemId).filter(Boolean);
+    const stockDocs = await StockItem.find({ _id: { $in: stockIds } }).lean();
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+
+    const sivItemsById = new Map((sivDoc?.items || []).map((si) => [String(si._id), si]));
+    const sivItemsByStockId = new Map((sivDoc?.items || []).map((si) => [String(si.stockItemId), si]));
+
+    let totalQuantity = 0;
+    let totalTotalQuantity = 0;
+
+    const formattedItems = items.map((item) => {
+      const stock = stockMap.get(String(item.stockItemId));
+      const matchedSivItem =
+        (item.sivItemId && sivItemsById.get(String(item.sivItemId))) ||
+        (item.stockItemId && sivItemsByStockId.get(String(item.stockItemId))) ||
+        null;
+
+      const multNum = stock?.multiplierNumerator ?? Number(item.multiplierNumerator) ?? 1;
+      const multDen = stock?.multiplierDenominator ?? Number(item.multiplierDenominator) ?? 1;
+      const multiplier =
+        stock?.multiplier ||
+        (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : Number(item.multiplier) || 1);
+
+      const returnedQty = Number(item.returnedQuantity ?? item.quantity ?? item.acceptedQuantity) || 0;
+      const acceptedQty = Number(item.acceptedQuantity ?? item.returnedQuantity ?? item.quantity) || 0;
+      const returnedTotal = Number((returnedQty * multiplier).toFixed(4));
+      const acceptedTotal = Number((acceptedQty * multiplier).toFixed(4));
+
+      totalQuantity += returnedQty;
+      totalTotalQuantity += returnedTotal;
+
+      return {
+        ...item,
+        sivItemId: item.sivItemId || matchedSivItem?._id || null,
+        returnedQuantity: returnedQty,
+        returnedTotalQuantity: returnedTotal,
+        acceptedQuantity: acceptedQty,
+        acceptedTotalQuantity: acceptedTotal,
+        unit: item.unit || stock?.unit,
+        baseUnit: item.baseUnit || stock?.baseUnit,
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
+        multiplier,
+        condition: item.condition || 'good',
+        reason: item.reason || reason
+      };
+    });
+
     const returnCode = await generateCode('RET', StaffReturn, 'returnCode');
     const staffReturn = new StaffReturn({
-      ...req.body,
       returnCode,
+      warehouseId: targetWarehouseId,
+      sivId: sivDoc?._id || null,
+      staffRequestId: staffRequestId || sivDoc?.staffRequestId || null,
+      returnedBy: returnedBy || returnerEmployee?.user || sivDoc?.receivedBy || req.user._id,
+      returnedByEmployeeId: returnerEmployee?._id || null,
+      returnedByName: returnedByName || empFullName || '',
       receivedBy: req.user._id,
-      status: 'accepted'
+      reason,
+      notes,
+      items: formattedItems,
+      totalQuantity,
+      totalTotalQuantity,
+      status: 'pending_review'
     });
 
-    await withTransaction(async (session) => {
-      const opts = session ? { session } : {};
-      for (const item of staffReturn.items) {
-        const acceptedQty = Number(item.acceptedQuantity) || 0;
-        if (acceptedQty <= 0) continue;
-
-        const multiplier = Number(item.multiplier) || 1;
-        const acceptedTotal = acceptedQty * multiplier;
-
-        const balance = await StockBalance.findOne({
-          stockItemId: item.stockItemId,
-          warehouseId: staffReturn.warehouseId
-        }).session(session);
-
-        if (balance) {
-          balance.balanceQuantity += acceptedQty;
-          balance.balanceTotalQuantity += acceptedTotal;
-          balance.availableQuantity += acceptedQty;
-          balance.availableTotalQuantity += acceptedTotal;
-          await balance.save(opts);
-
-          const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
-          const movement = new StockMovement({
-            movementCode,
-            stockItemId: item.stockItemId,
-            warehouseId: staffReturn.warehouseId,
-            movementType: 'staff_return',
-            referenceType: 'StaffReturn',
-            referenceId: staffReturn._id,
-            quantityIn: acceptedQty,
-            totalQuantityIn: acceptedTotal,
-            balanceQuantityAfter: balance.balanceQuantity,
-            balanceTotalQuantityAfter: balance.balanceTotalQuantity,
-            unit: item.unit || 'pcs',
-            baseUnit: item.baseUnit || 'pcs',
-            performedBy: req.user._id,
-            movementDate: new Date(),
-            notes: `Staff Return: ${item.reason || staffReturn.returnCode}`
-          });
-          await movement.save(opts);
-        }
-      }
-
-      await staffReturn.save(opts);
-    });
+    await staffReturn.save();
 
     if (req.body.attachments?.length > 0 || req.files?.length > 0) {
       await attachFilesToEvidence({
@@ -549,11 +678,126 @@ export const createStaffReturn = async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Staff return processed and stock credited back',
+      message: 'Staff return submitted for manager approval',
       data: staffReturn
     });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const approveStaffReturn = async (req, res) => {
+  try {
+    const staffReturn = await StaffReturn.findById(req.params.id);
+    if (!staffReturn) {
+      return res.status(404).json({ success: false, message: 'Staff return not found' });
+    }
+    if (staffReturn.status === 'accepted') {
+      return res.status(400).json({ success: false, message: 'Staff return is already accepted' });
+    }
+    if (staffReturn.status === 'rejected') {
+      return res.status(400).json({ success: false, message: 'Cannot approve a rejected staff return' });
+    }
+
+    await withTransaction(async (session) => {
+      const opts = session ? { session } : {};
+      for (const item of staffReturn.items) {
+        const acceptedQty = Number(item.acceptedQuantity ?? item.returnedQuantity) || 0;
+        if (acceptedQty <= 0) continue;
+
+        const multiplier = Number(item.multiplier) || 1;
+        const acceptedTotal = Number((acceptedQty * multiplier).toFixed(4));
+
+        let balance = await StockBalance.findOne({
+          stockItemId: item.stockItemId,
+          warehouseId: staffReturn.warehouseId
+        }).session(session);
+
+        if (!balance) {
+          balance = new StockBalance({
+            stockItemId: item.stockItemId,
+            warehouseId: staffReturn.warehouseId,
+            balanceQuantity: 0,
+            balanceTotalQuantity: 0,
+            reservedQuantity: 0,
+            reservedTotalQuantity: 0,
+            availableQuantity: 0,
+            availableTotalQuantity: 0
+          });
+        }
+
+        balance.balanceQuantity = Number((balance.balanceQuantity + acceptedQty).toFixed(4));
+        balance.balanceTotalQuantity = Number((balance.balanceTotalQuantity + acceptedTotal).toFixed(4));
+        balance.availableQuantity = Number((balance.balanceQuantity - balance.reservedQuantity).toFixed(4));
+        balance.availableTotalQuantity = Number(
+          (balance.balanceTotalQuantity - balance.reservedTotalQuantity).toFixed(4)
+        );
+        balance.lastMovementDate = new Date();
+        await balance.save(opts);
+
+        const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
+        const movement = new StockMovement({
+          movementCode,
+          stockItemId: item.stockItemId,
+          warehouseId: staffReturn.warehouseId,
+          movementType: 'staff_return',
+          referenceType: 'StaffReturn',
+          referenceId: staffReturn._id,
+          quantityIn: acceptedQty,
+          totalQuantityIn: acceptedTotal,
+          balanceQuantityAfter: balance.balanceQuantity,
+          balanceTotalQuantityAfter: balance.balanceTotalQuantity,
+          unit: item.unit || 'pcs',
+          baseUnit: item.baseUnit || 'pcs',
+          multiplierNumerator: item.multiplierNumerator || 1,
+          multiplierDenominator: item.multiplierDenominator || 1,
+          multiplier,
+          performedBy: req.user._id,
+          movementDate: new Date(),
+          notes: `Staff Return: ${item.reason || staffReturn.returnCode}`
+        });
+        await movement.save(opts);
+      }
+
+      staffReturn.status = 'accepted';
+      staffReturn.approvedBy = req.user._id;
+      staffReturn.approvedAt = new Date();
+      await staffReturn.save(opts);
+    });
+
+    res.json({
+      success: true,
+      message: 'Staff return approved and stock credited back',
+      data: staffReturn
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const rejectStaffReturn = async (req, res) => {
+  try {
+    const { rejectionReason, comments, notes } = req.body || {};
+    const staffReturn = await StaffReturn.findById(req.params.id);
+    if (!staffReturn) {
+      return res.status(404).json({ success: false, message: 'Staff return not found' });
+    }
+    if (staffReturn.status === 'accepted') {
+      return res.status(400).json({ success: false, message: 'Cannot reject an already accepted staff return' });
+    }
+    if (staffReturn.status === 'rejected') {
+      return res.status(400).json({ success: false, message: 'Staff return is already rejected' });
+    }
+
+    staffReturn.status = 'rejected';
+    staffReturn.rejectionReason = rejectionReason || comments || notes || 'Rejected by Management';
+    staffReturn.rejectedBy = req.user._id;
+    staffReturn.rejectedAt = new Date();
+    await staffReturn.save();
+
+    res.json({ success: true, message: 'Staff return rejected', data: staffReturn });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };
 
@@ -670,20 +914,114 @@ export const getSIVWastes = async (req, res) => {
 
 export const createSIVWaste = async (req, res) => {
   try {
+    const {
+      warehouseId,
+      reason,
+      remarks = '',
+      disposalMethod = '',
+      items = []
+    } = req.body;
+
+    if (!warehouseId) {
+      return res.status(400).json({ success: false, message: 'Warehouse is required' });
+    }
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({ success: false, message: 'At least one item is required for waste write-off' });
+    }
+
+    const resolvedReason = reason || remarks || disposalMethod || 'Scrap / waste write-off';
+    const stockIds = items.map((it) => it.stockItemId).filter(Boolean);
+    const stockDocs = await StockItem.find({ _id: { $in: stockIds } }).lean();
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+
+    let totalQuantity = 0;
+    let totalTotalQuantity = 0;
+    let totalCost = 0;
+
+    const formattedItems = items.map((item) => {
+      const stock = stockMap.get(String(item.stockItemId));
+      const multiplier = stock?.multiplier || Number(item.multiplier) || 1;
+      const qty = Number(item.quantity) || 0;
+      const totalQty = Number((qty * multiplier).toFixed(4));
+      const unitCost = Number(item.unitCost ?? stock?.averageUnitCost ?? 0);
+      const itemTotalCost = Number((totalQty * unitCost).toFixed(2));
+      const validCondition = ['damaged', 'expired', 'defective'].includes(item.condition)
+        ? item.condition
+        : undefined;
+
+      totalQuantity += qty;
+      totalTotalQuantity += totalQty;
+      totalCost += itemTotalCost;
+
+      return {
+        ...item,
+        quantity: qty,
+        totalQuantity: totalQty,
+        unit: item.unit || stock?.unit,
+        baseUnit: item.baseUnit || stock?.baseUnit,
+        multiplier,
+        unitCost,
+        totalCost: itemTotalCost,
+        condition: validCondition,
+        reason: item.reason || item.wasteReason || resolvedReason
+      };
+    });
+
     const wasteCode = await generateCode('WST', SIVWaste, 'wasteCode');
     const waste = new SIVWaste({
-      ...req.body,
+      warehouseId,
+      reason: resolvedReason,
+      items: formattedItems,
+      totalQuantity,
+      totalTotalQuantity,
+      totalCost: Number(totalCost.toFixed(2)),
       wasteCode,
       reportedBy: req.user._id,
-      status: 'approved'
+      status: 'pending_approval'
     });
+
+    await waste.save();
+
+    if (req.body.attachments?.length > 0 || req.files?.length > 0) {
+      await attachFilesToEvidence({
+        entityType: 'SIVWaste',
+        entityId: waste._id,
+        files: req.files?.length > 0 ? req.files : req.body.attachments,
+        user: req.user,
+        title: `Waste Write-Off ${waste.wasteCode} Damage Photos`,
+        description: waste.reason
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Waste write-off submitted for manager approval',
+      data: waste
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const approveSIVWaste = async (req, res) => {
+  try {
+    const waste = await SIVWaste.findById(req.params.id);
+    if (!waste) {
+      return res.status(404).json({ success: false, message: 'Waste record not found' });
+    }
+    if (waste.status === 'approved' || waste.status === 'written_off') {
+      return res.status(400).json({ success: false, message: 'Waste record is already approved' });
+    }
+    if (waste.status === 'rejected') {
+      return res.status(400).json({ success: false, message: 'Cannot approve a rejected waste record' });
+    }
 
     await withTransaction(async (session) => {
       const opts = session ? { session } : {};
       for (const item of waste.items) {
         const wasteQty = Number(item.quantity) || 0;
         const multiplier = Number(item.multiplier) || 1;
-        const wasteTotal = wasteQty * multiplier;
+        const wasteTotal = Number((wasteQty * multiplier).toFixed(4));
 
         const balance = await StockBalance.findOne({
           stockItemId: item.stockItemId,
@@ -691,9 +1029,20 @@ export const createSIVWaste = async (req, res) => {
         }).session(session);
 
         if (balance) {
-          balance.balanceQuantity = Math.max(0, balance.balanceQuantity - wasteQty);
-          balance.balanceTotalQuantity = Math.max(0, balance.balanceTotalQuantity - wasteTotal);
-          balance.availableQuantity = Math.max(0, balance.balanceQuantity - balance.reservedQuantity);
+          balance.balanceQuantity = Math.max(0, Number((balance.balanceQuantity - wasteQty).toFixed(4)));
+          balance.balanceTotalQuantity = Math.max(
+            0,
+            Number((balance.balanceTotalQuantity - wasteTotal).toFixed(4))
+          );
+          balance.availableQuantity = Math.max(
+            0,
+            Number((balance.balanceQuantity - balance.reservedQuantity).toFixed(4))
+          );
+          balance.availableTotalQuantity = Math.max(
+            0,
+            Number((balance.balanceTotalQuantity - balance.reservedTotalQuantity).toFixed(4))
+          );
+          balance.lastMovementDate = new Date();
           await balance.save(opts);
 
           const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
@@ -710,6 +1059,9 @@ export const createSIVWaste = async (req, res) => {
             balanceTotalQuantityAfter: balance.balanceTotalQuantity,
             unit: item.unit || 'pcs',
             baseUnit: item.baseUnit || 'pcs',
+            multiplier,
+            unitCost: item.unitCost || 0,
+            totalCost: item.totalCost || 0,
             performedBy: req.user._id,
             movementDate: new Date(),
             notes: `Waste write-off: ${waste.reason}`
@@ -718,26 +1070,44 @@ export const createSIVWaste = async (req, res) => {
         }
       }
 
+      waste.status = 'approved';
+      waste.approvedBy = req.user._id;
+      waste.approvedAt = new Date();
       await waste.save(opts);
     });
 
-    if (req.body.attachments?.length > 0 || req.files?.length > 0) {
-      await attachFilesToEvidence({
-        entityType: 'SIVWaste',
-        entityId: waste._id,
-        files: req.files?.length > 0 ? req.files : req.body.attachments,
-        user: req.user,
-        title: `Waste Write-Off ${waste.wasteCode} Damage Photos`,
-        description: waste.reason
-      });
-    }
-
-    res.status(201).json({
+    res.json({
       success: true,
-      message: 'Stock waste recorded and inventory written off',
+      message: 'Waste write-off approved and inventory deducted',
       data: waste
     });
   } catch (error) {
-    res.status(400).json({ success: false, message: error.message });
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const rejectSIVWaste = async (req, res) => {
+  try {
+    const { rejectionReason, comments, notes } = req.body || {};
+    const waste = await SIVWaste.findById(req.params.id);
+    if (!waste) {
+      return res.status(404).json({ success: false, message: 'Waste record not found' });
+    }
+    if (waste.status === 'approved' || waste.status === 'written_off') {
+      return res.status(400).json({ success: false, message: 'Cannot reject an already approved waste record' });
+    }
+    if (waste.status === 'rejected') {
+      return res.status(400).json({ success: false, message: 'Waste record is already rejected' });
+    }
+
+    waste.status = 'rejected';
+    waste.rejectionReason = rejectionReason || comments || notes || 'Rejected by Management';
+    waste.rejectedBy = req.user._id;
+    waste.rejectedAt = new Date();
+    await waste.save();
+
+    res.json({ success: true, message: 'Waste write-off rejected', data: waste });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
   }
 };

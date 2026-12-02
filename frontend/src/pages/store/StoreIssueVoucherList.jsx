@@ -17,7 +17,15 @@ import {
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
+import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+
+const formatEmployeeName = (emp) => {
+  if (!emp) return '';
+  if (emp.fullName) return emp.fullName;
+  const full = [emp.name?.first, emp.name?.middle, emp.name?.last].filter(Boolean).join(' ');
+  return full || [emp.firstName, emp.lastName].filter(Boolean).join(' ') || emp.email || emp.employeeNumber || '';
+};
 
 export default function StoreIssueVoucherList() {
   const { i18n } = useTranslation();
@@ -27,6 +35,7 @@ export default function StoreIssueVoucherList() {
   const [stockItems, setStockItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [approvedRequests, setApprovedRequests] = useState([]);
+  const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,6 +65,7 @@ export default function StoreIssueVoucherList() {
     staffRequestId: '',
     issueType: 'workshop_job',
     department: 'Advertising Workshop',
+    receivedByEmployeeId: '',
     issuedToName: '',
     purpose: '',
     notes: '',
@@ -65,11 +75,12 @@ export default function StoreIssueVoucherList() {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [sivRes, itemsRes, whRes, reqsRes] = await Promise.allSettled([
+      const [sivRes, itemsRes, whRes, reqsRes, empRes] = await Promise.allSettled([
         storeRequestService.getStoreIssueVouchers(),
         inventoryService.getStockItems({ limit: 1000 }),
         inventoryService.getWarehouses(),
-        storeRequestService.getStaffRequests({ approvalStatus: 'approved' })
+        storeRequestService.getStaffRequests({ approvalStatus: 'approved' }),
+        employeeService.getEmployees({ limit: 100 })
       ]);
 
       if (sivRes.status === 'fulfilled') setVouchers(sivRes.value.data || []);
@@ -82,6 +93,7 @@ export default function StoreIssueVoucherList() {
         }
       }
       if (reqsRes.status === 'fulfilled') setApprovedRequests(reqsRes.value.data || []);
+      if (empRes.status === 'fulfilled') setEmployees(empRes.value.data?.employees || empRes.value.data || []);
     } catch (err) {
       console.error('Error loading SIV data:', err);
     } finally {
@@ -94,19 +106,40 @@ export default function StoreIssueVoucherList() {
   }, []);
 
   const handleSelectApprovedRequest = (reqId) => {
+    if (!reqId) {
+      setFormData((prev) => ({ ...prev, staffRequestId: '' }));
+      return;
+    }
+
     const selected = approvedRequests.find((r) => r._id === reqId);
     if (!selected) return;
+
+    const reqUserId = selected.requestedBy?._id || selected.requestedBy;
+    const matchedEmp = reqUserId
+      ? employees.find((emp) => String(emp.user?._id || emp.user || '') === String(reqUserId))
+      : null;
 
     setFormData((prev) => ({
       ...prev,
       staffRequestId: reqId,
       warehouseId: selected.warehouseId?._id || selected.warehouseId || prev.warehouseId,
+      receivedByEmployeeId: matchedEmp ? matchedEmp._id : prev.receivedByEmployeeId,
+      issuedToName: matchedEmp ? formatEmployeeName(matchedEmp) : prev.issuedToName,
+      department: matchedEmp?.department || prev.department,
       purpose: selected.purpose || prev.purpose,
-      items: selected.items?.map((it) => ({
-        stockItemId: it.stockItemId?._id || it.stockItemId,
-        quantity: it.quantity || 1,
-        remarks: it.purpose || ''
-      })) || [{ stockItemId: '', quantity: 1, remarks: '' }]
+      items: selected.items?.map((it) => {
+        const targetQty = Number(it.approvedQuantity || it.requestedQuantity || 1);
+        const alreadyIssued = Number(it.issuedQuantity || 0);
+        const remaining = targetQty - alreadyIssued;
+        return {
+          staffRequestItemId: it._id,
+          stockItemId: it.stockItemId?._id || it.stockItemId,
+          quantity: remaining > 0 ? Number(remaining.toFixed(4)) : targetQty,
+          approvedQuantity: it.approvedQuantity || it.requestedQuantity || 0,
+          approvedTotalQuantity: it.approvedTotalQuantity || it.requestedTotalQuantity || 0,
+          remarks: it.purpose || ''
+        };
+      }) || [{ stockItemId: '', quantity: 1, remarks: '' }]
     }));
   };
 
@@ -144,15 +177,42 @@ export default function StoreIssueVoucherList() {
         return;
       }
 
-      if (!formData.items.length || !formData.items[0].stockItemId) {
+      if (!formData.receivedByEmployeeId) {
+        setErrorMsg(isAmharic ? 'እባክዎ ተቀባይ ሰራተኛ ይምረጡ' : 'Please select the recipient employee');
+        setSaving(false);
+        return;
+      }
+
+      const validItems = formData.items.filter((it) => it.stockItemId);
+      if (!validItems.length) {
         setErrorMsg('Please select at least one item to issue');
         setSaving(false);
         return;
       }
 
-      await storeRequestService.createStoreIssueVoucher(formData);
+      await storeRequestService.createStoreIssueVoucher({
+        ...formData,
+        staffRequestId: formData.staffRequestId || undefined,
+        receivedByEmployeeId: formData.receivedByEmployeeId || undefined,
+        items: validItems.map((it) => ({
+          ...it,
+          staffRequestItemId: it.staffRequestItemId || undefined,
+          issuedQuantity: Number(it.quantity) || 0,
+          quantity: Number(it.quantity) || 0,
+          notes: it.remarks || it.notes || ''
+        }))
+      });
       setSuccessMsg('Store Issue Voucher generated and warehouse balances updated!');
       setModalOpen(false);
+      setFormData((prev) => ({
+        ...prev,
+        staffRequestId: '',
+        receivedByEmployeeId: '',
+        issuedToName: '',
+        purpose: '',
+        notes: '',
+        items: [{ stockItemId: '', quantity: 1, remarks: '' }]
+      }));
       fetchData();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to issue SIV');
@@ -252,9 +312,9 @@ export default function StoreIssueVoucherList() {
 
                     <td className="py-3.5">
                       <div className="font-semibold text-slate-800 dark:text-slate-200">
-                        {siv.issuedToName || siv.department || 'Workshop'}
+                        {siv.issuedToName || formatEmployeeName(siv.receivedByEmployeeId) || siv.receivedBy?.email || siv.department || 'Workshop'}
                       </div>
-                      <div className="text-[11px] text-slate-500">{siv.purpose || 'Material consumption'}</div>
+                      <div className="text-[11px] text-slate-500">{siv.purpose || siv.staffRequestId?.purpose || 'Material consumption'}</div>
                     </td>
 
                     <td className="py-3.5 text-slate-600 dark:text-slate-300 font-medium">
@@ -264,16 +324,16 @@ export default function StoreIssueVoucherList() {
                     <td className="py-3.5 text-slate-600 dark:text-slate-300">
                       {siv.items?.map((it, idx) => (
                         <div key={idx} className="text-[11px] flex items-center gap-1">
-                          <span className="font-semibold">{it.stockItemId?.name || 'Item'}:</span>
+                          <span className="font-semibold">{it.stockItemId?.name || it.itemName || 'Item'}:</span>
                           <span className="font-mono text-[#00ced1] font-bold">
-                            {it.quantity} {it.unit || 'unit'}
+                            {it.issuedQuantity ?? it.quantity} {it.unit || it.stockItemId?.unit || 'unit'}
                           </span>
                         </div>
                       ))}
                     </td>
 
                     <td className="py-3.5 text-right font-mono font-bold text-slate-800 dark:text-slate-200">
-                      ETB {Math.round(siv.totalCost || 0).toLocaleString()}
+                      ETB {Math.round(siv.totalCost || siv.items?.reduce((sum, it) => sum + (Number(it.totalCost) || 0), 0) || 0).toLocaleString()}
                     </td>
 
                     <td className="py-3.5 pr-1 text-right">
@@ -365,16 +425,31 @@ export default function StoreIssueVoucherList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {isAmharic ? 'የተቀባይ ስም' : 'Issued To / Recipient Name'}
+                    {isAmharic ? 'የተቀባይ ሰራተኛ *' : 'Issued To / Recipient (Employee) *'}
                   </label>
-                  <input
-                    type="text"
+                  <select
                     required
-                    placeholder={isAmharic ? 'ምሳሌ፡ ዳዊት ታደሰ (ዋና ብየዳ)' : 'e.g. Dawit Tadesse (Senior Welder)'}
-                    value={formData.issuedToName}
-                    onChange={(e) => setFormData({ ...formData, issuedToName: e.target.value })}
+                    value={formData.receivedByEmployeeId}
+                    onChange={(e) => {
+                      const emp = employees.find((item) => item._id === e.target.value);
+                      setFormData({
+                        ...formData,
+                        receivedByEmployeeId: e.target.value,
+                        issuedToName: formatEmployeeName(emp),
+                        department: emp?.department || formData.department
+                      });
+                    }}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  />
+                  >
+                    <option value="">{isAmharic ? 'ሰራተኛ ይምረጡ...' : 'Select Employee...'}</option>
+                    {employees.map((emp) => (
+                      <option key={emp._id} value={emp._id}>
+                        {formatEmployeeName(emp)}
+                        {emp.employeeNumber ? ` (${emp.employeeNumber})` : ''}
+                        {emp.jobTitle ? ` — ${emp.jobTitle}` : ''}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -496,19 +571,21 @@ export default function StoreIssueVoucherList() {
 
       {/* Printable Voucher Viewer Modal */}
       {selectedVoucher && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
-          <div className="w-full max-w-xl bg-white text-slate-900 rounded-3xl p-6 shadow-2xl space-y-4 text-xs font-sans">
-            <div className="flex items-center justify-between border-b pb-3">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm print:bg-white print:p-0">
+          <div className="w-full max-w-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-slate-100 rounded-3xl p-6 shadow-2xl space-y-4 text-xs font-sans print:bg-white print:text-slate-900 print:border-slate-300 print:shadow-none">
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3 print:border-slate-300">
               <div>
-                <h3 className="text-base font-black text-[#009b9e]">VECTOR ADVERT PLC</h3>
-                <span className="text-[11px] font-bold text-slate-500 uppercase">
+                <h3 className="text-base font-black text-[#009b9e] dark:text-[#00ced1] print:text-[#009b9e]">
+                  VECTOR ADVERT PLC
+                </h3>
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase print:text-slate-600">
                   STORE ISSUE VOUCHER (የዕቃ ወጪ ሰነድ)
                 </span>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedVoucher(null)}
-                className="p-1 rounded-lg hover:bg-slate-100 cursor-pointer text-slate-400"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 print:hidden"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -516,63 +593,86 @@ export default function StoreIssueVoucherList() {
 
             <div className="grid grid-cols-2 gap-4 text-[11px]">
               <div>
-                <span className="text-slate-400 block">{isAmharic ? 'የሰነድ ኮድ:' : 'Voucher Code:'}</span>
-                <span className="font-mono font-bold text-slate-900">
+                <span className="text-slate-500 dark:text-slate-400 block print:text-slate-500">
+                  {isAmharic ? 'የሰነድ ኮድ:' : 'Voucher Code:'}
+                </span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white print:text-slate-900">
                   {selectedVoucher.voucherCode || selectedVoucher.sivCode}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-slate-400 block">{isAmharic ? 'ወጪ የተደረገበት ቀን:' : 'Issue Date:'}</span>
-                <span className="font-mono font-bold text-slate-900">
+                <span className="text-slate-500 dark:text-slate-400 block print:text-slate-500">
+                  {isAmharic ? 'ወጪ የተደረገበት ቀን:' : 'Issue Date:'}
+                </span>
+                <span className="font-mono font-bold text-slate-900 dark:text-white print:text-slate-900">
                   {new Date(selectedVoucher.issueDate || selectedVoucher.createdAt).toLocaleDateString()}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">{isAmharic ? 'ተቀባይ:' : 'Issued To:'}</span>
-                <span className="font-bold text-slate-900">
-                  {selectedVoucher.issuedToName || selectedVoucher.department}
+                <span className="text-slate-500 dark:text-slate-400 block print:text-slate-500">
+                  {isAmharic ? 'ተቀባይ:' : 'Issued To:'}
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white print:text-slate-900">
+                  {selectedVoucher.issuedToName || formatEmployeeName(selectedVoucher.receivedByEmployeeId) || selectedVoucher.receivedBy?.email || selectedVoucher.department}
                 </span>
               </div>
               <div className="text-right">
-                <span className="text-slate-400 block">{isAmharic ? 'መጋዘን:' : 'Warehouse:'}</span>
-                <span className="font-bold text-slate-900">{selectedVoucher.warehouseId?.name}</span>
+                <span className="text-slate-500 dark:text-slate-400 block print:text-slate-500">
+                  {isAmharic ? 'መጋዘን:' : 'Warehouse:'}
+                </span>
+                <span className="font-bold text-slate-900 dark:text-white print:text-slate-900">
+                  {selectedVoucher.warehouseId?.name}
+                </span>
               </div>
             </div>
 
             {/* Items */}
-            <table className="w-full text-left text-xs border border-slate-200 mt-2">
-              <thead className="bg-slate-100 text-slate-700">
+            <table className="w-full text-left text-xs border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden mt-2 print:border-slate-300">
+              <thead className="bg-slate-100 dark:bg-[#121c2e] text-slate-700 dark:text-slate-300 print:bg-slate-100 print:text-slate-700">
                 <tr>
-                  <th className="p-2 border-b">{isAmharic ? 'ዕቃ' : 'Item'}</th>
-                  <th className="p-2 border-b text-right">{isAmharic ? 'ብዛት' : 'Quantity'}</th>
-                  <th className="p-2 border-b text-right">{isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost'}</th>
-                  <th className="p-2 border-b text-right">{isAmharic ? 'ጠቅላላ' : 'Total'}</th>
+                  <th className="p-2.5 border-b border-slate-200 dark:border-slate-800 print:border-slate-300">
+                    {isAmharic ? 'ዕቃ' : 'Item'}
+                  </th>
+                  <th className="p-2.5 border-b border-slate-200 dark:border-slate-800 text-right print:border-slate-300">
+                    {isAmharic ? 'ብዛት' : 'Quantity'}
+                  </th>
+                  <th className="p-2.5 border-b border-slate-200 dark:border-slate-800 text-right print:border-slate-300">
+                    {isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost'}
+                  </th>
+                  <th className="p-2.5 border-b border-slate-200 dark:border-slate-800 text-right print:border-slate-300">
+                    {isAmharic ? 'ጠቅላላ' : 'Total'}
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {selectedVoucher.items?.map((it, idx) => (
-                  <tr key={idx}>
-                    <td className="p-2 font-medium">{it.stockItemId?.name || 'Item'}</td>
-                    <td className="p-2 text-right font-mono font-bold">
-                      {it.quantity} {it.unit}
-                    </td>
-                    <td className="p-2 text-right font-mono">ETB {Number(it.unitCost || 0).toFixed(2)}</td>
-                    <td className="p-2 text-right font-mono font-bold">
-                      ETB {Number(it.totalCost || it.quantity * (it.unitCost || 0)).toFixed(2)}
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70 text-slate-800 dark:text-slate-200 print:divide-slate-200 print:text-slate-900">
+                {selectedVoucher.items?.map((it, idx) => {
+                  const qty = it.issuedQuantity ?? it.quantity ?? 0;
+                  return (
+                    <tr key={idx}>
+                      <td className="p-2.5 font-medium">{it.stockItemId?.name || it.itemName || 'Item'}</td>
+                      <td className="p-2.5 text-right font-mono font-bold text-[#009b9e] dark:text-[#00ced1] print:text-slate-900">
+                        {qty} {it.unit || it.stockItemId?.unit}
+                      </td>
+                      <td className="p-2.5 text-right font-mono">ETB {Number(it.unitCost || 0).toFixed(2)}</td>
+                      <td className="p-2.5 text-right font-mono font-bold">
+                        ETB {Number(it.totalCost || qty * (it.unitCost || 0)).toFixed(2)}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
-            <div className="pt-4 border-t flex items-center justify-between">
-              <div className="text-[10px] text-slate-400">Authorized Signature: _______________________</div>
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between print:border-slate-300">
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 print:text-slate-500">
+                Authorized Signature: _______________________
+              </div>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="px-4 py-1.5 rounded-xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-colors"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer print:hidden"
               >
-                Print Voucher
+                {isAmharic ? 'ሰነዱን አትም' : 'Print Voucher'}
               </button>
             </div>
           </div>

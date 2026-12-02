@@ -96,8 +96,22 @@ const sivWasteSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['draft', 'approved', 'written_off'],
-      default: 'draft'
+      enum: ['draft', 'pending_approval', 'approved', 'written_off', 'rejected'],
+      default: 'pending_approval'
+    },
+    approvedAt: {
+      type: Date
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    rejectedAt: {
+      type: Date
+    },
+    rejectionReason: {
+      type: String,
+      trim: true
     }
   },
   {

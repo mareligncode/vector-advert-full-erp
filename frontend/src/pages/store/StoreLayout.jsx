@@ -7,11 +7,11 @@ import {
   Layers,
   ClipboardCheck,
   Send,
+  RotateCcw,
   PackageCheck,
   Activity,
   SlidersHorizontal,
   Warehouse,
-  FileSpreadsheet,
   ChevronLeft,
   ChevronRight,
   ShoppingCart
@@ -25,11 +25,11 @@ export const STORE_NAV_ITEMS = [
   { key: 'balances', to: '/store/balances', label: 'Stock Balances', amLabel: 'የመጋዘን ቀሪ ሂሳብ', icon: Layers },
   { key: 'requests', to: '/store/requests', label: 'Staff Requisitions', amLabel: 'የሰራተኞች መጠየቂያ', icon: ClipboardCheck },
   { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send },
+  { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw },
   { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck },
   { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity },
   { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal },
-  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse },
-  { key: 'reports', to: '/store/reports', label: 'EOD & Reports', amLabel: 'ዕለታዊ ሪፖርት', icon: FileSpreadsheet }
+  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse }
 ];
 
 export default function StoreLayout() {

@@ -905,6 +905,10 @@ export const components = {
         name: { type: 'string' },
         description: { type: 'string' },
         locationType: { type: 'string', enum: ['aisle', 'rack', 'shelf', 'bin', 'floor_area'], default: 'shelf' },
+        aisle: { type: 'string', example: 'A1' },
+        rack: { type: 'string', example: 'R1' },
+        shelf: { type: 'string', example: 'S1' },
+        bin: { type: 'string', example: 'B1' },
         status: { $ref: '#/components/schemas/GeneralStatusEnum' }
       }
     },

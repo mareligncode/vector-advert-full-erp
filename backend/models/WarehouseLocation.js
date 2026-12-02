@@ -27,6 +27,26 @@ const warehouseLocationSchema = new mongoose.Schema(
       enum: ['aisle', 'rack', 'shelf', 'bin', 'floor_area'],
       default: 'shelf'
     },
+    aisle: {
+      type: String,
+      trim: true,
+      uppercase: true
+    },
+    rack: {
+      type: String,
+      trim: true,
+      uppercase: true
+    },
+    shelf: {
+      type: String,
+      trim: true,
+      uppercase: true
+    },
+    bin: {
+      type: String,
+      trim: true,
+      uppercase: true
+    },
     status: {
       type: String,
       enum: ['active', 'inactive'],

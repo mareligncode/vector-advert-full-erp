@@ -180,7 +180,7 @@ export const supplyChainPaths = {
               required: ['items'],
               properties: {
                 requestType: { $ref: '#/components/schemas/RequestTypeEnum' },
-                jobOrderId: { type: 'string', description: 'Required when `requestType` is `workshop`' },
+                jobOrderId: { type: 'string', description: 'Optional linked JobOrder ID' },
                 departmentId: { type: 'string' },
                 workshopId: { type: 'string' },
                 warehouseId: { $ref: '#/components/schemas/ObjectId' },
@@ -217,7 +217,7 @@ export const supplyChainPaths = {
     put: {
       tags: ['Store Requests & SIV'],
       summary: 'Approve store request quantities',
-      description: bearerAuthNote(STORE_ROLES),
+      description: bearerAuthNote(ROLE_GROUPS.MANAGEMENT),
       security: [{ bearerAuth: [] }],
       parameters: [{ $ref: '#/components/parameters/IdParam' }],
       requestBody: {
@@ -257,7 +257,7 @@ export const supplyChainPaths = {
     put: {
       tags: ['Store Requests & SIV'],
       summary: 'Reject store request',
-      description: bearerAuthNote(STORE_ROLES),
+      description: bearerAuthNote(ROLE_GROUPS.MANAGEMENT),
       security: [{ bearerAuth: [] }],
       parameters: [{ $ref: '#/components/parameters/IdParam' }],
       requestBody: {

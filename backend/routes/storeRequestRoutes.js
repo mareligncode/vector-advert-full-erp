@@ -10,10 +10,14 @@ import {
   createStoreIssueVoucher,
   getStaffReturns,
   createStaffReturn,
+  approveStaffReturn,
+  rejectStaffReturn,
   getGRVReturns,
   createGRVReturn,
   getSIVWastes,
-  createSIVWaste
+  createSIVWaste,
+  approveSIVWaste,
+  rejectSIVWaste
 } from '../controllers/storeRequestController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
@@ -28,12 +32,12 @@ router.get('/requests/:id', getStaffRequestById);
 router.post('/requests', createStaffRequest);
 router.put(
   '/requests/:id/approve',
-  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
+  authorizeRoles(...MANAGEMENT_ROLES),
   approveStaffRequest
 );
 router.put(
   '/requests/:id/reject',
-  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
+  authorizeRoles(...MANAGEMENT_ROLES),
   rejectStaffRequest
 );
 
@@ -53,6 +57,16 @@ router.post(
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   createStaffReturn
 );
+router.put(
+  '/returns/:id/approve',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  approveStaffReturn
+);
+router.put(
+  '/returns/:id/reject',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  rejectStaffReturn
+);
 
 // Supplier Returns (GRV Returns)
 router.get('/supplier-returns', getGRVReturns);
@@ -68,6 +82,16 @@ router.post(
   '/waste',
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   createSIVWaste
+);
+router.put(
+  '/waste/:id/approve',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  approveSIVWaste
+);
+router.put(
+  '/waste/:id/reject',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  rejectSIVWaste
 );
 
 export default router;

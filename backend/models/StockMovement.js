@@ -43,6 +43,7 @@ const stockMovementSchema = new mongoose.Schema(
         'GRVReturn',
         'StockTransfer',
         'StockAdjustment',
+        'StockCount',
         'SIVWaste'
       ],
       required: true,

@@ -249,8 +249,11 @@ export const getEmployees = async (req, res) => {
 
     // Directory access restriction:
     // Users with only employee/intern roles (non-management) are strictly limited to their own profile
-    const isManagementOrHr = req.user && Array.isArray(req.user.roles) && req.user.roles.some((r) => MANAGEMENT_ROLES.includes(r));
-    if (!isManagementOrHr) {
+    const canBrowseDirectory =
+      req.user &&
+      Array.isArray(req.user.roles) &&
+      req.user.roles.some((r) => [...MANAGEMENT_ROLES, ROLES.STOREKEEPER].includes(r));
+    if (!canBrowseDirectory) {
       query.user = req.user._id;
     }
 

@@ -130,7 +130,7 @@ const staffRequestSchema = new mongoose.Schema(
     },
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null
     },
     workshopId: {
       type: mongoose.Schema.Types.ObjectId

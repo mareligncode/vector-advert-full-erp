@@ -5,7 +5,7 @@ const storeIssueItemSchema = new mongoose.Schema(
   {
     staffRequestItemId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null
     },
     stockItemId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -113,7 +113,7 @@ const storeIssueVoucherSchema = new mongoose.Schema(
     staffRequestId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'StaffRequest',
-      required: true,
+      default: null,
       index: true
     },
     warehouseId: {
@@ -130,7 +130,24 @@ const storeIssueVoucherSchema = new mongoose.Schema(
     receivedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true
+      default: null
+    },
+    receivedByEmployeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null
+    },
+    issuedToName: {
+      type: String,
+      trim: true
+    },
+    department: {
+      type: String,
+      trim: true
+    },
+    purpose: {
+      type: String,
+      trim: true
     },
     issueDate: {
       type: Date,
@@ -146,6 +163,10 @@ const storeIssueVoucherSchema = new mongoose.Schema(
       default: 0
     },
     totalTotalQuantity: {
+      type: Number,
+      default: 0
+    },
+    totalCost: {
       type: Number,
       default: 0
     },

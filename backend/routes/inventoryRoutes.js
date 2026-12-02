@@ -22,10 +22,13 @@ import {
   rejectStockAdjustment,
   getStockTransfers,
   createStockTransfer,
+  approveStockTransfer,
+  rejectStockTransfer,
   receiveStockTransfer,
   getStockCounts,
   createStockCount,
   reconcileStockCount,
+  cancelStockCount,
   getAssetRegisters,
   getAssetRegisterById,
   createAssetRegister,
@@ -111,6 +114,16 @@ router.post(
   createStockTransfer
 );
 router.put(
+  '/transfers/:id/approve',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  approveStockTransfer
+);
+router.put(
+  '/transfers/:id/reject',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  rejectStockTransfer
+);
+router.put(
   '/transfers/:id/receive',
   authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   receiveStockTransfer
@@ -127,6 +140,11 @@ router.put(
   '/counts/:id/reconcile',
   authorizeRoles(...MANAGEMENT_ROLES),
   reconcileStockCount
+);
+router.put(
+  '/counts/:id/cancel',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  cancelStockCount
 );
 
 // Asset Management

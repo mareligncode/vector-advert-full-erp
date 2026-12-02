@@ -83,12 +83,15 @@ export const inventoryService = {
 
   getStockTransfers: async (params = {}) => (await api.get('/inventory/transfers', { params })).data,
   createStockTransfer: async (data) => (await api.post('/inventory/transfers', data)).data,
+  approveStockTransfer: async (id) => (await api.put(`/inventory/transfers/${id}/approve`)).data,
+  rejectStockTransfer: async (id, data = {}) => (await api.put(`/inventory/transfers/${id}/reject`, data)).data,
   receiveStockTransfer: async (id, data = {}) => (await api.put(`/inventory/transfers/${id}/receive`, data)).data,
 
   // Stock Counts & Audits
   getStockCounts: async (params = {}) => (await api.get('/inventory/counts', { params })).data,
   createStockCount: async (data) => (await api.post('/inventory/counts', data)).data,
   reconcileStockCount: async (id, data = {}) => (await api.put(`/inventory/counts/${id}/reconcile`, data)).data,
+  cancelStockCount: async (id, data = {}) => (await api.put(`/inventory/counts/${id}/cancel`, data)).data,
 
   // Asset Management
   getAssets: async (params = {}) => (await api.get('/inventory/assets', { params })).data,

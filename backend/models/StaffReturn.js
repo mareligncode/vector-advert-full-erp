@@ -9,7 +9,7 @@ const staffReturnItemSchema = new mongoose.Schema(
     },
     sivItemId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null
     },
     returnedQuantity: {
       type: Number,
@@ -111,18 +111,31 @@ const staffReturnSchema = new mongoose.Schema(
     sivId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'StoreIssueVoucher',
-      required: true,
+      default: null,
       index: true
     },
     staffRequestId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'StaffRequest',
-      required: true
+      default: null
     },
     returnedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
-      required: true
+      default: null
+    },
+    returnedByEmployeeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Employee',
+      default: null
+    },
+    returnedByName: {
+      type: String,
+      trim: true
+    },
+    reason: {
+      type: String,
+      trim: true
     },
     receivedBy: {
       type: mongoose.Schema.Types.ObjectId,
@@ -150,7 +163,25 @@ const staffReturnSchema = new mongoose.Schema(
     status: {
       type: String,
       enum: ['pending_review', 'accepted', 'partially_accepted', 'rejected'],
-      default: 'accepted'
+      default: 'pending_review'
+    },
+    approvedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    approvedAt: {
+      type: Date
+    },
+    rejectedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User'
+    },
+    rejectedAt: {
+      type: Date
+    },
+    rejectionReason: {
+      type: String,
+      trim: true
     },
     notes: {
       type: String,

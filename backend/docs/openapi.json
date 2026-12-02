@@ -16623,7 +16623,7 @@
                   },
                   "jobOrderId": {
                     "type": "string",
-                    "description": "Required when `requestType` is `workshop`"
+                    "description": "Optional linked JobOrder ID"
                   },
                   "departmentId": {
                     "type": "string"

@@ -19,10 +19,14 @@ import {
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
 export default function StaffRequisitionList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [requests, setRequests] = useState([]);
   const [stockItems, setStockItems] = useState([]);
@@ -177,12 +181,6 @@ export default function StaffRequisitionList() {
       setSaving(true);
       setErrorMsg('');
 
-      if (formData.requestType === 'workshop' && !formData.jobOrderId) {
-        setErrorMsg(isAmharic ? 'ለዎርክሾፕ መጠየቂያ የስራ ትዕዛዝ (Job Order) ያስፈልጋል።' : 'Job Order is required for workshop requisitions.');
-        setSaving(false);
-        return;
-      }
-
       if (!formData.items.length || !formData.items[0].stockItemId) {
         setErrorMsg(isAmharic ? 'እባክዎ ቢያንስ አንድ ዕቃ ይምረጡ' : 'Please select at least one stock item');
         setSaving(false);
@@ -211,6 +209,8 @@ export default function StaffRequisitionList() {
 
       await storeRequestService.createStaffRequest({
         ...formData,
+        jobOrderId: formData.jobOrderId || undefined,
+        jobOrderNumber: formData.jobOrderNumber || undefined,
         warehouseId: formData.warehouseId || (warehouses[0] ? warehouses[0]._id : undefined),
         items: formattedItems
       });
@@ -416,7 +416,7 @@ export default function StaffRequisitionList() {
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
 
-                          {isPending && (
+                          {isPending && canApprove && (
                             <>
                               <button
                                 type="button"
@@ -435,6 +435,11 @@ export default function StaffRequisitionList() {
                                 {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
                               </button>
                             </>
+                          )}
+                          {isPending && !canApprove && (
+                            <span className="text-[11px] text-amber-500 font-semibold">
+                              {isAmharic ? 'የሥራ አስኪያጅ ይሁንታ የሚጠብቅ' : 'Awaiting Manager Approval'}
+                            </span>
                           )}
                           {isApproved && !isIssued && (
                             <span className="text-[11px] text-emerald-400 font-semibold">
@@ -488,7 +493,7 @@ export default function StaffRequisitionList() {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {isAmharic ? 'የስራ ትዕዛዝ (Job Order)' : 'Job Order'} {formData.requestType === 'workshop' && '*'}
+                    {isAmharic ? 'የስራ ትዕዛዝ (Job Order - አማራጭ)' : 'Job Order (Optional)'}
                   </label>
                   <select
                     value={formData.jobOrderId}
@@ -500,14 +505,13 @@ export default function StaffRequisitionList() {
                         jobOrderNumber: jo?.jobOrderNumber || ''
                       });
                     }}
-                    required={formData.requestType === 'workshop'}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
                     <option value="">
                       {formData.requestType === 'workshop'
                         ? isAmharic
-                          ? 'የስራ ትዕዛዝ ይምረጡ...'
-                          : 'Select Job Order...'
+                          ? 'የስራ ትዕዛዝ ይምረጡ (አማራጭ)...'
+                          : 'Select Job Order (Optional)...'
                         : isAmharic
                         ? 'ለቢሮ አያስፈልግም'
                         : 'N/A (Office)'}

@@ -403,7 +403,7 @@ export const getStockMovements = async (req, res) => {
 export const getWarehouses = async (req, res) => {
   try {
     const warehouses = await Warehouse.find()
-      .populate('managerId', 'employeeNumber firstName lastName')
+      .populate('managerId', 'employeeNumber name jobTitle')
       .sort({ name: 1 });
     res.json({ success: true, count: warehouses.length, data: warehouses });
   } catch (error) {
@@ -542,9 +542,110 @@ export const getStockAdjustments = async (req, res) => {
 
 export const createStockAdjustment = async (req, res) => {
   try {
+    const {
+      warehouseId,
+      adjustmentType,
+      direction,
+      reason,
+      items = [],
+      stockItemId,
+      quantity,
+      notes = ''
+    } = req.body;
+
+    let rawItems = Array.isArray(items) ? items : [];
+    if (rawItems.length === 0 && stockItemId) {
+      rawItems = [{ stockItemId, quantity, direction, reason }];
+    }
+
+    if (rawItems.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one stock item is required for adjustment'
+      });
+    }
+
+    const stockIds = rawItems.map((it) => it.stockItemId).filter(Boolean);
+    const [stockDocs, balanceDocs] = await Promise.all([
+      StockItem.find({ _id: { $in: stockIds } }).lean(),
+      StockBalance.find({ warehouseId, stockItemId: { $in: stockIds } }).lean()
+    ]);
+
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+    const balanceMap = new Map(balanceDocs.map((b) => [String(b.stockItemId), b]));
+
+    const isDecreaseDefault =
+      direction === 'decrease' ||
+      adjustmentType === 'decrease' ||
+      ['damage', 'expiration', 'theft_loss'].includes(adjustmentType);
+
+    let totalQuantity = 0;
+    let totalTotalQuantity = 0;
+
+    const formattedItems = [];
+    for (const item of rawItems) {
+      const stock = stockMap.get(String(item.stockItemId));
+      const balance = balanceMap.get(String(item.stockItemId));
+      const multiplier = stock?.multiplier || Number(item.multiplier) || 1;
+      const previousQuantity = Number(item.previousQuantity ?? balance?.balanceQuantity ?? 0);
+      const previousTotalQuantity = Number(
+        item.previousTotalQuantity ?? balance?.balanceTotalQuantity ?? previousQuantity * multiplier
+      );
+
+      let adjustedQuantity;
+      let differenceQuantity;
+
+      if (item.adjustedQuantity !== undefined && item.adjustedQuantity !== null) {
+        adjustedQuantity = Number(item.adjustedQuantity);
+        differenceQuantity = Number(
+          item.differenceQuantity ?? (adjustedQuantity - previousQuantity).toFixed(4)
+        );
+      } else {
+        const qty = Math.abs(Number(item.quantity ?? item.differenceQuantity) || 0);
+        const itemDecrease =
+          item.direction !== undefined ? item.direction === 'decrease' : isDecreaseDefault;
+        differenceQuantity = itemDecrease ? -qty : qty;
+        adjustedQuantity = Number((previousQuantity + differenceQuantity).toFixed(4));
+      }
+
+      if (adjustedQuantity < 0) {
+        return res.status(400).json({
+          success: false,
+          message: `Insufficient stock for ${stock?.name || 'item'}: available ${previousQuantity}, cannot decrease by ${Math.abs(differenceQuantity)}`
+        });
+      }
+
+      const differenceTotalQuantity = Number((differenceQuantity * multiplier).toFixed(4));
+      const adjustedTotalQuantity = Number((adjustedQuantity * multiplier).toFixed(4));
+
+      totalQuantity += Math.abs(differenceQuantity);
+      totalTotalQuantity += Math.abs(differenceTotalQuantity);
+
+      formattedItems.push({
+        ...item,
+        stockItemId: item.stockItemId,
+        previousQuantity,
+        previousTotalQuantity,
+        adjustedQuantity,
+        adjustedTotalQuantity,
+        differenceQuantity,
+        differenceTotalQuantity,
+        unit: item.unit || stock?.unit,
+        baseUnit: item.baseUnit || stock?.baseUnit,
+        multiplier,
+        reason: item.reason || reason
+      });
+    }
+
     const adjustmentCode = await generateCode('ADJ', StockAdjustment, 'adjustmentCode');
     const adjustment = new StockAdjustment({
-      ...req.body,
+      warehouseId,
+      adjustmentType,
+      reason,
+      items: formattedItems,
+      totalQuantity,
+      totalTotalQuantity,
+      notes,
       adjustmentCode,
       requestedBy: req.user._id,
       status: 'pending_approval'
@@ -587,42 +688,61 @@ export const approveStockAdjustment = async (req, res) => {
     await withTransaction(async (session) => {
       const opts = session ? { session } : {};
       for (const item of adjustment.items) {
-        const balance = await StockBalance.findOne({
+        const diff = item.differenceQuantity || 0;
+        let balance = await StockBalance.findOne({
           stockItemId: item.stockItemId,
           warehouseId: adjustment.warehouseId
         }).session(session);
 
-        if (balance) {
-          const diff = item.differenceQuantity || 0;
-          balance.balanceQuantity = Number(item.adjustedQuantity.toFixed(4));
-          balance.balanceTotalQuantity = Number(item.adjustedTotalQuantity.toFixed(4));
-          balance.availableQuantity = Number(
-            (balance.balanceQuantity - balance.reservedQuantity).toFixed(4)
-          );
-          await balance.save(opts);
-
-          const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
-          const movement = new StockMovement({
-            movementCode,
+        if (!balance) {
+          if (diff < 0) {
+            throw new Error('Stock balance record does not exist in target warehouse for decrease adjustment.');
+          }
+          balance = new StockBalance({
             stockItemId: item.stockItemId,
             warehouseId: adjustment.warehouseId,
-            movementType: diff >= 0 ? 'adjustment_plus' : 'adjustment_minus',
-            referenceType: 'StockAdjustment',
-            referenceId: adjustment._id,
-            quantityIn: diff >= 0 ? diff : 0,
-            quantityOut: diff < 0 ? Math.abs(diff) : 0,
-            totalQuantityIn: diff >= 0 ? item.differenceTotalQuantity : 0,
-            totalQuantityOut: diff < 0 ? Math.abs(item.differenceTotalQuantity) : 0,
-            balanceQuantityAfter: balance.balanceQuantity,
-            balanceTotalQuantityAfter: balance.balanceTotalQuantity,
-            unit: item.unit || 'pcs',
-            baseUnit: item.baseUnit || 'pcs',
-            performedBy: req.user._id,
-            movementDate: new Date(),
-            notes: `Stock Adjustment: ${adjustment.reason}${reviewNote ? ` (${reviewNote})` : ''}`
+            balanceQuantity: 0,
+            balanceTotalQuantity: 0,
+            reservedQuantity: 0,
+            reservedTotalQuantity: 0,
+            availableQuantity: 0,
+            availableTotalQuantity: 0
           });
-          await movement.save(opts);
         }
+
+        balance.balanceQuantity = Number(item.adjustedQuantity.toFixed(4));
+        balance.balanceTotalQuantity = Number(item.adjustedTotalQuantity.toFixed(4));
+        balance.availableQuantity = Number(
+          (balance.balanceQuantity - balance.reservedQuantity).toFixed(4)
+        );
+        balance.availableTotalQuantity = Number(
+          (balance.balanceTotalQuantity - balance.reservedTotalQuantity).toFixed(4)
+        );
+        balance.lastMovementDate = new Date();
+        await balance.save(opts);
+
+        const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
+        const movement = new StockMovement({
+          movementCode,
+          stockItemId: item.stockItemId,
+          warehouseId: adjustment.warehouseId,
+          movementType: diff >= 0 ? 'adjustment_plus' : 'adjustment_minus',
+          referenceType: 'StockAdjustment',
+          referenceId: adjustment._id,
+          quantityIn: diff >= 0 ? diff : 0,
+          quantityOut: diff < 0 ? Math.abs(diff) : 0,
+          totalQuantityIn: diff >= 0 ? item.differenceTotalQuantity : 0,
+          totalQuantityOut: diff < 0 ? Math.abs(item.differenceTotalQuantity) : 0,
+          balanceQuantityAfter: balance.balanceQuantity,
+          balanceTotalQuantityAfter: balance.balanceTotalQuantity,
+          unit: item.unit || 'pcs',
+          baseUnit: item.baseUnit || 'pcs',
+          multiplier: item.multiplier || 1,
+          performedBy: req.user._id,
+          movementDate: new Date(),
+          notes: `Stock Adjustment: ${adjustment.reason}${reviewNote ? ` (${reviewNote})` : ''}`
+        });
+        await movement.save(opts);
       }
 
       adjustment.status = 'approved';
@@ -692,9 +812,81 @@ export const getStockTransfers = async (req, res) => {
 
 export const createStockTransfer = async (req, res) => {
   try {
+    const {
+      sourceWarehouseId: bodySourceId,
+      fromWarehouseId,
+      destinationWarehouseId: bodyDestId,
+      toWarehouseId,
+      items = [],
+      notes = ''
+    } = req.body;
+
+    const sourceWarehouseId = bodySourceId || fromWarehouseId;
+    const destinationWarehouseId = bodyDestId || toWarehouseId;
+
+    if (!sourceWarehouseId || !destinationWarehouseId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Both source and destination warehouses are required'
+      });
+    }
+
+    if (String(sourceWarehouseId) === String(destinationWarehouseId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Source and destination warehouses must be different'
+      });
+    }
+
+    if (!Array.isArray(items) || items.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one stock item is required for transfer'
+      });
+    }
+
+    const stockIds = items.map((it) => it.stockItemId).filter(Boolean);
+    const stockDocs = await StockItem.find({ _id: { $in: stockIds } }).lean();
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+
+    let totalQuantity = 0;
+    let totalTotalQuantity = 0;
+
+    const formattedItems = items.map((item) => {
+      const stock = stockMap.get(String(item.stockItemId));
+      const multNum = stock?.multiplierNumerator ?? Number(item.multiplierNumerator) ?? 1;
+      const multDen = stock?.multiplierDenominator ?? Number(item.multiplierDenominator) ?? 1;
+      const multiplier =
+        stock?.multiplier ||
+        (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : Number(item.multiplier) || 1);
+
+      const sentQty = Number(item.sentQuantity ?? item.quantity) || 0;
+      const sentTotal = Number((sentQty * multiplier).toFixed(4));
+
+      totalQuantity += sentQty;
+      totalTotalQuantity += sentTotal;
+
+      return {
+        ...item,
+        sentQuantity: sentQty,
+        sentTotalQuantity: sentTotal,
+        unit: item.unit || stock?.unit,
+        baseUnit: item.baseUnit || stock?.baseUnit,
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
+        multiplier
+      };
+    });
+
     const transferCode = await generateCode('TRF', StockTransfer, 'transferCode');
     const transfer = new StockTransfer({
-      ...req.body,
+      sourceWarehouseId,
+      destinationWarehouseId,
+      items: formattedItems,
+      totalItems: formattedItems.length,
+      totalQuantity,
+      totalTotalQuantity,
+      notes,
       transferCode,
       requestedBy: req.user._id,
       status: 'pending_approval'
@@ -717,6 +909,55 @@ export const createStockTransfer = async (req, res) => {
   }
 };
 
+export const approveStockTransfer = async (req, res) => {
+  try {
+    const transfer = await StockTransfer.findById(req.params.id);
+    if (!transfer) {
+      return res.status(404).json({ success: false, message: 'Transfer not found' });
+    }
+    if (transfer.status === 'in_transit' || transfer.status === 'received') {
+      return res.status(400).json({ success: false, message: `Transfer is already ${transfer.status}` });
+    }
+    if (transfer.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot approve a cancelled transfer' });
+    }
+
+    transfer.status = 'in_transit';
+    transfer.approvedBy = req.user._id;
+    transfer.transferredBy = req.user._id;
+    await transfer.save();
+
+    res.json({ success: true, message: 'Stock transfer approved and in transit', data: transfer });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const rejectStockTransfer = async (req, res) => {
+  try {
+    const { rejectionReason, comments, notes } = req.body || {};
+    const transfer = await StockTransfer.findById(req.params.id);
+    if (!transfer) {
+      return res.status(404).json({ success: false, message: 'Transfer not found' });
+    }
+    if (transfer.status === 'received') {
+      return res.status(400).json({ success: false, message: 'Cannot reject an already received transfer' });
+    }
+    if (transfer.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Transfer is already cancelled' });
+    }
+
+    const reasonText = rejectionReason || comments || notes || 'Transfer rejected by Management';
+    transfer.status = 'cancelled';
+    transfer.notes = transfer.notes ? `${transfer.notes} | Rejected: ${reasonText}` : `Rejected: ${reasonText}`;
+    await transfer.save();
+
+    res.json({ success: true, message: 'Stock transfer rejected', data: transfer });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 export const receiveStockTransfer = async (req, res) => {
   try {
     const { notes, receiverComment, comments } = req.body || {};
@@ -725,6 +966,12 @@ export const receiveStockTransfer = async (req, res) => {
     const transfer = await StockTransfer.findById(req.params.id);
     if (!transfer) {
       return res.status(404).json({ success: false, message: 'Transfer not found' });
+    }
+    if (transfer.status === 'received') {
+      return res.status(400).json({ success: false, message: 'Transfer has already been received' });
+    }
+    if (transfer.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot receive a cancelled transfer' });
     }
 
     await withTransaction(async (session) => {
@@ -740,9 +987,20 @@ export const receiveStockTransfer = async (req, res) => {
         }).session(session);
 
         if (sourceBal) {
-          sourceBal.balanceQuantity = Math.max(0, sourceBal.balanceQuantity - item.sentQuantity);
-          sourceBal.balanceTotalQuantity = Math.max(0, sourceBal.balanceTotalQuantity - item.sentTotalQuantity);
-          sourceBal.availableQuantity = Math.max(0, sourceBal.balanceQuantity - sourceBal.reservedQuantity);
+          sourceBal.balanceQuantity = Math.max(0, Number((sourceBal.balanceQuantity - item.sentQuantity).toFixed(4)));
+          sourceBal.balanceTotalQuantity = Math.max(
+            0,
+            Number((sourceBal.balanceTotalQuantity - item.sentTotalQuantity).toFixed(4))
+          );
+          sourceBal.availableQuantity = Math.max(
+            0,
+            Number((sourceBal.balanceQuantity - sourceBal.reservedQuantity).toFixed(4))
+          );
+          sourceBal.availableTotalQuantity = Math.max(
+            0,
+            Number((sourceBal.balanceTotalQuantity - sourceBal.reservedTotalQuantity).toFixed(4))
+          );
+          sourceBal.lastMovementDate = new Date();
           await sourceBal.save(opts);
         }
 
@@ -765,9 +1023,13 @@ export const receiveStockTransfer = async (req, res) => {
           });
         }
 
-        destBal.balanceQuantity += receivedQty;
-        destBal.balanceTotalQuantity += receivedTotal;
-        destBal.availableQuantity = destBal.balanceQuantity - destBal.reservedQuantity;
+        destBal.balanceQuantity = Number((destBal.balanceQuantity + receivedQty).toFixed(4));
+        destBal.balanceTotalQuantity = Number((destBal.balanceTotalQuantity + receivedTotal).toFixed(4));
+        destBal.availableQuantity = Number((destBal.balanceQuantity - destBal.reservedQuantity).toFixed(4));
+        destBal.availableTotalQuantity = Number(
+          (destBal.balanceTotalQuantity - destBal.reservedTotalQuantity).toFixed(4)
+        );
+        destBal.lastMovementDate = new Date();
         await destBal.save(opts);
 
         // Movements for source and destination
@@ -842,9 +1104,54 @@ export const getStockCounts = async (req, res) => {
 
 export const createStockCount = async (req, res) => {
   try {
+    const { warehouseId, countDate, notes = '', items = [] } = req.body;
+    const validItems = (Array.isArray(items) ? items : []).filter((it) => it.stockItemId);
+
+    const stockIds = validItems.map((it) => it.stockItemId);
+    const [stockDocs, balanceDocs] = await Promise.all([
+      stockIds.length > 0 ? StockItem.find({ _id: { $in: stockIds } }).lean() : [],
+      stockIds.length > 0 && warehouseId
+        ? StockBalance.find({ warehouseId, stockItemId: { $in: stockIds } }).lean()
+        : []
+    ]);
+
+    const stockMap = new Map(stockDocs.map((s) => [String(s._id), s]));
+    const balanceMap = new Map(balanceDocs.map((b) => [String(b.stockItemId), b]));
+
+    const formattedItems = validItems.map((item) => {
+      const stock = stockMap.get(String(item.stockItemId));
+      const balance = balanceMap.get(String(item.stockItemId));
+      const multiplier = stock?.multiplier || Number(item.multiplier) || 1;
+      const systemQuantity = Number(item.systemQuantity ?? balance?.balanceQuantity ?? 0);
+      const systemTotalQuantity = Number(
+        item.systemTotalQuantity ?? balance?.balanceTotalQuantity ?? systemQuantity * multiplier
+      );
+      const physicalQuantity = Number(item.physicalQuantity ?? item.countedQuantity ?? 0);
+      const physicalTotalQuantity = Number((physicalQuantity * multiplier).toFixed(4));
+      const differenceQuantity = Number((physicalQuantity - systemQuantity).toFixed(4));
+      const differenceTotalQuantity = Number((physicalTotalQuantity - systemTotalQuantity).toFixed(4));
+
+      return {
+        ...item,
+        systemQuantity,
+        systemTotalQuantity,
+        physicalQuantity,
+        physicalTotalQuantity,
+        differenceQuantity,
+        differenceTotalQuantity,
+        unit: item.unit || stock?.unit,
+        baseUnit: item.baseUnit || stock?.baseUnit,
+        multiplier
+      };
+    });
+
     const countCode = await generateCode('CNT', StockCount, 'countCode');
     const stockCount = new StockCount({
-      ...req.body,
+      warehouseId,
+      countDate: countDate || new Date(),
+      notes,
+      items: formattedItems,
+      totalItems: formattedItems.length,
       countCode,
       countedBy: req.user._id,
       status: 'in_progress'
@@ -865,20 +1172,74 @@ export const reconcileStockCount = async (req, res) => {
     if (!count) {
       return res.status(404).json({ success: false, message: 'Stock count not found' });
     }
+    if (count.status === 'reconciled') {
+      return res.status(400).json({ success: false, message: 'Stock count is already reconciled' });
+    }
+    if (count.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Cannot reconcile a cancelled stock count' });
+    }
 
     await withTransaction(async (session) => {
       const opts = session ? { session } : {};
       for (const item of count.items) {
-        const balance = await StockBalance.findOne({
+        let balance = await StockBalance.findOne({
           stockItemId: item.stockItemId,
           warehouseId: count.warehouseId
         }).session(session);
 
+        if (!balance && item.physicalQuantity > 0) {
+          balance = new StockBalance({
+            stockItemId: item.stockItemId,
+            warehouseId: count.warehouseId,
+            balanceQuantity: 0,
+            balanceTotalQuantity: 0,
+            reservedQuantity: 0,
+            reservedTotalQuantity: 0,
+            availableQuantity: 0,
+            availableTotalQuantity: 0
+          });
+        }
+
         if (balance) {
-          balance.balanceQuantity = item.physicalQuantity;
-          balance.balanceTotalQuantity = item.physicalTotalQuantity;
-          balance.availableQuantity = balance.balanceQuantity - balance.reservedQuantity;
+          const prevQty = balance.balanceQuantity;
+          const diff = Number((item.physicalQuantity - prevQty).toFixed(4));
+          const diffTotal = Number((item.physicalTotalQuantity - balance.balanceTotalQuantity).toFixed(4));
+
+          balance.balanceQuantity = Number(item.physicalQuantity.toFixed(4));
+          balance.balanceTotalQuantity = Number(item.physicalTotalQuantity.toFixed(4));
+          balance.availableQuantity = Number(
+            (balance.balanceQuantity - balance.reservedQuantity).toFixed(4)
+          );
+          balance.availableTotalQuantity = Number(
+            (balance.balanceTotalQuantity - balance.reservedTotalQuantity).toFixed(4)
+          );
+          balance.lastMovementDate = new Date();
           await balance.save(opts);
+
+          if (diff !== 0) {
+            const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
+            const movement = new StockMovement({
+              movementCode,
+              stockItemId: item.stockItemId,
+              warehouseId: count.warehouseId,
+              movementType: diff >= 0 ? 'adjustment_plus' : 'adjustment_minus',
+              referenceType: 'StockCount',
+              referenceId: count._id,
+              quantityIn: diff >= 0 ? diff : 0,
+              quantityOut: diff < 0 ? Math.abs(diff) : 0,
+              totalQuantityIn: diff >= 0 ? diffTotal : 0,
+              totalQuantityOut: diff < 0 ? Math.abs(diffTotal) : 0,
+              balanceQuantityAfter: balance.balanceQuantity,
+              balanceTotalQuantityAfter: balance.balanceTotalQuantity,
+              unit: item.unit || 'pcs',
+              baseUnit: item.baseUnit || 'pcs',
+              multiplier: item.multiplier || 1,
+              performedBy: req.user._id,
+              movementDate: new Date(),
+              notes: `Stock Count Reconciliation: ${count.countCode}${reconcileNote ? ` (${reconcileNote})` : ''}`
+            });
+            await movement.save(opts);
+          }
         }
       }
 
@@ -892,6 +1253,33 @@ export const reconcileStockCount = async (req, res) => {
     });
 
     res.json({ success: true, message: 'Stock count reconciled with inventory', data: count });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const cancelStockCount = async (req, res) => {
+  try {
+    const { rejectionReason, comments, notes } = req.body || {};
+    const count = await StockCount.findById(req.params.id);
+    if (!count) {
+      return res.status(404).json({ success: false, message: 'Stock count not found' });
+    }
+    if (count.status === 'reconciled') {
+      return res.status(400).json({ success: false, message: 'Cannot cancel a reconciled stock count' });
+    }
+    if (count.status === 'cancelled') {
+      return res.status(400).json({ success: false, message: 'Stock count is already cancelled' });
+    }
+
+    const reasonText = rejectionReason || comments || notes || 'Cancelled by Management';
+    count.status = 'cancelled';
+    count.approvalComment = reasonText;
+    count.approvedBy = req.user._id;
+    count.approvedAt = new Date();
+    await count.save();
+
+    res.json({ success: true, message: 'Stock count cancelled', data: count });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

@@ -59,11 +59,11 @@ import StockItemList from './pages/store/StockItemList';
 import StockBalanceList from './pages/store/StockBalanceList';
 import StaffRequisitionList from './pages/store/StaffRequisitionList';
 import StoreIssueVoucherList from './pages/store/StoreIssueVoucherList';
+import StaffReturnList from './pages/store/StaffReturnList';
 import StoreGRVAcceptanceList from './pages/store/StoreGRVAcceptanceList';
 import StockMovementsList from './pages/store/StockMovementsList';
 import StockOperations from './pages/store/StockOperations';
 import WarehouseList from './pages/store/WarehouseList';
-import StoreReports from './pages/store/StoreReports';
 
 // Purchaser Subsystem Pages (Module 03)
 import PurchaserLayout from './pages/purchaser/PurchaserLayout';
@@ -295,11 +295,11 @@ export default function App() {
                       <Route path="balances" element={<StockBalanceList />} />
                       <Route path="requests" element={<StaffRequisitionList />} />
                       <Route path="siv" element={<StoreIssueVoucherList />} />
+                      <Route path="returns" element={<StaffReturnList />} />
                       <Route path="grv-receipts" element={<StoreGRVAcceptanceList />} />
                       <Route path="movements" element={<StockMovementsList />} />
                       <Route path="operations" element={<StockOperations />} />
                       <Route path="warehouses" element={<WarehouseList />} />
-                      <Route path="reports" element={<StoreReports />} />
                     </Route>
 
                     {/* Protected Purchaser Subsystem Routes (Module 03) */}
