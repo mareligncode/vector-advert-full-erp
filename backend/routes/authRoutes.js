@@ -9,7 +9,9 @@ import {
   resetPassword,
   updateUserRoles,
   getTelegramLinkCode,
-  unlinkTelegram
+  unlinkTelegram,
+  sendTestTelegramNotification,
+  loginWithTelegramWebApp
 } from '../controllers/authController.js';
 import { protect, optionalProtect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES } from '../constants/roles.js';
@@ -22,6 +24,7 @@ router.post('/register', optionalProtect, register);
 router.post('/login', login);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
+router.post('/telegram/webapp-auth', loginWithTelegramWebApp);
 
 // Protected routes
 router.get('/me', protect, getMe);
@@ -29,6 +32,7 @@ router.post('/change-password', protect, changePassword);
 router.get('/registration-permissions', protect, getRegistrationPermissions);
 router.post('/telegram/link-code', protect, getTelegramLinkCode);
 router.post('/telegram/unlink', protect, unlinkTelegram);
+router.post('/telegram/test-notification', protect, sendTestTelegramNotification);
 
 // Role management route (CEO, CAO, COO, Super Admin, HR Manager)
 router.patch(

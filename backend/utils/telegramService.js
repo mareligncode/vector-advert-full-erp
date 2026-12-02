@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Telegraf } from 'telegraf';
 import User from '../models/User.js';
 
@@ -19,12 +20,14 @@ export const initTelegramBot = () => {
     // /start command - supports deep linking e.g. /start link_CODE
     bot.start(async (ctx) => {
       try {
-        const payload = ctx.payload; // argument after /start
+        const payload = (ctx.payload || '').trim(); // argument after /start
         const chatId = ctx.chat.id.toString();
         const username = ctx.from.username || ctx.from.first_name || '';
 
-        if (payload && payload.startsWith('link_')) {
-          const connectCode = payload.replace('link_', '').trim();
+        if (payload) {
+          const connectCode = payload.startsWith('link_')
+            ? payload.replace(/^link_/, '').trim()
+            : payload;
           const user = await User.findOne({ telegramConnectCode: connectCode });
 
           if (user) {
@@ -60,7 +63,8 @@ export const initTelegramBot = () => {
           return ctx.reply('Please provide your verification code. Example:\n/link 123456');
         }
 
-        const connectCode = parts[1].trim();
+        const rawArg = parts[1].trim();
+        const connectCode = rawArg.startsWith('link_') ? rawArg.replace(/^link_/, '') : rawArg;
         const user = await User.findOne({ telegramConnectCode: connectCode });
 
         if (!user) {
@@ -155,6 +159,100 @@ export const sendTelegramMessage = async (chatId, message, extra = {}) => {
     console.error(`[Telegram Bot] Failed to send message to ${chatId}:`, error.message);
     return { success: false, error: error.message };
   }
+};
+
+/**
+ * Encode an internal ERP route (e.g. "/store/requests") into a Telegram-safe
+ * startapp parameter ([A-Za-z0-9_-] only).
+ */
+export const encodeStartAppPath = (routePath = '/dashboard') => {
+  const cleaned = String(routePath || '/dashboard')
+    .trim()
+    .replace(/^\/+|\/+$/g, '');
+  if (!cleaned) return 'dashboard';
+  return cleaned.replace(/\//g, '__').replace(/[^A-Za-z0-9_-]/g, '_');
+};
+
+/**
+ * Build a Telegram Direct Mini App link with startapp query parameter
+ * using TELEGRAM_BOT_DIRECT_LINK (e.g. https://t.me/vector_erp_bot/erp?startapp=store__requests)
+ */
+export const buildTelegramDirectAppUrl = (routePath = '/dashboard') => {
+  const directBase = (process.env.TELEGRAM_BOT_DIRECT_LINK || '').trim().replace(/\/+$/, '');
+  const botUsername = (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
+  const base = directBase || (botUsername ? `https://t.me/${botUsername}/erp` : '');
+  const startAppParam = encodeStartAppPath(routePath);
+
+  if (!base) {
+    return { directAppUrl: null, startAppParam };
+  }
+
+  const separator = base.includes('?') ? '&' : '?';
+  return {
+    directAppUrl: `${base}${separator}startapp=${encodeURIComponent(startAppParam)}`,
+    startAppParam
+  };
+};
+
+/**
+ * Verify Telegram Mini App WebApp.initData HMAC-SHA256 signature.
+ * Ensures the request genuinely originated from Telegram for our bot token.
+ */
+export const verifyTelegramWebAppInitData = (initData, botToken = process.env.TELEGRAM_BOT_TOKEN) => {
+  if (!initData || !botToken) {
+    return { valid: false, reason: 'Missing initData or bot token' };
+  }
+
+  const params = new URLSearchParams(initData);
+  const hash = params.get('hash');
+  if (!hash) {
+    return { valid: false, reason: 'Missing hash in initData' };
+  }
+
+  const authDate = Number(params.get('auth_date'));
+  if (!authDate || Number.isNaN(authDate)) {
+    return { valid: false, reason: 'Missing or invalid auth_date' };
+  }
+
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (nowSec - authDate > 86400) {
+    return { valid: false, reason: 'Telegram WebApp session expired' };
+  }
+
+  params.delete('hash');
+  const dataCheckString = Array.from(params.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('\n');
+
+  const secretKey = crypto.createHmac('sha256', 'WebAppData').update(botToken).digest();
+  const computedHashHex = crypto
+    .createHmac('sha256', secretKey)
+    .update(dataCheckString)
+    .digest('hex');
+
+  const hashBuf = Buffer.from(hash, 'hex');
+  const computedBuf = Buffer.from(computedHashHex, 'hex');
+  if (hashBuf.length !== computedBuf.length || !crypto.timingSafeEqual(hashBuf, computedBuf)) {
+    return { valid: false, reason: 'Invalid Telegram WebApp signature' };
+  }
+
+  let tgUser = null;
+  try {
+    tgUser = JSON.parse(params.get('user') || 'null');
+  } catch {
+    return { valid: false, reason: 'Invalid user payload in initData' };
+  }
+
+  if (!tgUser || !tgUser.id) {
+    return { valid: false, reason: 'Telegram user ID missing in initData' };
+  }
+
+  return {
+    valid: true,
+    telegramUser: tgUser,
+    startParam: params.get('start_param') || null
+  };
 };
 
 /**

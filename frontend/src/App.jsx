@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { SidebarProvider } from './context/SidebarContext';
@@ -86,6 +86,36 @@ function StoreIndexRoute() {
   return <Navigate to="/store/requests" replace />;
 }
 
+function TelegramStartAppHandler() {
+  const navigate = useNavigate();
+  const handledRef = useRef(false);
+
+  useEffect(() => {
+    if (handledRef.current) return;
+
+    const tgWebApp = window.Telegram?.WebApp;
+    tgWebApp?.ready?.();
+    tgWebApp?.expand?.();
+
+    const params = new URLSearchParams(window.location.search);
+    const rawStartApp =
+      tgWebApp?.initDataUnsafe?.start_param ||
+      params.get('tgWebAppStartParam') ||
+      params.get('startapp');
+
+    if (rawStartApp) {
+      handledRef.current = true;
+      const targetPath = `/${String(rawStartApp)
+        .trim()
+        .replace(/^\/+/, '')
+        .replace(/__/g, '/')}`;
+      navigate(targetPath, { replace: true });
+    }
+  }, [navigate]);
+
+  return null;
+}
+
 export default function App() {
   const [pausedMessage, setPausedMessage] = useState(null);
 
@@ -126,6 +156,7 @@ export default function App() {
       <AuthProvider>
         <SidebarProvider>
           <BrowserRouter>
+            <TelegramStartAppHandler />
             {/* Fixed Viewport Root Shell */}
             <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-50 dark:bg-[#070b12] text-slate-800 dark:text-slate-100">
               {/* Header: Fixed permanently at top */}
