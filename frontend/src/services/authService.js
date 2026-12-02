@@ -61,6 +61,18 @@ export const authService = {
   unlinkTelegram: async () => {
     const res = await api.post('/auth/telegram/unlink');
     return res.data;
+  },
+
+  // Send Telegram test notification with module/submodule startapp link
+  sendTestTelegramNotification: async (payload) => {
+    const res = await api.post('/auth/telegram/test-notification', payload);
+    return res.data;
+  },
+
+  // Auto-authenticate inside Telegram Mini App using signed WebApp.initData
+  loginWithTelegramWebApp: async (initData) => {
+    const res = await api.post('/auth/telegram/webapp-auth', { initData });
+    return res.data;
   }
 };
 

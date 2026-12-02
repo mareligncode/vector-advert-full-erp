@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Mail, Lock, Eye, EyeOff, AlertCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -7,8 +7,10 @@ import VectorLogo from '../../components/VectorLogo';
 
 export default function Login() {
   const { t } = useTranslation();
-  const { login } = useAuth();
+  const { login, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const redirectTarget = location.state?.from?.pathname || '/dashboard';
 
   const [formData, setFormData] = useState({
     email: '',
@@ -52,7 +54,7 @@ export default function Login() {
         } else {
           setSuccessMsg(t('auth.loginSuccess'));
           setTimeout(() => {
-            navigate('/dashboard');
+            navigate(redirectTarget, { replace: true });
           }, 600);
         }
       }
@@ -63,6 +65,10 @@ export default function Login() {
       setLoading(false);
     }
   };
+
+  if (!authLoading && isAuthenticated) {
+    return <Navigate to={redirectTarget} replace />;
+  }
 
   return (
     <div className="min-h-[calc(100vh-3.5rem)] sm:min-h-[calc(100vh-4rem)] flex items-center justify-center p-3 xs:p-4 sm:p-6 lg:p-8 py-6 sm:py-10">

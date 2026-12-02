@@ -39,18 +39,25 @@ export default function Dashboard() {
 
   const [telegramData, setTelegramData] = useState(null);
   const [telegramLoading, setTelegramLoading] = useState(false);
+  const [telegramError, setTelegramError] = useState('');
   const [copied, setCopied] = useState(false);
+  const [copiedCmd, setCopiedCmd] = useState(false);
   const [unlinkSuccess, setUnlinkSuccess] = useState('');
 
   const fetchTelegramInfo = async () => {
     try {
       setTelegramLoading(true);
+      setTelegramError('');
       const res = await authService.getTelegramLinkCode();
       if (res.success && res.data) {
         setTelegramData(res.data);
+        return res.data;
       }
+      return null;
     } catch (err) {
       console.error('Failed to get Telegram info:', err);
+      setTelegramError(err.response?.data?.message || 'Failed to get Telegram link');
+      return null;
     } finally {
       setTelegramLoading(false);
     }
@@ -60,11 +67,38 @@ export default function Dashboard() {
     fetchTelegramInfo();
   }, []);
 
+  // Refresh link status when returning from Telegram tab/app
+  useEffect(() => {
+    const handleFocus = () => {
+      refreshUser?.();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [refreshUser]);
+
   const handleCopyLink = () => {
     if (telegramData?.deepLink) {
       navigator.clipboard.writeText(telegramData.deepLink);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const handleCopyCommand = () => {
+    const cmd = telegramData?.linkCommand || (telegramData?.connectCode ? `/link ${telegramData.connectCode}` : '');
+    if (cmd) {
+      navigator.clipboard.writeText(cmd);
+      setCopiedCmd(true);
+      setTimeout(() => setCopiedCmd(false), 2000);
+    }
+  };
+
+  const handleConnectTelegram = async () => {
+    const data = telegramData?.deepLink ? telegramData : await fetchTelegramInfo();
+    if (data?.deepLink) {
+      window.open(data.deepLink, '_blank', 'noopener,noreferrer');
+    } else {
+      setTelegramError('Telegram bot username is not active on the backend server. Restart the backend after updating backend/.env.');
     }
   };
 
@@ -251,6 +285,11 @@ export default function Dashboard() {
                 {unlinkSuccess}
               </div>
             )}
+            {telegramError && (
+              <div className="mb-4 p-2.5 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 text-xs rounded-xl">
+                {telegramError}
+              </div>
+            )}
 
             {/* If linked */}
             {telegramData?.isLinked || user?.telegramChatId ? (
@@ -307,17 +346,42 @@ export default function Dashboard() {
                       <span>{t('dashboard.linkTelegramBtn')}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
+
+                    {telegramData.connectCode && (
+                      <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                          Or send this command directly to @{telegramData.botUsername || 'vector_erp_bot'}:
+                        </p>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            readOnly
+                            value={telegramData.linkCommand || `/link ${telegramData.connectCode}`}
+                            className="min-w-0 flex-1 px-3 py-1.5 bg-slate-100 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono text-slate-700 dark:text-slate-300"
+                          />
+                          <button
+                            type="button"
+                            onClick={handleCopyCommand}
+                            className="shrink-0 p-2 rounded-lg bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-[#00ced1] hover:text-white transition-colors cursor-pointer"
+                            title={t('common.copy')}
+                          >
+                            {copiedCmd ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 ) : (
                   <button
                     type="button"
-                    onClick={fetchTelegramInfo}
-                    className="w-full py-2 px-3 rounded-xl text-xs font-bold text-slate-950 shadow-sm hover:brightness-105 transition-all cursor-pointer"
+                    onClick={handleConnectTelegram}
+                    disabled={telegramLoading}
+                    className="w-full py-2 px-3 rounded-xl text-xs font-bold text-slate-950 shadow-sm hover:brightness-105 transition-all cursor-pointer disabled:opacity-60"
                     style={{
                       backgroundColor: '#00ced1'
                     }}
                   >
-                    {t('dashboard.linkTelegramBtn')}
+                    {telegramLoading ? 'Generating link...' : t('dashboard.linkTelegramBtn')}
                   </button>
                 )}
               </div>

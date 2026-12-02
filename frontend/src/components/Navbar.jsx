@@ -10,11 +10,13 @@ import {
   X,
   LayoutDashboard,
   PanelLeft,
-  Layers
+  Layers,
+  Bell
 } from 'lucide-react';
 import VectorLogo from './VectorLogo';
 import ThemeToggle from './ThemeToggle';
 import LanguageToggle from './LanguageToggle';
+import NotificationTestModal from './NotificationTestModal';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
 import { CAN_REGISTER_ROLES, hasAnyRole } from '../utils/rbac';
@@ -27,6 +29,7 @@ export default function Navbar() {
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [notifModalOpen, setNotifModalOpen] = useState(false);
 
   // Close mobile drawer on route navigation
   useEffect(() => {
@@ -51,7 +54,8 @@ export default function Navbar() {
   const isAuthorizedToRegister = hasAnyRole(user, CAN_REGISTER_ROLES);
 
   return (
-    <header className="shrink-0 w-full z-40 backdrop-blur-md bg-white/90 dark:bg-[#070b12]/90 border-b border-slate-200/80 dark:border-slate-800 transition-colors relative">
+    <>
+      <header className="shrink-0 w-full z-40 backdrop-blur-md bg-white/90 dark:bg-[#070b12]/90 border-b border-slate-200/80 dark:border-slate-800 transition-colors relative">
       <div className="w-full px-3 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand / Logo + Sidebar Toggle */}
         <div className="flex items-center gap-2 shrink-0">
@@ -88,6 +92,17 @@ export default function Navbar() {
 
           {isAuthenticated ? (
             <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-800">
+              {/* Notification Bell (Telegram Notification Tester) */}
+              <button
+                type="button"
+                onClick={() => setNotifModalOpen(true)}
+                className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-colors cursor-pointer"
+                title="Test Telegram Notification"
+                aria-label="Test Telegram Notification"
+              >
+                <Bell className="w-4 h-4 text-[#00ced1]" />
+              </button>
+
               {/* HR Portal Shortcut */}
               <Link
                 to="/hr"
@@ -146,6 +161,17 @@ export default function Navbar() {
 
         {/* Mobile Action Controls & Hamburger (below md) */}
         <div className="flex md:hidden items-center gap-1.5">
+          {isAuthenticated && (
+            <button
+              type="button"
+              onClick={() => setNotifModalOpen(true)}
+              className="p-2 rounded-xl text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+              title="Test Telegram Notification"
+              aria-label="Test Telegram Notification"
+            >
+              <Bell className="w-4 h-4 text-[#00ced1]" />
+            </button>
+          )}
           <ThemeToggle variant="compact" />
 
           {/* Hamburger Toggle Button */}
@@ -274,6 +300,11 @@ export default function Navbar() {
           </div>
         </div>
       )}
-    </header>
+      </header>
+      <NotificationTestModal
+        isOpen={notifModalOpen}
+        onClose={() => setNotifModalOpen(false)}
+      />
+    </>
   );
 }

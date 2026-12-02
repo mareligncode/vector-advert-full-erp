@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useState, useEffect } from 'react';
 import { authService } from '../services/authService';
 
 const AuthContext = createContext();
@@ -16,16 +16,38 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => localStorage.getItem('vector_token') || null);
   const [loading, setLoading] = useState(true);
 
-  // Validate session on load
+  const logout = () => {
+    setUser(null);
+    setToken(null);
+    localStorage.removeItem('vector_token');
+    localStorage.removeItem('vector_user');
+  };
+
+  // Validate session on load (and auto-authenticate inside Telegram Mini App)
   useEffect(() => {
+    const getTelegramInitData = () => {
+      if (window.Telegram?.WebApp?.initData) {
+        return window.Telegram.WebApp.initData;
+      }
+      try {
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        return hashParams.get('tgWebAppData') || '';
+      } catch {
+        return '';
+      }
+    };
+
     const checkAuth = async () => {
+      let authenticated = false;
       const storedToken = localStorage.getItem('vector_token');
+
       if (storedToken) {
         try {
           const res = await authService.getMe();
           if (res.success && res.data) {
             setUser(res.data);
             localStorage.setItem('vector_user', JSON.stringify(res.data));
+            authenticated = true;
           } else {
             logout();
           }
@@ -33,6 +55,27 @@ export const AuthProvider = ({ children }) => {
           logout();
         }
       }
+
+      if (!authenticated) {
+        const tgInitData = getTelegramInitData();
+        if (tgInitData) {
+          try {
+            window.Telegram?.WebApp?.ready?.();
+            window.Telegram?.WebApp?.expand?.();
+            const res = await authService.loginWithTelegramWebApp(tgInitData);
+            if (res.success && res.data?.token) {
+              const { token: receivedToken, ...userData } = res.data;
+              setToken(receivedToken);
+              setUser(userData);
+              localStorage.setItem('vector_token', receivedToken);
+              localStorage.setItem('vector_user', JSON.stringify(userData));
+            }
+          } catch (err) {
+            console.warn('Telegram Mini App auto-auth skipped:', err.response?.data?.message || err.message);
+          }
+        }
+      }
+
       setLoading(false);
     };
 
@@ -76,13 +119,6 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem('vector_user', JSON.stringify(userData));
     }
     return res;
-  };
-
-  const logout = () => {
-    setUser(null);
-    setToken(null);
-    localStorage.removeItem('vector_token');
-    localStorage.removeItem('vector_user');
   };
 
   const refreshUser = async () => {

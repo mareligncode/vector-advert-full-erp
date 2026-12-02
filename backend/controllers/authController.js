@@ -3,7 +3,11 @@ import User from '../models/User.js';
 import { generateToken } from '../middleware/authMiddleware.js';
 import { ALL_ROLES, ROLES, getAllowedRegistrationRoles } from '../constants/roles.js';
 import { sendPasswordResetEmail } from '../utils/emailService.js';
-import { sendTelegramMessage } from '../utils/telegramService.js';
+import {
+  sendTelegramMessage,
+  buildTelegramDirectAppUrl,
+  verifyTelegramWebAppInitData
+} from '../utils/telegramService.js';
 
 /**
  * Generate a cryptographically random, readable temporary password
@@ -459,7 +463,7 @@ export const getTelegramLinkCode = async (req, res) => {
     user.telegramConnectCode = connectCode;
     await user.save();
 
-    const botUsername = process.env.TELEGRAM_BOT_USERNAME || '';
+    const botUsername = (process.env.TELEGRAM_BOT_USERNAME || '').trim().replace(/^@/, '');
     const deepLink = botUsername
       ? `https://t.me/${botUsername}?start=link_${connectCode}`
       : null;
@@ -468,6 +472,8 @@ export const getTelegramLinkCode = async (req, res) => {
       success: true,
       data: {
         connectCode,
+        linkCommand: `/link ${connectCode}`,
+        botUsername: botUsername || null,
         deepLink,
         isLinked: !!user.telegramChatId,
         telegramUsername: user.telegramUsername || null
@@ -498,6 +504,175 @@ export const unlinkTelegram = async (req, res) => {
     return res.status(200).json({
       success: true,
       message: 'Telegram account unlinked successfully'
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+const escapeTelegramHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+/**
+ * @desc    Auto-authenticate a linked user opening the Telegram Mini App via signed initData
+ * @route   POST /api/auth/telegram/webapp-auth
+ * @access  Public (verified via Telegram WebApp HMAC signature)
+ */
+export const loginWithTelegramWebApp = async (req, res) => {
+  try {
+    const { initData } = req.body || {};
+    const verification = verifyTelegramWebAppInitData(initData);
+
+    if (!verification.valid) {
+      return res.status(401).json({
+        success: false,
+        message: verification.reason || 'Invalid Telegram WebApp authentication data'
+      });
+    }
+
+    const tgUser = verification.telegramUser;
+    const user = await User.findOne({ telegramChatId: String(tgUser.id) });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'No ERP account is linked to this Telegram account. Please log in once and link Telegram on the Dashboard.'
+      });
+    }
+
+    if (user.accountStatus !== ACCOUNT_STATUS.ACTIVE) {
+      return res.status(403).json({
+        success: false,
+        message: `Account is ${user.accountStatus}. Please contact administrator.`
+      });
+    }
+
+    user.lastLoginTime = new Date();
+    if (tgUser.username && user.telegramUsername !== tgUser.username) {
+      user.telegramUsername = tgUser.username;
+    }
+    await user.save();
+
+    const token = generateToken(user._id);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Telegram Mini App authenticated',
+      data: {
+        _id: user._id,
+        email: user.email,
+        roles: user.roles,
+        accountStatus: user.accountStatus,
+        mustChangePassword: user.mustChangePassword,
+        telegramChatId: user.telegramChatId,
+        telegramUsername: user.telegramUsername,
+        lastLoginTime: user.lastLoginTime,
+        token
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * @desc    Send a test notification to the authenticated user's linked Telegram bot
+ *          with a Direct Mini App button and `startapp` query parameter
+ * @route   POST /api/auth/telegram/test-notification
+ * @access  Private
+ */
+export const sendTestTelegramNotification = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (!user.telegramChatId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Your Telegram account is not linked yet. Please link your Telegram bot on the Dashboard first.'
+      });
+    }
+
+    const {
+      moduleKey = '',
+      moduleName = 'ERP',
+      submoduleKey = '',
+      submoduleName = 'Overview',
+      path: targetPath = '/dashboard',
+      title,
+      message
+    } = req.body || {};
+
+    const normalizedPath = String(targetPath || '/dashboard').startsWith('/')
+      ? String(targetPath || '/dashboard')
+      : `/${targetPath}`;
+
+    const { directAppUrl, startAppParam } = buildTelegramDirectAppUrl(normalizedPath);
+    if (!directAppUrl) {
+      return res.status(400).json({
+        success: false,
+        message: 'TELEGRAM_BOT_DIRECT_LINK or TELEGRAM_BOT_USERNAME is not configured on the server.'
+      });
+    }
+
+    const safeTitle = escapeTelegramHtml(
+      title || `Test Notification: ${moduleName} → ${submoduleName}`
+    );
+    const safeBody = escapeTelegramHtml(
+      message || `This is a test notification for ${moduleName} (${submoduleName}).`
+    );
+    const safeModule = escapeTelegramHtml(moduleName);
+    const safeSubmodule = escapeTelegramHtml(submoduleName);
+    const safePath = escapeTelegramHtml(normalizedPath);
+    const safeUser = escapeTelegramHtml(user.email);
+
+    const text =
+      `🔔 <b>${safeTitle}</b>\n\n` +
+      `${safeBody}\n\n` +
+      `📦 <b>Module:</b> ${safeModule}\n` +
+      `📑 <b>Submodule:</b> ${safeSubmodule}\n` +
+      `🔗 <b>Route:</b> <code>${safePath}</code>\n` +
+      `👤 <b>Triggered by:</b> ${safeUser}\n\n` +
+      `<a href="${directAppUrl}">Open Bot App (${escapeTelegramHtml(startAppParam)})</a>`;
+
+    const telegramResult = await sendTelegramMessage(user.telegramChatId, text, {
+      disable_web_page_preview: true,
+      reply_markup: {
+        inline_keyboard: [
+          [
+            {
+              text: `Open ${submoduleName}`.slice(0, 64),
+              url: directAppUrl
+            }
+          ]
+        ]
+      }
+    });
+
+    if (!telegramResult.success) {
+      return res.status(502).json({
+        success: false,
+        message: telegramResult.error || telegramResult.message || 'Failed to deliver Telegram notification'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Test notification sent to Telegram!',
+      data: {
+        moduleKey,
+        moduleName,
+        submoduleKey,
+        submoduleName,
+        targetPath: normalizedPath,
+        startAppParam,
+        directAppUrl
+      }
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
