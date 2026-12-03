@@ -15,12 +15,64 @@ import {
 import grvService from '../../services/grvService';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
-import inventoryService from '../../services/inventoryService';
+import inventoryService, {
+  STOCK_CATEGORIES,
+  ITEM_TYPES,
+  UNIT_TYPES
+} from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import { useAuth } from '../../context/AuthContext';
+
+const getNextStockCode = (existingItems = [], otherRows = []) => {
+  const year = new Date().getFullYear();
+  const yearPattern = new RegExp(`^STK-${year}-(\\d+)$`, 'i');
+  const genericPattern = /^STK-(?:\d{4}-)?(\d+)$/i;
+  let maxSeq = 0;
+
+  const inspect = (code) => {
+    const str = String(code || '').trim();
+    const m = str.match(yearPattern) || str.match(genericPattern);
+    if (m && m[1]) {
+      const n = parseInt(m[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  };
+
+  existingItems.forEach((it) => inspect(it.code));
+  otherRows.forEach((r) => {
+    if (r?.isNewItem) inspect(r.itemCode);
+  });
+
+  return `STK-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
+};
+
+const createEmptyItemRow = () => ({
+  isNewItem: false,
+  stockItemId: '',
+  itemCode: '',
+  itemName: '',
+  category: 'General Inventory',
+  itemType: 'inventory',
+  description: '',
+  quantity: 1,
+  receivedQuantity: 1,
+  unit: 'roll',
+  baseUnit: 'meter',
+  multiplierNumerator: 1,
+  multiplierDenominator: 1,
+  multiplier: 1,
+  reorderLevelQuantity: 0,
+  minimumStockQuantity: 0,
+  maximumStockQuantity: 0,
+  unitCost: 0,
+  reverseCalculateFromTotal: false,
+  totalPriceInput: ''
+});
 
 export default function PurchaserGRVList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
 
   const [grvs, setGrvs] = useState([]);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
@@ -52,22 +104,18 @@ export default function PurchaserGRVList() {
 
   const [formData, setFormData] = useState({
     purchaseOrderId: '',
+    purchaserGeneratedDate: new Date().toISOString().split('T')[0],
     supplierId: '',
     warehouseId: '',
     supplierInvoiceNumber: '',
     deliveryNoteNumber: '',
+    stockType: 'consumable',
+    includeVat: true,
+    deliveredByName: user?.email || '',
+    receivedByName: '',
     deliveryStatus: 'fully_delivered',
     notes: '',
-    items: [
-      {
-        stockItemId: '',
-        itemName: '',
-        quantity: 1,
-        receivedQuantity: 1,
-        unit: 'roll',
-        unitCost: 100
-      }
-    ]
+    items: [createEmptyItemRow()]
   });
 
   const fetchData = async () => {
@@ -127,10 +175,7 @@ export default function PurchaserGRVList() {
   const handleAddItemRow = () => {
     setFormData((prev) => ({
       ...prev,
-      items: [
-        ...prev.items,
-        { stockItemId: '', itemName: '', quantity: 1, receivedQuantity: 1, unit: 'roll', unitCost: 100 }
-      ]
+      items: [...prev.items, createEmptyItemRow()]
     }));
   };
 
@@ -144,15 +189,59 @@ export default function PurchaserGRVList() {
   const handleItemChange = (idx, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.items];
-      updated[idx] = { ...updated[idx], [field]: value };
-      if (field === 'stockItemId') {
+      const current = { ...updated[idx], [field]: value };
+
+      if (field === 'isNewItem') {
+        const isNew = Boolean(value);
+        current.isNewItem = isNew;
+        if (isNew) {
+          current.stockItemId = '';
+          const otherRows = updated.filter((_, i) => i !== idx);
+          current.itemCode = getNextStockCode(stockItems, otherRows);
+          current.itemName = '';
+          current.unit = current.unit || 'pcs';
+          current.baseUnit = current.baseUnit || 'pcs';
+        } else {
+          current.itemCode = '';
+          current.itemName = '';
+        }
+      } else if (field === 'stockItemId') {
         const found = stockItems.find((s) => s._id === value);
         if (found) {
-          updated[idx].itemName = found.name;
-          updated[idx].unit = found.unit || 'roll';
-          updated[idx].unitCost = found.unitCost || 0;
+          current.isNewItem = false;
+          current.itemCode = found.code || '';
+          current.itemName = found.name;
+          current.category = found.category || 'General Inventory';
+          current.itemType = found.itemType || 'inventory';
+          current.description = found.description || '';
+          current.unit = found.unit || 'roll';
+          current.baseUnit = found.baseUnit || found.unit || 'pcs';
+          current.multiplierNumerator = found.multiplierNumerator ?? 1;
+          current.multiplierDenominator = found.multiplierDenominator ?? 1;
+          current.multiplier = found.multiplier ?? 1;
+          current.unitCost = found.unitCost || 0;
         }
+      } else if (field === 'multiplierNumerator' || field === 'multiplierDenominator') {
+        const num = Number(field === 'multiplierNumerator' ? value : current.multiplierNumerator) || 0;
+        const den = Number(field === 'multiplierDenominator' ? value : current.multiplierDenominator) || 1;
+        current.multiplier = den > 0 ? Number((num / den).toFixed(6)) : 1;
+      } else if (field === 'reverseCalculateFromTotal') {
+        const isRev = Boolean(value);
+        current.reverseCalculateFromTotal = isRev;
+        if (isRev) {
+          const qty = Number(current.receivedQuantity) || 0;
+          const uc = Number(current.unitCost) || 0;
+          const mult = formData.includeVat ? 1.15 : 1;
+          current.totalPriceInput = (qty * uc * mult).toFixed(2);
+        }
+      } else if (field === 'totalPriceInput' || (field === 'receivedQuantity' && current.reverseCalculateFromTotal)) {
+        const qty = Number(field === 'receivedQuantity' ? value : current.receivedQuantity) || 0;
+        const totalIn = Number(field === 'totalPriceInput' ? value : current.totalPriceInput) || 0;
+        const subtotal = formData.includeVat ? totalIn / 1.15 : totalIn;
+        current.unitCost = qty > 0 ? Number((subtotal / qty).toFixed(4)) : 0;
       }
+
+      updated[idx] = current;
       return { ...prev, items: updated };
     });
   };
@@ -164,9 +253,32 @@ export default function PurchaserGRVList() {
       setErrorMsg('');
 
       if (!formData.supplierId || !formData.warehouseId || !formData.supplierInvoiceNumber) {
-        setErrorMsg('Supplier, Warehouse, and Supplier Invoice Number are required');
+        setErrorMsg(
+          isAmharic
+            ? 'አቅራቢ፣ መጋዘን እና የአቅራቢ ደረሰኝ ቁጥር ያስፈልጋሉ'
+            : 'Supplier, Warehouse, and Supplier Invoice Number are required'
+        );
         setSaving(false);
         return;
+      }
+
+      for (const row of formData.items) {
+        if (row.isNewItem && !String(row.itemName || '').trim()) {
+          setErrorMsg(
+            isAmharic ? 'እባክዎ ለአዲሱ ዕቃ ስም ያስገቡ' : 'Please enter an Item Name for each new item'
+          );
+          setSaving(false);
+          return;
+        }
+        if (!row.isNewItem && !row.stockItemId) {
+          setErrorMsg(
+            isAmharic
+              ? 'እባክዎ ከዝርዝሩ ዕቃ ይምረጡ ወይም "አዲስ ዕቃ" የሚለውን ይምረጡ'
+              : 'Please select an existing catalog item or switch to "New Item"'
+          );
+          setSaving(false);
+          return;
+        }
       }
 
       await grvService.createGRVByPurchaser(formData);
@@ -370,16 +482,27 @@ export default function PurchaserGRVList() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 <div>
-                  <label className="block font-semibold mb-1">Supplier *</label>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'ቀን *' : 'Date *'}</label>
+                  <input
+                    type="date"
+                    required
+                    value={formData.purchaserGeneratedDate}
+                    onChange={(e) => setFormData({ ...formData, purchaserGeneratedDate: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'አቅራቢ *' : "Supplier's Name *"}</label>
                   <select
                     required
                     value={formData.supplierId}
                     onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
                   >
-                    <option value="">Select Supplier...</option>
+                    <option value="">{isAmharic ? 'አቅራቢ ይምረጡ...' : 'Select Supplier...'}</option>
                     {suppliers.map((s) => (
                       <option key={s._id} value={s._id}>
                         {s.name} ({s.code})
@@ -389,7 +512,7 @@ export default function PurchaserGRVList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Destination Warehouse *</label>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'መጋዘን *' : 'Destination Warehouse *'}</label>
                   <select
                     required
                     value={formData.warehouseId}
@@ -405,7 +528,7 @@ export default function PurchaserGRVList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Supplier Invoice Number *</label>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'የደረሰኝ ቁጥር *' : 'Invoice Number *'}</label>
                   <input
                     type="text"
                     required
@@ -417,7 +540,7 @@ export default function PurchaserGRVList() {
                 </div>
 
                 <div>
-                  <label className="block font-semibold mb-1">Delivery Note Number</label>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'የማስረከቢያ ቁጥር' : 'Delivery Note Number'}</label>
                   <input
                     type="text"
                     placeholder="e.g. DN-8812"
@@ -426,6 +549,51 @@ export default function PurchaserGRVList() {
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
                   />
                 </div>
+
+                <div>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'የዕቃ አይነት (Stock Type) *' : 'Stock Type *'}</label>
+                  <select
+                    required
+                    value={formData.stockType}
+                    onChange={(e) => setFormData({ ...formData, stockType: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                  >
+                    {ITEM_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* VAT Toggle */}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+                <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(formData.includeVat)}
+                    onChange={(e) => {
+                      const nextVat = e.target.checked;
+                      setFormData((prev) => ({
+                        ...prev,
+                        includeVat: nextVat,
+                        items: prev.items.map((it) => {
+                          if (!it.reverseCalculateFromTotal) return it;
+                          const qty = Number(it.receivedQuantity) || 0;
+                          const totalIn = Number(it.totalPriceInput) || 0;
+                          const sub = nextVat ? totalIn / 1.15 : totalIn;
+                          return { ...it, unitCost: qty > 0 ? Number((sub / qty).toFixed(4)) : 0 };
+                        })
+                      }));
+                    }}
+                    className="w-4 h-4 rounded accent-[#00ced1]"
+                  />
+                  <span>{isAmharic ? '15% VAT በጠቅላላ ዋጋ ውስጥ ይካተት' : 'Include 15% VAT in total'}</span>
+                </label>
+                <span className="text-[11px] font-mono text-slate-400">
+                  {formData.includeVat ? 'VAT: 15% Active' : 'VAT: 0% (Exempt / Off)'}
+                </span>
               </div>
 
               {/* Items Section */}
@@ -441,81 +609,466 @@ export default function PurchaserGRVList() {
                   </button>
                 </div>
 
-                {formData.items.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2.5"
-                  >
-                    <div className="flex items-center justify-between">
-                      <select
-                        value={row.stockItemId}
-                        onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
-                        className="flex-1 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">Select Catalog Item...</option>
-                        {stockItems.map((it) => (
-                          <option key={it._id} value={it._id}>
-                            {it.name} ({it.code}) - {it.unit}
-                          </option>
-                        ))}
-                      </select>
+                {formData.items.map((row, idx) => {
+                  const qty = Number(row.receivedQuantity || 0);
+                  const isReverse = Boolean(row.reverseCalculateFromTotal);
+                  const rowTotalCost = isReverse
+                    ? Number(row.totalPriceInput || 0)
+                    : qty * Number(row.unitCost || 0) * (formData.includeVat ? 1.15 : 1);
+                  const rowSubtotal = formData.includeVat ? rowTotalCost / 1.15 : rowTotalCost;
+                  const rowVatAmount = rowTotalCost - rowSubtotal;
+                  const rowBaseQty = qty * Number(row.multiplier || 1);
+                  const codeConflict =
+                    row.isNewItem &&
+                    row.itemCode &&
+                    stockItems.some(
+                      (s) => String(s.code || '').trim().toLowerCase() === String(row.itemCode).trim().toLowerCase()
+                    );
 
-                      {formData.items.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveItemRow(idx)}
-                          className="ml-3 text-rose-400 hover:text-rose-300 cursor-pointer"
-                        >
-                          <X className="w-4 h-4" />
-                        </button>
-                      )}
-                    </div>
+                  return (
+                    <div
+                      key={idx}
+                      className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-3"
+                    >
+                      {/* Mode Switch: Existing Catalog Item vs New Item Registration */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="inline-flex rounded-xl p-0.5 bg-slate-200/70 dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700">
+                          <button
+                            type="button"
+                            onClick={() => handleItemChange(idx, 'isNewItem', false)}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                              !row.isNewItem
+                                ? 'bg-white dark:bg-[#1a2842] text-[#00ced1] shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                            }`}
+                          >
+                            {isAmharic ? 'ያለ ዕቃ ምረጥ' : 'Existing Catalog Item'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleItemChange(idx, 'isNewItem', true)}
+                            className={`px-3 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                              row.isNewItem
+                                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                                : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                            }`}
+                          >
+                            {isAmharic ? '+ አዲስ ዕቃ መዝግብ' : '+ New Item (Register to Stock)'}
+                          </button>
+                        </div>
 
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">Delivered Qty (Pack)</label>
-                        <input
-                          type="number"
-                          min="0.0001"
-                          step="any"
-                          required
-                          value={row.receivedQuantity}
-                          onChange={(e) => handleItemChange(idx, 'receivedQuantity', e.target.value)}
-                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
-                        />
+                        {formData.items.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveItemRow(idx)}
+                            className="text-rose-400 hover:text-rose-300 cursor-pointer p-1"
+                            title={isAmharic ? 'አስወግድ' : 'Remove item'}
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        )}
                       </div>
 
-                      <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">Base Multiplier</label>
-                        <input
-                          type="number"
-                          min="0.0001"
-                          step="any"
-                          value={row.multiplier ?? 1}
-                          onChange={(e) => handleItemChange(idx, 'multiplier', e.target.value)}
-                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
-                          title="Multiplier translating package to consumption base units"
-                        />
-                        <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
-                          Total: {(Number(row.receivedQuantity || 0) * Number(row.multiplier || 1)).toFixed(2)} base
+                      {!row.isNewItem ? (
+                        <div>
+                          <select
+                            value={row.stockItemId}
+                            onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
+                            className="w-full p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">
+                              {isAmharic ? 'ከመጋዘን ዝርዝር ዕቃ ይምረጡ...' : 'Select Catalog Item...'}
+                            </option>
+                            {stockItems.map((it) => (
+                              <option key={it._id} value={it._id}>
+                                {it.name} ({it.code}) - {it.unit} [1 {it.unit} = {it.multiplier || 1} {it.baseUnit || it.unit}]
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-white/80 dark:bg-[#0e1626]/80 border border-[#00ced1]/30 space-y-3">
+                          <div className="flex items-center justify-between text-[11px]">
+                            <span className="font-bold text-[#00ced1]">
+                              {isAmharic
+                                ? 'አዲስ የዕቃ መረጃ (ስቶር ሲቀበል በቀጥታ ወደ መጋዘን ይመዘገባል)'
+                                : 'New Stock Item Registration (Auto-registers to Stock Catalog upon Storekeeper acceptance)'}
+                            </span>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'የዕቃ ኮድ *' : 'Item Code *'}
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={row.itemCode}
+                                onChange={(e) => handleItemChange(idx, 'itemCode', e.target.value)}
+                                className={`w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border font-mono text-xs ${
+                                  codeConflict
+                                    ? 'border-amber-500 text-amber-500'
+                                    : 'border-slate-200 dark:border-slate-700'
+                                }`}
+                              />
+                              <span className="text-[10px] text-slate-400 block mt-0.5">
+                                {codeConflict
+                                  ? isAmharic
+                                    ? 'ኮዱ አስቀድሞ አለ — ሲላክ በራስ-ሰር ይቀጥላል'
+                                    : 'Code exists — backend will auto-assign next'
+                                  : isAmharic
+                                  ? 'ካለው ተከታይ ኮድ የቀጠለ'
+                                  : 'Continued from existing catalog'}
+                              </span>
+                            </div>
+
+                            <div className="sm:col-span-2">
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'የዕቃው ስም *' : 'Item Name *'}
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                placeholder={isAmharic ? 'ለምሳሌ፦ Eco-Solvent Ink Cyan 1L' : 'e.g. Eco-Solvent Ink Cyan 1L'}
+                                value={row.itemName}
+                                onChange={(e) => handleItemChange(idx, 'itemName', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'ምድብ' : 'Category'}
+                              </label>
+                              <select
+                                value={row.category}
+                                onChange={(e) => handleItemChange(idx, 'category', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              >
+                                {STOCK_CATEGORIES.map((c) => (
+                                  <option key={c.value} value={c.value}>
+                                    {c.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'የዕቃ አይነት' : 'Item Type'}
+                              </label>
+                              <select
+                                value={row.itemType}
+                                onChange={(e) => handleItemChange(idx, 'itemType', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              >
+                                {ITEM_TYPES.map((t) => (
+                                  <option key={t.value} value={t.value}>
+                                    {t.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'መግለጫ' : 'Description'}
+                              </label>
+                              <input
+                                type="text"
+                                placeholder={isAmharic ? 'ተጨማሪ መግለጫ...' : 'Specs / details...'}
+                                value={row.description}
+                                onChange={(e) => handleItemChange(idx, 'description', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'የጥቅል መለኪያ (Package Unit)' : 'Package Unit'}
+                              </label>
+                              <select
+                                value={row.unit}
+                                onChange={(e) => handleItemChange(idx, 'unit', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              >
+                                {UNIT_TYPES.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'መሠረታዊ መለኪያ (Base Unit)' : 'Base Unit'}
+                              </label>
+                              <select
+                                value={row.baseUnit}
+                                onChange={(e) => handleItemChange(idx, 'baseUnit', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                              >
+                                {UNIT_TYPES.map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'ብዜት (Num / Den)' : 'Multiplier (Num / Den)'}
+                              </label>
+                              <div className="flex items-center gap-1">
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0.0001"
+                                  value={row.multiplierNumerator}
+                                  onChange={(e) => handleItemChange(idx, 'multiplierNumerator', e.target.value)}
+                                  className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                                  title="Multiplier Numerator"
+                                />
+                                <span className="text-slate-400 font-bold">/</span>
+                                <input
+                                  type="number"
+                                  step="any"
+                                  min="0.0001"
+                                  value={row.multiplierDenominator}
+                                  onChange={(e) => handleItemChange(idx, 'multiplierDenominator', e.target.value)}
+                                  className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                                  title="Multiplier Denominator"
+                                />
+                              </div>
+                              <span className="text-[10px] text-[#00ced1] font-mono block mt-0.5">
+                                1 {row.unit} = {Number(row.multiplier || 1)} {row.baseUnit}
+                              </span>
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'ዝቅተኛ ክምችት (Safety)' : 'Min / Safety Stock'}
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={row.minimumStockQuantity}
+                                onChange={(e) => handleItemChange(idx, 'minimumStockQuantity', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'የማስጠንቀቂያ ደረጃ (Reorder)' : 'Reorder Alert Level'}
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={row.reorderLevelQuantity}
+                                onChange={(e) => handleItemChange(idx, 'reorderLevelQuantity', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
+                                {isAmharic ? 'ከፍተኛ ክምችት (Max)' : 'Max Level'}
+                              </label>
+                              <input
+                                type="number"
+                                step="any"
+                                min="0"
+                                value={row.maximumStockQuantity}
+                                onChange={(e) => handleItemChange(idx, 'maximumStockQuantity', e.target.value)}
+                                className="w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="flex items-center justify-between pt-1">
+                        <label className="inline-flex items-center gap-2 cursor-pointer text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                          <input
+                            type="checkbox"
+                            checked={isReverse}
+                            onChange={(e) => handleItemChange(idx, 'reverseCalculateFromTotal', e.target.checked)}
+                            className="w-3.5 h-3.5 rounded accent-[#00ced1]"
+                          />
+                          <span>
+                            {isAmharic
+                              ? 'ከጠቅላላ ዋጋ የአንድ ዋጋ አስላ (Reverse Calculation)'
+                              : 'Calculate unit price from total (reverse calculation)'}
+                          </span>
+                        </label>
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {isAmharic ? 'የገባ ብዛት (ጥቅል) *' : 'Delivered Qty (Pack) *'}
+                          </label>
+                          <input
+                            type="number"
+                            min="0.0001"
+                            step="any"
+                            required
+                            value={row.receivedQuantity}
+                            onChange={(e) => handleItemChange(idx, 'receivedQuantity', e.target.value)}
+                            className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {isAmharic ? 'ብዜት (Multiplier)' : 'Base Multiplier'}
+                          </label>
+                          <input
+                            type="number"
+                            min="0.0001"
+                            step="any"
+                            value={row.multiplier ?? 1}
+                            onChange={(e) => handleItemChange(idx, 'multiplier', e.target.value)}
+                            className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                            title="Multiplier translating package to consumption base units"
+                          />
+                          <span className="text-[10px] text-slate-400 block mt-0.5 font-mono">
+                            Total: {rowBaseQty.toFixed(2)} {row.baseUnit || 'base'}
+                          </span>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {isAmharic ? 'የአንድ ዋጋ (ETB) *' : 'Unit Price (ETB) *'}
+                          </label>
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            readOnly={isReverse}
+                            value={row.unitCost}
+                            onChange={(e) => handleItemChange(idx, 'unitCost', e.target.value)}
+                            className={`w-full p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 font-mono text-right ${
+                              isReverse
+                                ? 'bg-slate-100 dark:bg-[#0e1626]/60 text-slate-400 cursor-not-allowed'
+                                : 'bg-white dark:bg-[#0e1626]'
+                            }`}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {isAmharic ? 'VAT (15%)' : 'VAT Amount (15%)'}
+                          </label>
+                          <div className="w-full p-1.5 rounded-lg bg-slate-100 dark:bg-[#0e1626]/70 border border-slate-200 dark:border-slate-700 font-mono text-right text-amber-500 font-semibold">
+                            ETB {rowVatAmount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="block text-[11px] text-slate-500 mb-0.5">
+                            {isAmharic ? 'ጠቅላላ ዋጋ (ETB) *' : 'Total Price (ETB) *'}
+                          </label>
+                          {isReverse ? (
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              required
+                              placeholder="Enter total price"
+                              value={row.totalPriceInput}
+                              onChange={(e) => handleItemChange(idx, 'totalPriceInput', e.target.value)}
+                              className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-[#00ced1]/50 font-mono text-right font-bold text-[#00ced1]"
+                            />
+                          ) : (
+                            <div className="w-full p-1.5 rounded-lg bg-slate-100 dark:bg-[#0e1626]/70 border border-slate-200 dark:border-slate-700 font-mono text-right font-bold text-[#00ced1]">
+                              ETB {rowTotalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Totals Summary & Purchaser Handover Fields */}
+              {(() => {
+                const grandTotal = formData.items.reduce((sum, it) => {
+                  const q = Number(it.receivedQuantity || 0);
+                  const t = it.reverseCalculateFromTotal
+                    ? Number(it.totalPriceInput || 0)
+                    : q * Number(it.unitCost || 0) * (formData.includeVat ? 1.15 : 1);
+                  return sum + t;
+                }, 0);
+                const grandSubtotal = formData.includeVat ? grandTotal / 1.15 : grandTotal;
+                const grandVat = grandTotal - grandSubtotal;
+                return (
+                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700">
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">
+                          {isAmharic ? 'ንዑስ ድምር (ከVAT በፊት)' : 'Subtotal (Pre-VAT)'}
+                        </span>
+                        <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                          ETB {grandSubtotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </span>
                       </div>
+                      <div className="p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700">
+                        <span className="block text-[10px] uppercase font-bold text-slate-400">
+                          {isAmharic ? 'VAT መጠን (15%)' : 'VAT Amount (15%)'}
+                        </span>
+                        <span className="font-mono font-bold text-amber-500">
+                          ETB {grandVat.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-[#00ced1]/30">
+                        <span className="block text-[10px] uppercase font-bold text-[#00ced1]">
+                          {isAmharic ? 'ጠቅላላ የተሰላ ወጪ' : 'Total Cost (Calculated)'}
+                        </span>
+                        <span className="font-mono font-black text-sm text-[#00ced1]">
+                          ETB {grandTotal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block font-semibold mb-1">
+                          {isAmharic ? 'ያስረከበው (ገዢ) *' : 'Delivered By * (Purchaser)'}
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          placeholder={isAmharic ? 'የገዢ ስም ያስገቡ' : 'Enter purchaser name'}
+                          value={formData.deliveredByName}
+                          onChange={(e) => setFormData({ ...formData, deliveredByName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
+                        />
+                      </div>
 
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">Unit Cost (ETB)</label>
+                        <label className="block font-semibold mb-1">
+                          {isAmharic ? 'የተረከበው (አማራጭ)' : 'Received By (Purchaser Only - optional)'}
+                        </label>
                         <input
-                          type="number"
-                          min="0"
-                          step="any"
-                          value={row.unitCost}
-                          onChange={(e) => handleItemChange(idx, 'unitCost', e.target.value)}
-                          className="w-full p-1.5 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono text-right"
+                          type="text"
+                          placeholder={isAmharic ? 'አማራጭ' : 'Purchaser Only (optional)'}
+                          value={formData.receivedByName}
+                          onChange={(e) => setFormData({ ...formData, receivedByName: e.target.value })}
+                          className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
                         />
                       </div>
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })()}
 
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
                 <button

@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import {
   UNIT_ENUM,
+  ITEM_TYPE_ENUM,
   GRV_STATUS_ENUM,
   DELIVERY_STATUS_ENUM,
   ITEM_CONDITION_ENUM
@@ -35,6 +36,26 @@ const grvItemSchema = new mongoose.Schema(
     category: {
       type: String,
       trim: true
+    },
+    itemType: {
+      type: String,
+      enum: ITEM_TYPE_ENUM,
+      default: 'inventory'
+    },
+    reorderLevelQuantity: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    minimumStockQuantity: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    maximumStockQuantity: {
+      type: Number,
+      default: 0,
+      min: 0
     },
     orderedQuantity: {
       type: Number,
@@ -105,6 +126,15 @@ const grvItemSchema = new mongoose.Schema(
       type: Number,
       default: 0,
       min: 0
+    },
+    vatAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    reverseCalculateFromTotal: {
+      type: Boolean,
+      default: false
     },
     condition: {
       type: String,
@@ -238,9 +268,40 @@ const goodsReceivedVoucherSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    stockType: {
+      type: String,
+      enum: ITEM_TYPE_ENUM,
+      default: 'inventory'
+    },
+    includeVat: {
+      type: Boolean,
+      default: true
+    },
+    vatRate: {
+      type: Number,
+      default: 0.15
+    },
+    subtotalAmount: {
+      type: Number,
+      default: 0
+    },
+    vatAmount: {
+      type: Number,
+      default: 0
+    },
     totalAmount: {
       type: Number,
       default: 0
+    },
+    deliveredByName: {
+      type: String,
+      trim: true,
+      default: ''
+    },
+    receivedByName: {
+      type: String,
+      trim: true,
+      default: ''
     },
     notes: {
       type: String,

@@ -135,6 +135,45 @@ export async function generateCode(prefix, Model, fieldName = 'code') {
 }
 
 /**
+ * Generate the next unique StockItem code continuing from the highest existing STK-YYYY-XXXX code
+ */
+export async function generateNextStockCode(usedCodes = new Set(), session = null) {
+  const currentYear = new Date().getFullYear();
+  const yearPattern = new RegExp(`^STK-${currentYear}-(\\d+)$`, 'i');
+  const existing = await StockItem.find({ code: yearPattern })
+    .select('code')
+    .session(session)
+    .lean();
+
+  let maxSeq = 0;
+  for (const doc of existing) {
+    const m = String(doc.code || '').match(yearPattern);
+    if (m && m[1]) {
+      const n = parseInt(m[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+  for (const code of usedCodes) {
+    const m = String(code || '').match(yearPattern);
+    if (m && m[1]) {
+      const n = parseInt(m[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  }
+
+  let nextSeq = maxSeq + 1;
+  let candidate = `STK-${currentYear}-${String(nextSeq).padStart(4, '0')}`;
+  while (
+    usedCodes.has(candidate) ||
+    (await StockItem.exists({ code: candidate }).session(session))
+  ) {
+    nextSeq++;
+    candidate = `STK-${currentYear}-${String(nextSeq).padStart(4, '0')}`;
+  }
+  return candidate;
+}
+
+/**
  * Atomic processing of GRV Storekeeper Acceptance
  * 1. Checks item existence or auto-registers new StockItem
  * 2. Upserts StockBalance in target warehouse
@@ -177,24 +216,43 @@ export async function processGRVAcceptance({
 
     // Auto-register new StockItem if item is new or not found
     if (!stockItem) {
-      const generatedItemCode =
-        item.itemCode || (await generateCode('STK', StockItem, 'code'));
+      let generatedItemCode = item.itemCode ? String(item.itemCode).trim() : '';
+      if (
+        !generatedItemCode ||
+        (await StockItem.exists({ code: generatedItemCode }).session(session))
+      ) {
+        generatedItemCode = await generateNextStockCode(new Set(), session);
+      }
       const unitCost = Number(item.unitCost) || 0;
-      const multiplier = Number(item.multiplier) || 1;
+      const multNum = Number(item.multiplierNumerator) || 1;
+      const multDen = Number(item.multiplierDenominator) || 1;
+      const multiplier =
+        Number(item.multiplier) || (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : 1);
       const avgCostPerBase = multiplier > 0 ? unitCost / multiplier : unitCost;
+      const reorderQty = Number(item.reorderLevelQuantity) || 0;
+      const minQty = Number(item.minimumStockQuantity) || 0;
+      const maxQty = Number(item.maximumStockQuantity) || 0;
 
       const newStockItemData = {
         code: generatedItemCode,
         name: item.itemName,
         description: item.description || '',
-        category: item.category || 'General Media',
-        itemType: 'inventory',
+        category: item.category || 'General Inventory',
+        itemType: item.itemType || 'inventory',
         unit: item.unit || 'pcs',
-        baseUnit: item.baseUnit || 'pcs',
-        multiplierNumerator: item.multiplierNumerator || 1,
-        multiplierDenominator: item.multiplierDenominator || 1,
+        baseUnit: item.baseUnit || item.unit || 'pcs',
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
         multiplier,
+        reorderLevelQuantity: reorderQty,
+        reorderLevelTotalQuantity: Number((reorderQty * multiplier).toFixed(4)),
+        minimumStockQuantity: minQty,
+        minimumStockTotalQuantity: Number((minQty * multiplier).toFixed(4)),
+        maximumStockQuantity: maxQty,
+        maximumStockTotalQuantity: Number((maxQty * multiplier).toFixed(4)),
+        initialQuantity: acceptedQty,
         unitCost,
+        totalValuation: Number((acceptedQty * unitCost).toFixed(2)),
         averageUnitCost: Number(avgCostPerBase.toFixed(4)),
         defaultWarehouseId: grv.warehouseId,
         supplierId: grv.supplierId,
@@ -317,7 +375,7 @@ export async function processGRVAcceptance({
   grv.deliveryStatus = deliveryStatus;
   grv.deliveryStatusRemarks = deliveryStatusRemarks;
   grv.status =
-    grv.totalAcceptedQuantity >= grv.totalReceivedQuantity
+    grv.totalAcceptedQuantity + 1e-6 >= grv.totalReceivedQuantity
       ? 'accepted'
       : 'partially_accepted';
 

@@ -1,7 +1,10 @@
 import GoodsReceivedVoucher from '../models/GoodsReceivedVoucher.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
+import StockItem from '../models/StockItem.js';
 import {
   generateCode,
+  generateNextStockCode,
+  calculateQuantityRelationship,
   processGRVAcceptance,
   withTransaction
 } from '../utils/inventoryService.js';
@@ -90,6 +93,11 @@ export const createGRVByPurchaser = async (req, res) => {
       warehouseId,
       supplierInvoiceNumber,
       deliveryNoteNumber,
+      purchaserGeneratedDate,
+      stockType = 'inventory',
+      includeVat = true,
+      deliveredByName = '',
+      receivedByName = '',
       deliveryStatus = 'fully_delivered',
       deliveryStatusRemarks = '',
       items = [],
@@ -114,20 +122,73 @@ export const createGRVByPurchaser = async (req, res) => {
     const grvCode = await generateCode('GRV', GoodsReceivedVoucher, 'grvCode');
 
     let totalReceivedQuantity = 0;
+    let subtotalAmount = 0;
+    let totalVatAmount = 0;
     let totalAmount = 0;
+    const vatMultiplier = includeVat ? 0.15 : 0;
+    const usedNewCodes = new Set();
 
-    const formattedItems = items.map((item) => {
+    const formattedItems = [];
+    for (const item of items) {
       const receivedQty = Number(item.receivedQuantity) || 0;
-      const multiplier = Number(item.multiplier) || 1;
-      const receivedTotalQty = Number((receivedQty * multiplier).toFixed(4));
-      const unitCost = Number(item.unitCost) || 0;
-      const totalCost = Number((receivedQty * unitCost).toFixed(2));
+      const multNum = Number(item.multiplierNumerator) || 1;
+      const multDen = Number(item.multiplierDenominator) || 1;
+      const { multiplier } = calculateQuantityRelationship({
+        quantity: 1,
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen
+      });
+      const finalMultiplier = Number(item.multiplier) || multiplier || 1;
+      const receivedTotalQty = Number((receivedQty * finalMultiplier).toFixed(4));
+
+      const isReverse = Boolean(item.reverseCalculateFromTotal);
+      let unitCost = Number(item.unitCost) || 0;
+      let lineSubtotal = 0;
+      let lineVat = 0;
+      let totalCost = 0;
+
+      if (isReverse && item.totalPriceInput !== undefined && item.totalPriceInput !== '') {
+        totalCost = Number(item.totalPriceInput) || 0;
+        lineSubtotal = includeVat ? totalCost / 1.15 : totalCost;
+        lineVat = totalCost - lineSubtotal;
+        unitCost = receivedQty > 0 ? Number((lineSubtotal / receivedQty).toFixed(4)) : 0;
+      } else {
+        lineSubtotal = receivedQty * unitCost;
+        lineVat = lineSubtotal * vatMultiplier;
+        totalCost = Number((lineSubtotal + lineVat).toFixed(2));
+      }
 
       totalReceivedQuantity += receivedQty;
+      subtotalAmount += lineSubtotal;
+      totalVatAmount += lineVat;
       totalAmount += totalCost;
 
-      return {
+      const isNew = Boolean(item.isNewItem || !item.stockItemId);
+      let resolvedItemCode = item.itemCode ? String(item.itemCode).trim() : '';
+      if (isNew) {
+        const codeExists =
+          !resolvedItemCode ||
+          usedNewCodes.has(resolvedItemCode) ||
+          (await StockItem.exists({ code: resolvedItemCode }));
+        if (codeExists) {
+          resolvedItemCode = await generateNextStockCode(usedNewCodes);
+        }
+        usedNewCodes.add(resolvedItemCode);
+      }
+
+      formattedItems.push({
         ...item,
+        stockItemId: isNew ? undefined : item.stockItemId,
+        isNewItem: isNew,
+        itemCode: resolvedItemCode || item.itemCode,
+        itemType: item.itemType || stockType || 'inventory',
+        baseUnit: item.baseUnit || item.unit || 'pcs',
+        multiplierNumerator: multNum,
+        multiplierDenominator: multDen,
+        multiplier: finalMultiplier,
+        reorderLevelQuantity: Number(item.reorderLevelQuantity) || 0,
+        minimumStockQuantity: Number(item.minimumStockQuantity) || 0,
+        maximumStockQuantity: Number(item.maximumStockQuantity) || 0,
         receivedQuantity: receivedQty,
         receivedTotalQuantity: receivedTotalQty,
         acceptedQuantity: 0,
@@ -135,10 +196,12 @@ export const createGRVByPurchaser = async (req, res) => {
         rejectedQuantity: 0,
         rejectedTotalQuantity: 0,
         unitCost,
-        totalCost,
+        vatAmount: Number(lineVat.toFixed(2)),
+        totalCost: Number(totalCost.toFixed(2)),
+        reverseCalculateFromTotal: isReverse,
         condition: item.condition || 'good'
-      };
-    });
+      });
+    }
 
     const grv = new GoodsReceivedVoucher({
       grvCode,
@@ -146,9 +209,16 @@ export const createGRVByPurchaser = async (req, res) => {
       supplierId,
       warehouseId,
       purchaserId: req.user._id,
-      purchaserGeneratedDate: new Date(),
+      purchaserGeneratedDate: purchaserGeneratedDate ? new Date(purchaserGeneratedDate) : new Date(),
       supplierInvoiceNumber,
       deliveryNoteNumber,
+      stockType,
+      includeVat: Boolean(includeVat),
+      vatRate: vatMultiplier,
+      subtotalAmount: Number(subtotalAmount.toFixed(2)),
+      vatAmount: Number(totalVatAmount.toFixed(2)),
+      deliveredByName: deliveredByName || req.user?.email || '',
+      receivedByName: receivedByName || '',
       status: 'pending_store_acceptance',
       deliveryStatus,
       deliveryStatusRemarks,
@@ -157,7 +227,7 @@ export const createGRVByPurchaser = async (req, res) => {
       totalReceivedQuantity,
       totalAcceptedQuantity: 0,
       totalRejectedQuantity: 0,
-      totalAmount,
+      totalAmount: Number(totalAmount.toFixed(2)),
       notes
     });
 
@@ -265,10 +335,16 @@ export const acceptGRVByStoreKeeper = async (req, res) => {
     let totalAmount = 0;
 
     if (items && items.length > 0) {
-      for (const itemInput of items) {
-        const targetItem = grv.items.id(itemInput._id) || grv.items[itemInput.index];
+      for (let idx = 0; idx < items.length; idx++) {
+        const itemInput = items[idx];
+        const targetItem =
+          (itemInput._id && grv.items.id(itemInput._id)) ||
+          grv.items[itemInput.index ?? idx];
         if (targetItem) {
-          const acceptedQty = Number(itemInput.acceptedQuantity) ?? targetItem.receivedQuantity;
+          const parsedAccepted = Number(itemInput.acceptedQuantity);
+          const acceptedQty = Number.isFinite(parsedAccepted)
+            ? parsedAccepted
+            : targetItem.receivedQuantity;
           const rejectedQty = Number(itemInput.rejectedQuantity) || 0;
           const multiplier = Number(targetItem.multiplier) || 1;
 

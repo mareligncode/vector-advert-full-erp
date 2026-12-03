@@ -95,9 +95,11 @@ export default function StoreGRVAcceptanceList() {
       deliveryStatus: grv.deliveryStatus || 'fully_delivered',
       deliveryStatusRemarks: '',
       items:
-        grv.items?.map((it) => ({
+        grv.items?.map((it, idx) => ({
+          _id: it._id,
+          index: idx,
           stockItemId: it.stockItemId?._id || it.stockItemId,
-          acceptedQuantity: it.receivedQuantity || it.quantity || 1,
+          acceptedQuantity: it.receivedQuantity ?? it.quantity ?? 1,
           targetLocationId: it.targetLocationId?._id || it.targetLocationId || '',
           remarks: 'Inspected OK'
         })) || []
