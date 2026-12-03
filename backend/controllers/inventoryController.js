@@ -10,10 +10,13 @@ import StockCount from '../models/StockCount.js';
 import AssetRegister from '../models/AssetRegister.js';
 import AssetMaintenance from '../models/AssetMaintenance.js';
 import EndOfDayReport from '../models/EndOfDayReport.js';
+import StoreConfig from '../models/StoreConfig.js';
 import {
   calculateQuantityRelationship,
   generateCode,
-  withTransaction
+  withTransaction,
+  checkAndCreateAutoPurchaseRequest,
+  scanLowStockAndCreateAutoPRs
 } from '../utils/inventoryService.js';
 import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHelper.js';
 
@@ -721,6 +724,16 @@ export const approveStockAdjustment = async (req, res) => {
         balance.lastMovementDate = new Date();
         await balance.save(opts);
 
+        const stockItemDoc = await StockItem.findById(item.stockItemId).session(session);
+        if (stockItemDoc) {
+          await checkAndCreateAutoPurchaseRequest({
+            stockItem: stockItemDoc,
+            availableQuantity: balance.availableQuantity,
+            userId: req.user?._id,
+            session
+          });
+        }
+
         const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
         const movement = new StockMovement({
           movementCode,
@@ -1216,6 +1229,16 @@ export const reconcileStockCount = async (req, res) => {
           balance.lastMovementDate = new Date();
           await balance.save(opts);
 
+          const stockItemDoc = await StockItem.findById(item.stockItemId).session(session);
+          if (stockItemDoc) {
+            await checkAndCreateAutoPurchaseRequest({
+              stockItem: stockItemDoc,
+              availableQuantity: balance.availableQuantity,
+              userId: req.user?._id,
+              session
+            });
+          }
+
           if (diff !== 0) {
             const movementCode = await generateCode('MOV', StockMovement, 'movementCode');
             const movement = new StockMovement({
@@ -1503,3 +1526,50 @@ export const deleteStockCount = (req, res) =>
 
 export const deleteEndOfDayReport = (req, res) =>
   deleteInventoryRecord(EndOfDayReport, req, res, 'End of day report');
+
+// ==========================================
+// Store Configuration (Auto Purchase Request)
+// ==========================================
+
+export const getStoreConfig = async (req, res) => {
+  try {
+    let config = await StoreConfig.findOne({ key: 'default' });
+    if (!config) {
+      config = await StoreConfig.create({ key: 'default', autoPurchaseRequestEnabled: false });
+    }
+    res.json({ success: true, data: config });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const updateStoreConfig = async (req, res) => {
+  try {
+    const enabled = Boolean(req.body.autoPurchaseRequestEnabled);
+    const config = await StoreConfig.findOneAndUpdate(
+      { key: 'default' },
+      {
+        key: 'default',
+        autoPurchaseRequestEnabled: enabled,
+        updatedBy: req.user._id
+      },
+      { upsert: true, new: true }
+    );
+
+    let generatedPRs = [];
+    if (enabled) {
+      generatedPRs = await scanLowStockAndCreateAutoPRs(req.user._id);
+    }
+
+    res.json({
+      success: true,
+      data: config,
+      autoCreatedCount: generatedPRs.length,
+      message: enabled
+        ? `Auto Purchase Request enabled.${generatedPRs.length > 0 ? ` Created ${generatedPRs.length} PR(s) for items at/below minimum safety stock.` : ''}`
+        : 'Auto Purchase Request disabled.'
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};

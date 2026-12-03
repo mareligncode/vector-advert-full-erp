@@ -5,6 +5,8 @@ import StockMovement from '../models/StockMovement.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
 import CreditTransaction from '../models/CreditTransaction.js';
 import StaffRequest from '../models/StaffRequest.js';
+import PurchaseRequest from '../models/PurchaseRequest.js';
+import StoreConfig from '../models/StoreConfig.js';
 
 /**
  * Execute operations within a MongoDB transaction if replica set is enabled;
@@ -563,6 +565,13 @@ export async function processSIVIssuance({ siv, issuedBy, session = null }) {
           ? 'low_stock'
           : 'in_stock';
       await stockItem.save(opts);
+
+      await checkAndCreateAutoPurchaseRequest({
+        stockItem,
+        availableQuantity: balance.availableQuantity,
+        userId: issuedBy,
+        session
+      });
     }
 
     // Log StockMovement
@@ -624,4 +633,109 @@ export async function processSIVIssuance({ siv, issuedBy, session = null }) {
   }
 
   return { siv, movements };
+}
+
+/**
+ * Automatically send a PurchaseRequest to Purchaser when StoreConfig.autoPurchaseRequestEnabled is ON
+ * and the item's available quantity reaches or drops below its minimum safety stock (minimumStockQuantity).
+ * Requested quantity equals the item's reorderLevelQuantity.
+ */
+export async function checkAndCreateAutoPurchaseRequest({
+  stockItem,
+  availableQuantity,
+  userId = null,
+  session = null
+}) {
+  if (!stockItem || stockItem.isActive === false) return null;
+
+  const opts = session ? { session } : {};
+  const config = await StoreConfig.findOne({ key: 'default' }).session(session || null);
+  if (!config?.autoPurchaseRequestEnabled) return null;
+
+  const minSafety = Number(stockItem.minimumStockQuantity || 0);
+  const reorderQty = Number(stockItem.reorderLevelQuantity || 0);
+  const avail = Number(availableQuantity ?? 0);
+
+  // Trigger only when item reaches or drops below minimum safety stock, and reorderLevelQuantity > 0
+  if (avail > minSafety || reorderQty <= 0) return null;
+
+  // Prevent duplicate open PRs for the same item
+  const existingPR = await PurchaseRequest.findOne({
+    'items.stockItemId': stockItem._id,
+    approvalStatus: { $in: ['pending', 'approved'] },
+    procurementStatus: { $nin: ['completed', 'cancelled', 'closed', 'delivered'] }
+  }).session(session || null);
+  if (existingPR) return null;
+
+  const requesterId = userId || stockItem.createdBy;
+  if (!requesterId) return null;
+
+  const multiplier = Number(stockItem.multiplier || 1);
+  const totalQty = Number((reorderQty * multiplier).toFixed(4));
+  const estUnitCost = Number(stockItem.unitCost || stockItem.averageUnitCost || 0);
+  const estTotalCost = Number((reorderQty * estUnitCost).toFixed(2));
+  const requestCode = await generateCode('PR', PurchaseRequest, 'requestCode');
+
+  const pr = new PurchaseRequest({
+    requestCode,
+    requestedBy: requesterId,
+    requestType: 'store_replenishment',
+    requiredDate: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000),
+    purpose: `Auto Replenishment: ${stockItem.name} (${stockItem.code}) reached minimum safety stock (${avail} <= ${minSafety} ${stockItem.unit})`,
+    items: [
+      {
+        stockItemId: stockItem._id,
+        isNewItem: false,
+        itemType: stockItem.itemType || 'inventory',
+        itemName: stockItem.name,
+        itemDescription: stockItem.description || '',
+        category: stockItem.category || 'General',
+        quantity: reorderQty,
+        unit: stockItem.unit,
+        baseUnit: stockItem.baseUnit || stockItem.unit,
+        multiplierNumerator: Number(stockItem.multiplierNumerator || 1),
+        multiplierDenominator: Number(stockItem.multiplierDenominator || 1),
+        multiplier,
+        totalQuantity: totalQty,
+        estimatedUnitCost: estUnitCost,
+        estimatedTotalCost: estTotalCost,
+        notes: `Auto-generated when available stock (${avail}) <= minimum safety (${minSafety}). Reorder qty: ${reorderQty} ${stockItem.unit}.`
+      }
+    ],
+    totalItems: 1,
+    totalQuantity: reorderQty,
+    totalTotalQuantity: totalQty,
+    estimatedTotalCost: estTotalCost,
+    approvalStatus: 'pending',
+    procurementStatus: 'unassigned'
+  });
+
+  await pr.save(opts);
+  return pr;
+}
+
+/**
+ * Scan all active stock items and create auto PurchaseRequests for any already at/below minimum safety stock.
+ */
+export async function scanLowStockAndCreateAutoPRs(userId) {
+  const config = await StoreConfig.findOne({ key: 'default' });
+  if (!config?.autoPurchaseRequestEnabled) return [];
+
+  const items = await StockItem.find({ isActive: { $ne: false }, reorderLevelQuantity: { $gt: 0 } });
+  const balances = await StockBalance.aggregate([
+    { $group: { _id: '$stockItemId', totalAvailable: { $sum: '$availableQuantity' } } }
+  ]);
+  const balanceMap = new Map(balances.map((b) => [String(b._id), Number(b.totalAvailable || 0)]));
+
+  const created = [];
+  for (const item of items) {
+    const avail = balanceMap.get(String(item._id)) ?? 0;
+    const pr = await checkAndCreateAutoPurchaseRequest({
+      stockItem: item,
+      availableQuantity: avail,
+      userId
+    });
+    if (pr) created.push(pr);
+  }
+  return created;
 }

@@ -67,6 +67,7 @@ import StoreGRVAcceptanceList from './pages/store/StoreGRVAcceptanceList';
 import StockMovementsList from './pages/store/StockMovementsList';
 import StockOperations from './pages/store/StockOperations';
 import WarehouseList from './pages/store/WarehouseList';
+import StoreSettings from './pages/store/StoreSettings';
 
 // Purchaser Subsystem Pages (Module 03)
 import PurchaserLayout from './pages/purchaser/PurchaserLayout';
@@ -405,6 +406,14 @@ export default function App() {
                         element={
                           <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
                             <WarehouseList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="settings"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <StoreSettings />
                           </ProtectedRoute>
                         }
                       />

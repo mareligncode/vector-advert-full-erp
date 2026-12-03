@@ -43,7 +43,9 @@ import {
   createAssetMaintenance,
   getEndOfDayReports,
   generateEndOfDayReport,
-  deleteEndOfDayReport
+  deleteEndOfDayReport,
+  getStoreConfig,
+  updateStoreConfig
 } from '../controllers/inventoryController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
@@ -180,5 +182,17 @@ router.post(
   generateEndOfDayReport
 );
 router.delete('/eod-reports/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteEndOfDayReport);
+
+// Store Configuration (Auto Purchase Request Toggle)
+router.get(
+  '/store-config',
+  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  getStoreConfig
+);
+router.put(
+  '/store-config',
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
+  updateStoreConfig
+);
 
 export default router;

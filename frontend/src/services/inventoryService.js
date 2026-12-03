@@ -109,7 +109,11 @@ export const inventoryService = {
 
   // End of Day Reports
   getEndOfDayReports: async (params = {}) => (await api.get('/inventory/eod-reports', { params })).data,
-  generateEndOfDayReport: async (data) => (await api.post('/inventory/eod-reports', data)).data
+  generateEndOfDayReport: async (data) => (await api.post('/inventory/eod-reports', data)).data,
+
+  // Store Configuration
+  getStoreConfig: async () => (await api.get('/inventory/store-config')).data,
+  updateStoreConfig: async (data) => (await api.put('/inventory/store-config', data)).data
 };
 
 export default inventoryService;

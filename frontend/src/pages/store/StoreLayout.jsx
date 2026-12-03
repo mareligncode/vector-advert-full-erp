@@ -14,7 +14,8 @@ import {
   Warehouse,
   ChevronLeft,
   ChevronRight,
-  ShoppingCart
+  ShoppingCart,
+  Settings
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, STORE_ADMIN_ROLES } from '../../utils/rbac';
@@ -29,7 +30,8 @@ export const STORE_NAV_ITEMS = [
   { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal, allowedRoles: STORE_ADMIN_ROLES },
-  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse, allowedRoles: STORE_ADMIN_ROLES }
+  { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'settings', to: '/store/settings', label: 'Setting', amLabel: 'ቅንብሮች (Setting)', icon: Settings, allowedRoles: STORE_ADMIN_ROLES }
 ];
 
 export default function StoreLayout() {
