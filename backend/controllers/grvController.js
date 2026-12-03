@@ -1,5 +1,6 @@
 import GoodsReceivedVoucher from '../models/GoodsReceivedVoucher.js';
 import CreditTransaction from '../models/CreditTransaction.js';
+import CreditPayment from '../models/CreditPayment.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
 import StockItem from '../models/StockItem.js';
 import {
@@ -14,13 +15,24 @@ import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHe
 /**
  * Get all Goods Received Vouchers with filtering
  */
-const ensureCreditTransactionForGRV = async (grv, userId) => {
+export const ensureCreditTransactionForGRV = async (grv, userId) => {
   if (!grv.supplierId || !(grv.totalAmount > 0)) return;
   const existingTx = await CreditTransaction.findOne({ grvId: grv._id });
   if (existingTx) return;
 
+  const total = Number(Number(grv.totalAmount).toFixed(2));
+  const rawPaid =
+    grv.paymentStatus === 'paid'
+      ? total
+      : grv.paymentStatus === 'partially_paid'
+      ? Number(grv.paidAmount || 0)
+      : 0;
+  const debitAmount = Math.min(Math.max(0, Number(rawPaid.toFixed(2))), total);
+  const balance = Math.max(0, Number((total - debitAmount).toFixed(2)));
+  const txPaymentStatus = balance <= 0 ? 'paid' : debitAmount > 0 ? 'partially_paid' : 'unpaid';
+
   const transactionCode = await generateCode('CTX', CreditTransaction, 'transactionCode');
-  await CreditTransaction.create({
+  const tx = await CreditTransaction.create({
     transactionCode,
     supplierId: grv.supplierId,
     purchaseOrderId: grv.purchaseOrderId || undefined,
@@ -28,12 +40,31 @@ const ensureCreditTransactionForGRV = async (grv, userId) => {
     transactionType: 'invoice_credit',
     transactionDate: new Date(),
     description: `GRV ${grv.grvCode} (${grv.storeGrvNumber || 'Accepted'})`,
-    creditAmount: grv.totalAmount,
-    debitAmount: 0,
-    balance: grv.totalAmount,
-    paymentStatus: 'unpaid',
+    creditAmount: total,
+    debitAmount,
+    balance,
+    paymentStatus: txPaymentStatus,
     createdBy: userId
   });
+
+  if (debitAmount > 0) {
+    const paymentCode = await generateCode('PAY', CreditPayment, 'paymentCode');
+    await CreditPayment.create({
+      paymentCode,
+      creditTransactionId: tx._id,
+      supplierId: grv.supplierId,
+      paymentDate: grv.purchaserGeneratedDate || new Date(),
+      amount: debitAmount,
+      paymentMethod: grv.paymentMethod || 'bank_transfer',
+      referenceNumber: grv.paymentReference || grv.supplierInvoiceNumber || '',
+      recordedBy: grv.purchaserId || userId,
+      status: 'completed',
+      notes:
+        txPaymentStatus === 'paid'
+          ? `Full upfront payment on GRV ${grv.grvCode}`
+          : `Partial upfront payment on GRV ${grv.grvCode} (Remaining: ETB ${balance.toLocaleString()})`
+    });
+  }
 };
 
 export const getGRVs = async (req, res) => {
@@ -123,6 +154,10 @@ export const createGRVByPurchaser = async (req, res) => {
       receivedByName = '',
       deliveryStatus = 'fully_delivered',
       deliveryStatusRemarks = '',
+      paymentStatus = 'unpaid',
+      paidAmount = 0,
+      paymentMethod = 'bank_transfer',
+      paymentReference = '',
       items = [],
       notes = '',
       attachments = []
@@ -227,6 +262,27 @@ export const createGRVByPurchaser = async (req, res) => {
       });
     }
 
+    const normalizedPaymentStatus = ['unpaid', 'partially_paid', 'paid'].includes(paymentStatus)
+      ? paymentStatus
+      : 'unpaid';
+    const roundedTotal = Number(totalAmount.toFixed(2));
+    let resolvedPaidAmount = 0;
+    let resolvedRemainingAmount = roundedTotal;
+
+    if (normalizedPaymentStatus === 'paid') {
+      resolvedPaidAmount = roundedTotal;
+      resolvedRemainingAmount = 0;
+    } else if (normalizedPaymentStatus === 'partially_paid') {
+      resolvedPaidAmount = Number(Number(paidAmount || 0).toFixed(2));
+      if (resolvedPaidAmount <= 0 || resolvedPaidAmount >= roundedTotal) {
+        return res.status(400).json({
+          success: false,
+          message: 'For partially paid GRV, paidAmount must be greater than 0 and less than totalAmount'
+        });
+      }
+      resolvedRemainingAmount = Number((roundedTotal - resolvedPaidAmount).toFixed(2));
+    }
+
     const grv = new GoodsReceivedVoucher({
       grvCode,
       purchaseOrderId: purchaseOrderId || null,
@@ -251,11 +307,19 @@ export const createGRVByPurchaser = async (req, res) => {
       totalReceivedQuantity,
       totalAcceptedQuantity: 0,
       totalRejectedQuantity: 0,
-      totalAmount: Number(totalAmount.toFixed(2)),
+      totalAmount: roundedTotal,
+      paymentStatus: normalizedPaymentStatus,
+      paidAmount: resolvedPaidAmount,
+      remainingAmount: resolvedRemainingAmount,
+      paymentMethod: normalizedPaymentStatus === 'unpaid' ? 'bank_transfer' : paymentMethod || 'bank_transfer',
+      paymentReference: normalizedPaymentStatus === 'unpaid' ? '' : paymentReference || '',
       notes
     });
 
     await grv.save();
+
+    // Immediately sync Credit Bill & upfront Payment History directly from GRV
+    await ensureCreditTransactionForGRV(grv, req.user._id);
 
     // Universal Evidence Table Attachment for Invoice & Delivery Note files
     if (attachments.length > 0 || req.files?.length > 0) {
@@ -330,6 +394,10 @@ export const acceptGRVByStoreKeeper = async (req, res) => {
       storeKeeperComment = '',
       deliveryStatus = 'fully_delivered',
       deliveryStatusRemarks = '',
+      paymentStatus = 'unpaid',
+      paidAmount = 0,
+      paymentMethod = 'bank_transfer',
+      paymentReference = '',
       items = [],
       attachments = []
     } = req.body;

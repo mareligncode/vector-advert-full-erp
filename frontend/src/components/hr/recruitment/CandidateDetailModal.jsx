@@ -22,7 +22,6 @@ import {
   AlertCircle,
   Plus,
   Send,
-  DollarSign,
   Paperclip
 } from 'lucide-react';
 import { recruitmentService, evidenceService } from '../../../services/hrService';

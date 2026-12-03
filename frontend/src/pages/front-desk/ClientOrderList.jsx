@@ -15,7 +15,7 @@ import {
   Truck,
   CreditCard,
   Search,
-  DollarSign,
+  Banknote,
   Compass,
   FileText,
   Clock,
@@ -608,7 +608,7 @@ export default function ClientOrderList() {
                     : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800/50'
                 }`}
               >
-                <DollarSign className="w-3.5 h-3.5" />
+                <Banknote className="w-3.5 h-3.5" />
                 <span>4. {isAmharic ? 'ዋጋ እና ቅድመ ክፍያ' : 'Pricing & Deposit'}</span>
               </button>
             </div>

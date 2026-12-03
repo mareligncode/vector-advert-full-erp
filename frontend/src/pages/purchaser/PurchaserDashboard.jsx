@@ -54,7 +54,7 @@ export default function PurchaserDashboard() {
         procurementService.getPurchaseOrders({ limit: 10 }),
         procurementService.getVendorPriceComparisons(),
         grvService.getGRVs({ status: 'pending_store_acceptance' }),
-        supplierCreditService.getCreditTransactions({ paymentStatus: 'unpaid' }),
+        supplierCreditService.getCreditTransactions({ limit: 100 }),
         supplierCreditService.getSuppliers()
       ]);
 
@@ -62,10 +62,14 @@ export default function PurchaserDashboard() {
       const pos = poRes.status === 'fulfilled' ? poRes.value.data || [] : [];
       const vpcs = vpcRes.status === 'fulfilled' ? vpcRes.value.data || [] : [];
       const grvs = grvRes.status === 'fulfilled' ? grvRes.value.data || [] : [];
-      const credits = creditRes.status === 'fulfilled' ? creditRes.value.data || [] : [];
+      const allCredits = creditRes.status === 'fulfilled' ? creditRes.value.data || [] : [];
+      const credits = allCredits.filter((c) => Number(c.balance ?? (c.creditAmount - (c.debitAmount || 0))) > 0);
       const suppliers = supRes.status === 'fulfilled' ? supRes.value.data || [] : [];
 
-      const totalUnpaid = credits.reduce((sum, c) => sum + (Number(c.remainingBalance || c.totalAmount || 0)), 0);
+      const totalUnpaid = credits.reduce(
+        (sum, c) => sum + Number(c.balance ?? c.remainingBalance ?? (c.creditAmount - (c.debitAmount || 0)) ?? 0),
+        0
+      );
 
       setStats({
         activePRs: prs.length,
@@ -100,7 +104,8 @@ export default function PurchaserDashboard() {
       const supPayables = {};
       credits.forEach((c) => {
         const name = c.supplierId?.name || 'Supplier';
-        supPayables[name] = (supPayables[name] || 0) + Number(c.remainingBalance || c.totalAmount || 0);
+        const rem = Number(c.balance ?? c.remainingBalance ?? (c.creditAmount - (c.debitAmount || 0)) ?? 0);
+        supPayables[name] = (supPayables[name] || 0) + rem;
       });
       const payablesColors = ['#ef4444', '#22c55e', '#3b82f6', '#eab308', '#a855f7'];
       const payablesBySupplier = Object.entries(supPayables)

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { X, DollarSign, CheckCircle2, AlertCircle } from 'lucide-react';
+import { X, Banknote, CheckCircle2, AlertCircle } from 'lucide-react';
 import { payrollService } from '../../../services/hrService';
 
 export default function LoanRequestModal({ isOpen, onClose, onSuccess }) {
@@ -57,7 +57,7 @@ export default function LoanRequestModal({ isOpen, onClose, onSuccess }) {
         <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#152238]/50">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-2xl bg-[#00ced1]/15 text-[#00ced1] flex items-center justify-center">
-              <DollarSign className="w-5 h-5" />
+              <Banknote className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-base font-black text-slate-900 dark:text-white">

@@ -5,7 +5,6 @@ import {
   Plus,
   Building,
   Calendar,
-  DollarSign,
   Paperclip,
   X,
   AlertCircle,

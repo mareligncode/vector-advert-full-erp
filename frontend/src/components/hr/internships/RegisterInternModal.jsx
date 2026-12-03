@@ -10,7 +10,7 @@ import {
   Building,
   Calendar,
   BookOpen,
-  DollarSign,
+  Banknote,
   Upload,
   FileText,
   CheckCircle2,
@@ -496,7 +496,7 @@ export default function RegisterInternModal({ isOpen, onClose, onSuccess }) {
               {type === 'paid' && (
                 <div>
                   <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1 text-xs flex items-center gap-1">
-                    <DollarSign className="w-3 h-3 text-emerald-500" />
+                    <Banknote className="w-3.5 h-3.5 text-emerald-500" />
                     <span>{isAmharic ? 'ወርሃዊ አበል (ETB)' : 'Monthly Stipend (ETB)'}</span>
                   </label>
                   <input

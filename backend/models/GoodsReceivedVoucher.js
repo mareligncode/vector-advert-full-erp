@@ -293,6 +293,32 @@ const goodsReceivedVoucherSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'partially_paid', 'paid'],
+      default: 'unpaid',
+      index: true
+    },
+    paidAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    remainingAmount: {
+      type: Number,
+      default: 0,
+      min: 0
+    },
+    paymentMethod: {
+      type: String,
+      trim: true,
+      default: 'bank_transfer'
+    },
+    paymentReference: {
+      type: String,
+      trim: true,
+      default: ''
+    },
     deliveredByName: {
       type: String,
       trim: true,

@@ -16,7 +16,7 @@ import {
   User,
   Compass,
   Layers,
-  DollarSign,
+  Banknote,
   Send,
   MessageSquare,
   Sparkles,
@@ -1126,7 +1126,7 @@ export default function LeadList() {
                         {isAmharic ? 'የተገመተ ዋጋ (Estimated Budget ETB)' : 'Estimated Budget (ETB)'}
                       </label>
                       <div className="relative">
-                        <DollarSign className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Banknote className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                           type="number"
                           min="0"

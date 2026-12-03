@@ -2,6 +2,8 @@ import Supplier from '../models/Supplier.js';
 import CreditTransaction from '../models/CreditTransaction.js';
 import CreditPayment from '../models/CreditPayment.js';
 import TaxConfiguration from '../models/TaxConfiguration.js';
+import GoodsReceivedVoucher from '../models/GoodsReceivedVoucher.js';
+import { ensureCreditTransactionForGRV } from './grvController.js';
 import { generateCode, withTransaction } from '../utils/inventoryService.js';
 import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHelper.js';
 
@@ -130,8 +132,24 @@ export const deleteSupplier = async (req, res) => {
 // 2. Credit Transactions & Payments
 // ==========================================
 
+const syncMissingGRVCreditTransactions = async (fallbackUserId) => {
+  const existingGrvIds = await CreditTransaction.distinct('grvId', { grvId: { $ne: null } });
+  const missingGrvs = await GoodsReceivedVoucher.find({
+    _id: { $nin: existingGrvIds },
+    supplierId: { $ne: null },
+    totalAmount: { $gt: 0 },
+    status: { $ne: 'rejected' }
+  }).sort({ createdAt: 1 });
+
+  for (const grv of missingGrvs) {
+    await ensureCreditTransactionForGRV(grv, grv.purchaserId || fallbackUserId);
+  }
+};
+
 export const getCreditTransactions = async (req, res) => {
   try {
+    await syncMissingGRVCreditTransactions(req.user?._id);
+
     const { supplierId, paymentStatus, page = 1, limit = 50 } = req.query;
     const query = {};
 
@@ -194,6 +212,8 @@ export const getCreditTransactionById = async (req, res) => {
 
 export const getCreditPayments = async (req, res) => {
   try {
+    await syncMissingGRVCreditTransactions(req.user?._id);
+
     const { supplierId, creditTransactionId } = req.query;
     const query = {};
     if (supplierId) query.supplierId = supplierId;
@@ -201,7 +221,11 @@ export const getCreditPayments = async (req, res) => {
 
     const payments = await CreditPayment.find(query)
       .populate('supplierId', 'name code')
-      .populate('creditTransactionId', 'transactionCode')
+      .populate({
+        path: 'creditTransactionId',
+        select: 'transactionCode creditAmount debitAmount balance paymentStatus grvId',
+        populate: { path: 'grvId', select: 'grvCode' }
+      })
       .populate('recordedBy', 'email')
       .sort({ paymentDate: -1 });
 
@@ -218,11 +242,13 @@ export const recordCreditPayment = async (req, res) => {
       amount,
       paymentMethod = 'bank_transfer',
       referenceNumber,
+      paymentReference,
       bankName,
       notes = '',
       attachments = []
     } = req.body;
 
+    const resolvedRef = referenceNumber || paymentReference || '';
     const paymentAmount = Number(amount);
     if (!paymentAmount || paymentAmount <= 0) {
       return res.status(400).json({
@@ -236,6 +262,20 @@ export const recordCreditPayment = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Credit transaction not found' });
     }
 
+    const currentBalance = Number((tx.balance ?? (tx.creditAmount - (tx.debitAmount || 0))).toFixed(2));
+    if (currentBalance <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'This vendor credit bill is already fully paid'
+      });
+    }
+    if (paymentAmount > currentBalance + 0.01) {
+      return res.status(400).json({
+        success: false,
+        message: `Payment amount (ETB ${paymentAmount}) cannot exceed remaining balance (ETB ${currentBalance})`
+      });
+    }
+
     const paymentCode = await generateCode('PAY', CreditPayment, 'paymentCode');
 
     const payment = new CreditPayment({
@@ -245,7 +285,7 @@ export const recordCreditPayment = async (req, res) => {
       paymentDate: new Date(),
       amount: paymentAmount,
       paymentMethod,
-      referenceNumber,
+      referenceNumber: resolvedRef,
       bankName,
       recordedBy: req.user._id,
       status: 'completed',

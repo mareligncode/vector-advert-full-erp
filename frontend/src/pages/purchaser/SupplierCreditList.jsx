@@ -6,7 +6,6 @@ import {
   RefreshCw,
   CreditCard,
   Building2,
-  DollarSign,
   CheckCircle2,
   AlertCircle,
   X,
@@ -30,6 +29,7 @@ export default function SupplierCreditList() {
   const [suppliers, setSuppliers] = useState([]);
   const [credits, setCredits] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [creditFilter, setCreditFilter] = useState('open'); // 'open' | 'all' | 'paid'
   const [viewRecord, setViewRecord] = useState(null); // { type: 'supplier'|'credit'|'payment', data }
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -98,14 +98,23 @@ export default function SupplierCreditList() {
     }
   };
 
+  const getCreditMetrics = (c) => {
+    const total = Number(c?.creditAmount ?? c?.totalAmount ?? 0);
+    const paid = Number(c?.debitAmount ?? 0);
+    const remaining = Math.max(0, Number(c?.balance ?? c?.remainingBalance ?? total - paid));
+    const pct = total > 0 ? Math.min(100, Math.round((paid / total) * 100)) : 0;
+    return { total, paid, remaining, pct };
+  };
+
   const handleOpenPayModal = (credit) => {
+    const { remaining } = getCreditMetrics(credit);
     setSelectedCredit(credit);
     setPaymentForm({
       creditTransactionId: credit._id,
-      amount: credit.remainingBalance || credit.totalAmount,
+      amount: remaining,
       paymentMethod: 'bank_transfer',
       paymentReference: '',
-      notes: 'Supplier payment for GRV delivery'
+      notes: `Payment for ${credit.transactionCode || 'Vendor Bill'}`
     });
     setPayModalOpen(true);
   };
@@ -115,7 +124,10 @@ export default function SupplierCreditList() {
     try {
       setSaving(true);
       setErrorMsg('');
-      await supplierCreditService.recordCreditPayment(paymentForm);
+      await supplierCreditService.recordCreditPayment({
+        ...paymentForm,
+        referenceNumber: paymentForm.paymentReference
+      });
       setSuccessMsg('Payment recorded and vendor payable updated!');
       setPayModalOpen(false);
       fetchData();
@@ -126,8 +138,15 @@ export default function SupplierCreditList() {
     }
   };
 
+  const filteredCredits = credits.filter((c) => {
+    const { remaining } = getCreditMetrics(c);
+    if (creditFilter === 'open') return remaining > 0;
+    if (creditFilter === 'paid') return remaining <= 0;
+    return true;
+  });
+
   const totalOutstanding = credits.reduce(
-    (sum, c) => sum + Number(c.remainingBalance || c.totalAmount || 0),
+    (sum, c) => sum + getCreditMetrics(c).remaining,
     0
   );
 
@@ -341,12 +360,38 @@ export default function SupplierCreditList() {
       )}
 
       {activeTab === 'credits' && (
-        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {[
+                { key: 'open', label: isAmharic ? 'ያልተከፈሉ / በከፊል' : 'Unpaid & Partial' },
+                { key: 'all', label: isAmharic ? 'ሁሉም' : 'All Bills' },
+                { key: 'paid', label: isAmharic ? 'የተከፈሉ' : 'Fully Paid' }
+              ].map((f) => (
+                <button
+                  key={f.key}
+                  type="button"
+                  onClick={() => setCreditFilter(f.key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                    creditFilter === f.key
+                      ? 'bg-[#00ced1]/20 text-[#00ced1] border border-[#00ced1]/40'
+                      : 'bg-slate-100 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border border-transparent'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+            <div className="text-xs font-mono font-bold text-amber-500">
+              {isAmharic ? 'ጠቅላላ ቀሪ ዕዳ:' : 'Total Outstanding:'} ETB {totalOutstanding.toLocaleString()}
+            </div>
+          </div>
+
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-500">Loading vendor credits...</div>
-          ) : credits.length === 0 ? (
+          ) : filteredCredits.length === 0 ? (
             <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-              No credit transactions recorded yet. They will appear here once incoming GRVs are accepted.
+              No credit bills matching this filter. They appear once GRVs are accepted.
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -355,20 +400,23 @@ export default function SupplierCreditList() {
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                     <th className="pb-3 pl-1">Bill Code / GRV</th>
                     <th className="pb-3">Supplier</th>
-                    <th className="pb-3 text-right">Total Invoiced</th>
-                    <th className="pb-3 text-right">Remaining Balance</th>
-                    <th className="pb-3">Due Date</th>
+                    <th className="pb-3 text-right">Total Bill</th>
+                    <th className="pb-3 text-right">Paid</th>
+                    <th className="pb-3 text-right">Remaining</th>
+                    <th className="pb-3 min-w-[140px]">Progress</th>
                     <th className="pb-3">Status</th>
                     <th className="pb-3 text-right pr-1">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {credits.map((c) => {
-                    const isUnpaid = (c.remainingBalance || c.totalAmount) > 0;
+                  {filteredCredits.map((c) => {
+                    const { total, paid, remaining, pct } = getCreditMetrics(c);
+                    const isUnpaid = remaining > 0;
+                    const statusLabel = c.paymentStatus || (remaining <= 0 ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid');
                     return (
                       <tr key={c._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                         <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
-                          {c.creditCode || 'CR'}
+                          {c.transactionCode || c.creditCode || 'CTX'}
                           <span className="block text-[10px] text-slate-400 font-normal">
                             GRV: {c.grvId?.grvCode || 'Delivered'}
                           </span>
@@ -379,26 +427,42 @@ export default function SupplierCreditList() {
                         </td>
 
                         <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
-                          ETB {Number(c.totalAmount || 0).toLocaleString()}
+                          ETB {total.toLocaleString()}
+                        </td>
+
+                        <td className="py-3.5 text-right font-mono text-emerald-400 font-semibold">
+                          ETB {paid.toLocaleString()}
                         </td>
 
                         <td className="py-3.5 text-right font-mono font-bold text-amber-500">
-                          ETB {Number(c.remainingBalance || c.totalAmount || 0).toLocaleString()}
+                          ETB {remaining.toLocaleString()}
                         </td>
 
-                        <td className="py-3.5 font-mono text-slate-500">
-                          {c.dueDate ? new Date(c.dueDate).toLocaleDateString() : 'N/A'}
+                        <td className="py-3.5 pr-3">
+                          <div className="flex items-center gap-2">
+                            <div className="flex-1 h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all ${
+                                  pct >= 100 ? 'bg-emerald-500' : pct > 0 ? 'bg-amber-500' : 'bg-rose-500'
+                                }`}
+                                style={{ width: `${pct}%` }}
+                              />
+                            </div>
+                            <span className="font-mono text-[10px] font-bold text-slate-500 w-8 text-right">{pct}%</span>
+                          </div>
                         </td>
 
                         <td className="py-3.5">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                              isUnpaid
+                              statusLabel === 'paid'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : statusLabel === 'partially_paid'
                                 ? 'bg-amber-500/15 text-amber-500'
-                                : 'bg-emerald-500/15 text-emerald-400'
+                                : 'bg-rose-500/15 text-rose-400'
                             }`}
                           >
-                            {c.paymentStatus || 'unpaid'}
+                            {statusLabel.replace('_', ' ')}
                           </span>
                         </td>
 
@@ -446,42 +510,81 @@ export default function SupplierCreditList() {
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
-                    <th className="pb-3 pl-1">Payment Date</th>
+                    <th className="pb-3 pl-1">Payment / Date</th>
                     <th className="pb-3">Supplier</th>
-                    <th className="pb-3">Method</th>
-                    <th className="pb-3">Reference #</th>
-                    <th className="pb-3 text-right">Amount Paid (ETB)</th>
+                    <th className="pb-3">Bill / GRV</th>
+                    <th className="pb-3">Method &amp; Ref</th>
+                    <th className="pb-3 text-right">Paid (ETB)</th>
+                    <th className="pb-3 min-w-[160px]">Bill Progress &amp; Remaining</th>
                     <th className="pb-3 text-right pr-1">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {payments.map((p) => (
-                    <tr key={p._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3.5 pl-1 font-mono text-slate-500">
-                        {new Date(p.paymentDate || p.createdAt).toLocaleDateString()}
-                      </td>
-                      <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
-                        {p.supplierId?.name || 'Vendor'}
-                      </td>
-                      <td className="py-3.5 text-slate-600 dark:text-slate-400 capitalize">
-                        {p.paymentMethod?.replace('_', ' ')}
-                      </td>
-                      <td className="py-3.5 font-mono text-slate-500">{p.paymentReference || 'N/A'}</td>
-                      <td className="py-3.5 text-right font-mono font-bold text-emerald-400">
-                        ETB {Number(p.amount || 0).toLocaleString()}
-                      </td>
-                      <td className="py-3.5 pr-1 text-right">
-                        <button
-                          type="button"
-                          onClick={() => setViewRecord({ type: 'payment', data: p })}
-                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
-                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                  {payments.map((p) => {
+                    const tx = p.creditTransactionId || {};
+                    const totalBill = Number(tx.creditAmount || 0);
+                    const totalPaid = Number(tx.debitAmount || 0);
+                    const rem = Math.max(0, Number(tx.balance ?? totalBill - totalPaid));
+                    const pct = totalBill > 0 ? Math.min(100, Math.round((totalPaid / totalBill) * 100)) : 100;
+
+                    return (
+                      <tr key={p._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
+                        <td className="py-3.5 pl-1 font-mono">
+                          <span className="font-bold text-[#00ced1] block">{p.paymentCode || 'PAY'}</span>
+                          <span className="text-[10px] text-slate-400">
+                            {new Date(p.paymentDate || p.createdAt).toLocaleDateString()}
+                          </span>
+                        </td>
+                        <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
+                          {p.supplierId?.name || 'Vendor'}
+                        </td>
+                        <td className="py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          <span className="block font-semibold">{tx.transactionCode || '—'}</span>
+                          {tx.grvId?.grvCode && <span className="text-[10px] text-slate-400">GRV: {tx.grvId.grvCode}</span>}
+                        </td>
+                        <td className="py-3.5 text-slate-600 dark:text-slate-400">
+                          <span className="capitalize block font-medium">{p.paymentMethod?.replace('_', ' ')}</span>
+                          <span className="font-mono text-[10px] text-slate-400">{p.referenceNumber || p.paymentReference || 'N/A'}</span>
+                        </td>
+                        <td className="py-3.5 text-right font-mono font-bold text-emerald-400">
+                          ETB {Number(p.amount || 0).toLocaleString()}
+                        </td>
+                        <td className="py-3.5 pr-3">
+                          {totalBill > 0 ? (
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <div className="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
+                                <span className="font-mono text-[10px] font-bold text-slate-400">{pct}%</span>
+                              </div>
+                              <div className="text-[10px] font-mono text-slate-500">
+                                Rem:{' '}
+                                <span className={rem > 0 ? 'text-amber-500 font-bold' : 'text-emerald-400 font-bold'}>
+                                  ETB {rem.toLocaleString()}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
+                          )}
+                        </td>
+                        <td className="py-3.5 pr-1 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setViewRecord({ type: 'payment', data: p })}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -616,7 +719,7 @@ export default function SupplierCreditList() {
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] flex justify-between items-center">
                 <span className="text-slate-400">Total Outstanding Balance:</span>
                 <span className="font-mono font-bold text-amber-500">
-                  ETB {Number(selectedCredit.remainingBalance || selectedCredit.totalAmount || 0).toLocaleString()}
+                  ETB {getCreditMetrics(selectedCredit).remaining.toLocaleString()}
                 </span>
               </div>
 
@@ -624,12 +727,18 @@ export default function SupplierCreditList() {
                 <label className="block font-semibold mb-1">Payment Amount (ETB) *</label>
                 <input
                   type="number"
+                  min="0.01"
+                  max={getCreditMetrics(selectedCredit).remaining}
                   step="any"
                   required
                   value={paymentForm.amount}
                   onChange={(e) => setPaymentForm({ ...paymentForm, amount: Number(e.target.value) })}
                   className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono text-right"
                 />
+                <div className="text-[11px] text-slate-400 mt-1 text-right font-mono">
+                  Remaining after payment: ETB{' '}
+                  {Math.max(0, getCreditMetrics(selectedCredit).remaining - Number(paymentForm.amount || 0)).toLocaleString()}
+                </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -690,8 +799,8 @@ export default function SupplierCreditList() {
           viewRecord?.type === 'supplier'
             ? viewRecord.data?.name || 'Supplier'
             : viewRecord?.type === 'credit'
-            ? viewRecord.data?.creditCode || 'Vendor Credit Bill'
-            : viewRecord?.data?.paymentReference || 'Payment Transaction'
+            ? viewRecord.data?.transactionCode || viewRecord.data?.creditCode || 'Vendor Credit Bill'
+            : viewRecord?.data?.paymentCode || viewRecord?.data?.referenceNumber || 'Payment Transaction'
         }
         subtitle={
           viewRecord?.type === 'supplier'
@@ -709,9 +818,9 @@ export default function SupplierCreditList() {
             ? { label: viewRecord.data?.status || 'Active', className: 'bg-emerald-500/15 text-emerald-400' }
             : viewRecord?.type === 'credit'
             ? {
-                label: viewRecord.data?.paymentStatus || 'unpaid',
+                label: (viewRecord.data?.paymentStatus || 'unpaid').replace('_', ' '),
                 className:
-                  (viewRecord.data?.remainingBalance || viewRecord.data?.totalAmount) > 0
+                  getCreditMetrics(viewRecord.data).remaining > 0
                     ? 'bg-amber-500/15 text-amber-500'
                     : 'bg-emerald-500/15 text-emerald-400'
               }
@@ -741,13 +850,15 @@ export default function SupplierCreditList() {
                 {
                   title: isAmharic ? 'የብድር ሰነድ መረጃ' : 'Credit Bill Details',
                   fields: [
-                    { label: isAmharic ? 'የብድር ኮድ' : 'Credit Code', value: viewRecord.data?.creditCode || 'CR', mono: true },
+                    { label: isAmharic ? 'የብድር ኮድ' : 'Bill Code', value: viewRecord.data?.transactionCode || viewRecord.data?.creditCode || 'CTX', mono: true },
                     { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
                     { label: 'GRV', value: viewRecord.data?.grvId?.grvCode || 'Delivered', mono: true },
-                    { label: isAmharic ? 'የመክፈያ ቀን' : 'Due Date', value: viewRecord.data?.dueDate ? new Date(viewRecord.data.dueDate).toLocaleDateString() : 'N/A', mono: true },
-                    { label: isAmharic ? 'ጠቅላላ ደረሰኝ' : 'Total Invoiced', value: `ETB ${Number(viewRecord.data?.totalAmount || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
-                    { label: isAmharic ? 'ቀሪ ዕዳ' : 'Remaining Balance', value: `ETB ${Number(viewRecord.data?.remainingBalance ?? viewRecord.data?.totalAmount ?? 0).toLocaleString()}`, mono: true, bold: true, className: 'text-amber-500', hidden: !canViewFinancials },
-                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
+                    { label: isAmharic ? 'ቀን' : 'Bill Date', value: viewRecord.data?.transactionDate ? new Date(viewRecord.data.transactionDate).toLocaleDateString() : 'N/A', mono: true },
+                    { label: isAmharic ? 'ጠቅላላ ደረሰኝ' : 'Total Invoiced', value: `ETB ${getCreditMetrics(viewRecord.data).total.toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'የተከፈለ' : 'Paid So Far', value: `ETB ${getCreditMetrics(viewRecord.data).paid.toLocaleString()}`, mono: true, className: 'text-emerald-400', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ቀሪ ዕዳ' : 'Remaining Balance', value: `ETB ${getCreditMetrics(viewRecord.data).remaining.toLocaleString()}`, mono: true, bold: true, className: 'text-amber-500', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'የክፍያ ሂደት' : 'Progress', value: `${getCreditMetrics(viewRecord.data).pct}%`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'መግለጫ' : 'Description / Notes', value: viewRecord.data?.description || viewRecord.data?.notes || '—', span: 2 }
                   ]
                 }
               ]
@@ -756,11 +867,14 @@ export default function SupplierCreditList() {
                 {
                   title: isAmharic ? 'የክፍያ ዝርዝር' : 'Payment Transaction Details',
                   fields: [
+                    { label: isAmharic ? 'የክፍያ ኮድ' : 'Payment Code', value: viewRecord.data?.paymentCode || 'PAY', mono: true },
                     { label: isAmharic ? 'የክፍያ ቀን' : 'Payment Date', value: new Date(viewRecord.data?.paymentDate || viewRecord.data?.createdAt).toLocaleString(), mono: true },
                     { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
+                    { label: isAmharic ? 'የብድር ኮድ' : 'Linked Bill', value: viewRecord.data?.creditTransactionId?.transactionCode || '—', mono: true },
                     { label: isAmharic ? 'የክፍያ ዘዴ' : 'Method', value: viewRecord.data?.paymentMethod?.replace('_', ' ') || '—' },
-                    { label: isAmharic ? 'ማጣቀሻ ቁጥር' : 'Reference #', value: viewRecord.data?.paymentReference || 'N/A', mono: true },
+                    { label: isAmharic ? 'ማጣቀሻ ቁጥር' : 'Reference #', value: viewRecord.data?.referenceNumber || viewRecord.data?.paymentReference || 'N/A', mono: true },
                     { label: isAmharic ? 'የተከፈለ መጠን' : 'Amount Paid', value: `ETB ${Number(viewRecord.data?.amount || 0).toLocaleString()}`, mono: true, bold: true, className: 'text-emerald-400', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'የብድር ቀሪ' : 'Bill Remaining Balance', value: `ETB ${Number(viewRecord.data?.creditTransactionId?.balance ?? 0).toLocaleString()}`, mono: true, className: 'text-amber-500', hidden: !canViewFinancials },
                     { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
                   ]
                 }

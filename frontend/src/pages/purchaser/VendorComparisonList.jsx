@@ -9,7 +9,6 @@ import {
   X,
   Award,
   FileText,
-  DollarSign,
   Building2,
   ExternalLink,
   Paperclip,

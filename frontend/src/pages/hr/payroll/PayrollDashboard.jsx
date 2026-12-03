@@ -4,7 +4,6 @@ import {
   Banknote,
   FileSpreadsheet,
   Sliders,
-  DollarSign,
   Settings,
   Plus,
   Eye,
@@ -212,7 +211,7 @@ export default function PayrollDashboard() {
             onClick={() => setIsLoanModalOpen(true)}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
           >
-            <DollarSign className="w-3.5 h-3.5 text-[#00ced1]" />
+            <Banknote className="w-3.5 h-3.5 text-[#00ced1]" />
             <span>{t('hrPages.payroll.requestLoan')}</span>
           </button>
 
@@ -345,7 +344,7 @@ export default function PayrollDashboard() {
               : 'border-transparent text-slate-500 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
-          <DollarSign className="w-4 h-4" />
+          <Banknote className="w-4 h-4" />
           <span>{t('hrPages.payroll.loansTab')}</span>
         </button>
 

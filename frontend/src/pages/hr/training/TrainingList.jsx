@@ -13,7 +13,7 @@ import {
   UserPlus,
   Search,
   Clock,
-  DollarSign,
+  Banknote,
   Building,
   CheckSquare
 } from 'lucide-react';
@@ -303,7 +303,7 @@ export default function TrainingList() {
                     )}
                     {tr.budget > 0 && (
                       <div className="flex items-center gap-1.5">
-                        <DollarSign className="w-3.5 h-3.5" />
+                        <Banknote className="w-3.5 h-3.5" />
                         <span>
                           {Number(tr.budget).toLocaleString()} {isAmharic ? 'ብር' : 'ETB'}
                         </span>

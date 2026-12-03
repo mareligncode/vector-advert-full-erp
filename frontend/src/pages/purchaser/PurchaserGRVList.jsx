@@ -120,6 +120,10 @@ export default function PurchaserGRVList() {
     deliveredByName: user?.email || '',
     receivedByName: '',
     deliveryStatus: 'fully_delivered',
+    paymentStatus: 'unpaid',
+    paidAmount: '',
+    paymentMethod: 'bank_transfer',
+    paymentReference: '',
     notes: '',
     items: [createEmptyItemRow()]
   });
@@ -415,6 +419,29 @@ export default function PurchaserGRVList() {
                         <span className="block text-[10px] text-slate-400 font-normal">
                           {new Date(g.receivedDate || g.createdAt).toLocaleDateString()}
                         </span>
+                        {g.paymentStatus && (
+                          <span
+                            className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${
+                              g.paymentStatus === 'paid'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : g.paymentStatus === 'partially_paid'
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : 'bg-rose-500/15 text-rose-400'
+                            }`}
+                          >
+                            {g.paymentStatus === 'partially_paid'
+                              ? isAmharic
+                                ? 'በከፊል የተከፈለ'
+                                : 'Partial'
+                              : g.paymentStatus === 'paid'
+                              ? isAmharic
+                                ? 'የተከፈለ'
+                                : 'Paid'
+                              : isAmharic
+                              ? 'ያልተከፈለ (ብድር)'
+                              : 'Unpaid'}
+                          </span>
+                        )}
                       </td>
 
                       <td className="py-3.5">
@@ -1142,6 +1169,97 @@ export default function PurchaserGRVList() {
                         />
                       </div>
                     </div>
+
+                    {/* Payment Status & Partial Payment Fields */}
+                    <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                        <div>
+                          <label className="block font-semibold mb-1">
+                            {isAmharic ? 'የክፍያ ሁኔታ *' : 'Payment Status *'}
+                          </label>
+                          <select
+                            value={formData.paymentStatus}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                paymentStatus: e.target.value,
+                                paidAmount: e.target.value === 'partially_paid' ? formData.paidAmount : ''
+                              })
+                            }
+                            className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-semibold"
+                          >
+                            <option value="unpaid">{isAmharic ? 'ያልተከፈለ (ብድር)' : 'Unpaid (Full Credit)'}</option>
+                            <option value="partially_paid">{isAmharic ? 'በከፊል የተከፈለ' : 'Partially Paid'}</option>
+                            <option value="paid">{isAmharic ? 'ሙሉ በሙሉ የተከፈለ' : 'Paid (Settled)'}</option>
+                          </select>
+                        </div>
+
+                        {formData.paymentStatus === 'partially_paid' && (
+                          <>
+                            <div>
+                              <label className="block font-semibold mb-1 text-amber-500">
+                                {isAmharic ? 'የተከፈለ መጠን (ETB) *' : 'Paid Amount (ETB) *'}
+                              </label>
+                              <input
+                                type="number"
+                                min="0.01"
+                                max={grandTotal > 0 ? grandTotal - 0.01 : undefined}
+                                step="any"
+                                required
+                                placeholder="0.00"
+                                value={formData.paidAmount}
+                                onChange={(e) => setFormData({ ...formData, paidAmount: e.target.value })}
+                                className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-amber-500/40 font-mono font-bold text-amber-500"
+                              />
+                            </div>
+                            <div className="p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-rose-500/30">
+                              <span className="block text-[10px] uppercase font-bold text-rose-400">
+                                {isAmharic ? 'ቀሪ ዕዳ (ብድር)' : 'Remaining Credit Balance'}
+                              </span>
+                              <span className="font-mono font-black text-sm text-rose-400">
+                                ETB{' '}
+                                {Math.max(0, grandTotal - Number(formData.paidAmount || 0)).toLocaleString(undefined, {
+                                  minimumFractionDigits: 2,
+                                  maximumFractionDigits: 2
+                                })}
+                              </span>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {formData.paymentStatus !== 'unpaid' && (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block font-semibold mb-1">
+                              {isAmharic ? 'የክፍያ ዘዴ' : 'Payment Method'}
+                            </label>
+                            <select
+                              value={formData.paymentMethod}
+                              onChange={(e) => setFormData({ ...formData, paymentMethod: e.target.value })}
+                              className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
+                            >
+                              <option value="bank_transfer">Bank Transfer / Telebirr</option>
+                              <option value="cash">Cash Payment</option>
+                              <option value="cheque">Cheque</option>
+                              <option value="mobile_money">Mobile Money</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="block font-semibold mb-1">
+                              {isAmharic ? 'የክፍያ ማጣቀሻ ቁጥር' : 'Payment Reference #'}
+                            </label>
+                            <input
+                              type="text"
+                              placeholder="e.g. FT2604... or Receipt #"
+                              value={formData.paymentReference}
+                              onChange={(e) => setFormData({ ...formData, paymentReference: e.target.value })}
+                              className="w-full p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono"
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })()}
@@ -1210,7 +1328,11 @@ export default function PurchaserGRVList() {
                     { label: isAmharic ? 'የማድረሻ ማስታወሻ' : 'Delivery Note #', value: viewGrv.deliveryNoteNumber || 'N/A', mono: true },
                     { label: isAmharic ? 'መድረሻ መጋዘን' : 'Warehouse', value: viewGrv.warehouseId?.name || 'Store' },
                     { label: isAmharic ? 'የተቀበለው ቀን' : 'Received Date', value: new Date(viewGrv.receivedDate || viewGrv.createdAt).toLocaleString(), mono: true },
-                    { label: isAmharic ? 'የመጋዘን ቁጥር' : 'Store GRV #', value: viewGrv.storeGrvNumber || 'Pending Store Acceptance', mono: true }
+                    { label: isAmharic ? 'የመጋዘን ቁጥር' : 'Store GRV #', value: viewGrv.storeGrvNumber || 'Pending Store Acceptance', mono: true },
+                    { label: isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Status', value: viewGrv.paymentStatus?.replace('_', ' ') || 'unpaid', bold: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ጠቅላላ መጠን' : 'Total Amount', value: `ETB ${Number(viewGrv.totalAmount || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'የተከፈለ መጠን' : 'Paid Amount', value: `ETB ${Number(viewGrv.paidAmount || 0).toLocaleString()}`, mono: true, className: 'text-emerald-400', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ቀሪ ዕዳ' : 'Remaining Balance', value: `ETB ${Number(viewGrv.remainingAmount ?? ((viewGrv.totalAmount || 0) - (viewGrv.paidAmount || 0))).toLocaleString()}`, mono: true, className: 'text-amber-500', hidden: !canViewFinancials }
                   ]
                 },
                 {

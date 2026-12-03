@@ -8,7 +8,6 @@ import {
   AlertCircle,
   X,
   Clock,
-  DollarSign,
   Award,
   Eye
 } from 'lucide-react';
