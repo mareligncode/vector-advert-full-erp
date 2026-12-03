@@ -25,6 +25,7 @@ import grvRoutes from './routes/grvRoutes.js';
 import storeRequestRoutes from './routes/storeRequestRoutes.js';
 import procurementRoutes from './routes/procurementRoutes.js';
 import supplierCreditRoutes from './routes/supplierCreditRoutes.js';
+import purchaserExtrasRoutes from './routes/purchaserExtrasRoutes.js';
 import crmRoutes, {
   leadRoutes,
   clientRoutes,
@@ -110,6 +111,7 @@ app.use('/api/grv', grvRoutes);
 app.use('/api/store-requests', storeRequestRoutes);
 app.use('/api/procurement', procurementRoutes);
 app.use('/api/supplier-credits', supplierCreditRoutes);
+app.use('/api/purchaser-extras', purchaserExtrasRoutes);
 app.use('/api/crm', crmRoutes);
 app.use('/api/leads', leadRoutes);
 app.use('/api/clients', clientRoutes);

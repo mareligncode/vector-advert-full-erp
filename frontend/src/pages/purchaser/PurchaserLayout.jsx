@@ -10,6 +10,8 @@ import {
   Truck,
   Gavel,
   Users2,
+  CreditCard,
+  Navigation,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -23,7 +25,9 @@ export const PURCHASER_NAV_ITEMS = [
   { key: 'orders', to: '/purchaser/orders', label: 'Purchase Orders (PO)', amLabel: 'የግዥ ትዕዛዞች (PO)', icon: ShoppingBag },
   { key: 'grv', to: '/purchaser/grv', label: 'Receive Delivery (GRV)', amLabel: 'ገቢ እቃ ቫውቸር (GRV)', icon: Truck },
   { key: 'auctions', to: '/purchaser/auctions', label: 'Auctions & Tenders', amLabel: 'ጨረታዎችና ጨረታ ግዥ', icon: Gavel },
-  { key: 'suppliers', to: '/purchaser/suppliers', label: 'Suppliers & Credits', amLabel: 'አቅራቢዎችና የብድር ሂሳብ', icon: Users2 }
+  { key: 'suppliers', to: '/purchaser/suppliers', label: 'Suppliers & Credits', amLabel: 'አቅራቢዎችና የብድር ሂሳብ', icon: Users2 },
+  { key: 'creditManagement', to: '/purchaser/credit-management', label: 'Credit Management', amLabel: 'የብድር አስተዳደር', icon: CreditCard },
+  { key: 'transportCosts', to: '/purchaser/transport-costs', label: 'Transport Costs', amLabel: 'የትራንስፖርት ወጪ', icon: Navigation }
 ];
 
 export default function PurchaserLayout() {

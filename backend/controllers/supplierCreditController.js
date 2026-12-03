@@ -160,7 +160,11 @@ export const getCreditTransactions = async (req, res) => {
     const transactions = await CreditTransaction.find(query)
       .populate('supplierId', 'name code phone')
       .populate('purchaseOrderId', 'purchaseOrderCode')
-      .populate('grvId', 'grvCode storeGrvNumber')
+      .populate({
+        path: 'grvId',
+        select: 'grvCode storeGrvNumber items.itemName items.stockItemId',
+        populate: { path: 'items.stockItemId', select: 'name code' }
+      })
       .populate('createdBy', 'email')
       .sort({ transactionDate: -1 })
       .skip((page - 1) * limit)
@@ -224,7 +228,11 @@ export const getCreditPayments = async (req, res) => {
       .populate({
         path: 'creditTransactionId',
         select: 'transactionCode creditAmount debitAmount balance paymentStatus grvId',
-        populate: { path: 'grvId', select: 'grvCode' }
+        populate: {
+          path: 'grvId',
+          select: 'grvCode items.itemName items.stockItemId',
+          populate: { path: 'items.stockItemId', select: 'name code' }
+        }
       })
       .populate('recordedBy', 'email')
       .sort({ paymentDate: -1 });

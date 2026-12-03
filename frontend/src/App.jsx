@@ -77,6 +77,8 @@ import PurchaseOrderList from './pages/purchaser/PurchaseOrderList';
 import PurchaserGRVList from './pages/purchaser/PurchaserGRVList';
 import PurchaserAuctionList from './pages/purchaser/PurchaserAuctionList';
 import SupplierCreditList from './pages/purchaser/SupplierCreditList';
+import CreditManagementList from './pages/purchaser/CreditManagementList';
+import TransportCostList from './pages/purchaser/TransportCostList';
 
 function StoreIndexRoute() {
   const { user } = useAuth();
@@ -424,6 +426,8 @@ export default function App() {
                       <Route path="grv" element={<PurchaserGRVList />} />
                       <Route path="auctions" element={<PurchaserAuctionList />} />
                       <Route path="suppliers" element={<SupplierCreditList />} />
+                      <Route path="credit-management" element={<CreditManagementList />} />
+                      <Route path="transport-costs" element={<TransportCostList />} />
                     </Route>
 
                     {/* Protected ERP Modules Routes (Remaining in development) */}

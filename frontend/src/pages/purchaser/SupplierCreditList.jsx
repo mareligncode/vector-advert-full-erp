@@ -98,6 +98,13 @@ export default function SupplierCreditList() {
     }
   };
 
+  const formatGrvItems = (grv) => {
+    const names = (grv?.items || [])
+      .map((it) => it.itemName || it.stockItemId?.name)
+      .filter(Boolean);
+    return names.length > 0 ? names.join(', ') : '—';
+  };
+
   const getCreditMetrics = (c) => {
     const total = Number(c?.creditAmount ?? c?.totalAmount ?? 0);
     const paid = Number(c?.debitAmount ?? 0);
@@ -400,6 +407,7 @@ export default function SupplierCreditList() {
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                     <th className="pb-3 pl-1">Bill Code / GRV</th>
                     <th className="pb-3">Supplier</th>
+                    <th className="pb-3">Item Name</th>
                     <th className="pb-3 text-right">Total Bill</th>
                     <th className="pb-3 text-right">Paid</th>
                     <th className="pb-3 text-right">Remaining</th>
@@ -424,6 +432,10 @@ export default function SupplierCreditList() {
 
                         <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
                           {c.supplierId?.name || 'Vendor'}
+                        </td>
+
+                        <td className="py-3.5 text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={formatGrvItems(c.grvId)}>
+                          {formatGrvItems(c.grvId)}
                         </td>
 
                         <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
@@ -512,6 +524,7 @@ export default function SupplierCreditList() {
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                     <th className="pb-3 pl-1">Payment / Date</th>
                     <th className="pb-3">Supplier</th>
+                    <th className="pb-3">Item Name</th>
                     <th className="pb-3">Bill / GRV</th>
                     <th className="pb-3">Method &amp; Ref</th>
                     <th className="pb-3 text-right">Paid (ETB)</th>
@@ -537,6 +550,9 @@ export default function SupplierCreditList() {
                         </td>
                         <td className="py-3.5 font-medium text-slate-900 dark:text-slate-100">
                           {p.supplierId?.name || 'Vendor'}
+                        </td>
+                        <td className="py-3.5 text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={formatGrvItems(tx.grvId)}>
+                          {formatGrvItems(tx.grvId)}
                         </td>
                         <td className="py-3.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">
                           <span className="block font-semibold">{tx.transactionCode || '—'}</span>
@@ -853,6 +869,7 @@ export default function SupplierCreditList() {
                     { label: isAmharic ? 'የብድር ኮድ' : 'Bill Code', value: viewRecord.data?.transactionCode || viewRecord.data?.creditCode || 'CTX', mono: true },
                     { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
                     { label: 'GRV', value: viewRecord.data?.grvId?.grvCode || 'Delivered', mono: true },
+                    { label: isAmharic ? 'የዕቃ ስም' : 'Item Name', value: formatGrvItems(viewRecord.data?.grvId), span: 2 },
                     { label: isAmharic ? 'ቀን' : 'Bill Date', value: viewRecord.data?.transactionDate ? new Date(viewRecord.data.transactionDate).toLocaleDateString() : 'N/A', mono: true },
                     { label: isAmharic ? 'ጠቅላላ ደረሰኝ' : 'Total Invoiced', value: `ETB ${getCreditMetrics(viewRecord.data).total.toLocaleString()}`, mono: true, hidden: !canViewFinancials },
                     { label: isAmharic ? 'የተከፈለ' : 'Paid So Far', value: `ETB ${getCreditMetrics(viewRecord.data).paid.toLocaleString()}`, mono: true, className: 'text-emerald-400', hidden: !canViewFinancials },
@@ -871,6 +888,7 @@ export default function SupplierCreditList() {
                     { label: isAmharic ? 'የክፍያ ቀን' : 'Payment Date', value: new Date(viewRecord.data?.paymentDate || viewRecord.data?.createdAt).toLocaleString(), mono: true },
                     { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
                     { label: isAmharic ? 'የብድር ኮድ' : 'Linked Bill', value: viewRecord.data?.creditTransactionId?.transactionCode || '—', mono: true },
+                    { label: isAmharic ? 'የዕቃ ስም' : 'Item Name', value: formatGrvItems(viewRecord.data?.creditTransactionId?.grvId), span: 2 },
                     { label: isAmharic ? 'የክፍያ ዘዴ' : 'Method', value: viewRecord.data?.paymentMethod?.replace('_', ' ') || '—' },
                     { label: isAmharic ? 'ማጣቀሻ ቁጥር' : 'Reference #', value: viewRecord.data?.referenceNumber || viewRecord.data?.paymentReference || 'N/A', mono: true },
                     { label: isAmharic ? 'የተከፈለ መጠን' : 'Amount Paid', value: `ETB ${Number(viewRecord.data?.amount || 0).toLocaleString()}`, mono: true, bold: true, className: 'text-emerald-400', hidden: !canViewFinancials },
