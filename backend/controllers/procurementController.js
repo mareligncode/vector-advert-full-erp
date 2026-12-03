@@ -525,10 +525,10 @@ export const createPurchaseOrder = async (req, res) => {
       discount,
       totalAmount: calculatedTotal,
       paymentTerms,
-      status: 'approved',
-      approvalStatus: 'approved',
-      approvedBy: req.user._id,
-      approvedAt: new Date(),
+      status: 'pending_approval',
+      approvalStatus: 'pending',
+      approvedBy: null,
+      approvedAt: null,
       createdBy: req.user._id,
       notes
     });
@@ -563,6 +563,52 @@ export const createPurchaseOrder = async (req, res) => {
   }
 };
 
+export const approvePurchaseOrder = async (req, res) => {
+  try {
+    const po = await PurchaseOrder.findById(req.params.id);
+    if (!po) {
+      return res.status(404).json({ success: false, message: 'Purchase Order not found' });
+    }
+
+    po.approvalStatus = 'approved';
+    po.status = 'approved';
+    po.approvedBy = req.user._id;
+    po.approvedAt = new Date();
+    await po.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Purchase Order approved',
+      data: po
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const rejectPurchaseOrder = async (req, res) => {
+  try {
+    const { rejectionReason } = req.body;
+    const po = await PurchaseOrder.findById(req.params.id);
+    if (!po) {
+      return res.status(404).json({ success: false, message: 'Purchase Order not found' });
+    }
+
+    po.approvalStatus = 'rejected';
+    po.status = 'cancelled';
+    po.rejectionReason = rejectionReason || 'Rejected by management';
+    await po.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Purchase Order rejected',
+      data: po
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
 // ==========================================
 // 5. Purchaser Auctions & Bidding
 // ==========================================
@@ -586,6 +632,11 @@ export const createPurchaserAuction = async (req, res) => {
     const auctionCode = await generateCode('AUC', PurchaserAuction, 'auctionCode');
     const auction = new PurchaserAuction({
       ...req.body,
+      purchaseRequestId: req.body.purchaseRequestId || null,
+      auctionTitle: req.body.auctionTitle || req.body.title,
+      estimatedBudget: Number(req.body.estimatedBudget ?? req.body.reserveBudget ?? req.body.reservePrice ?? 0),
+      startDate: req.body.startDate || new Date(),
+      endDate: req.body.endDate || req.body.closingDate,
       auctionCode,
       createdBy: req.user._id,
       status: 'open'
@@ -604,10 +655,54 @@ export const submitBid = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Auction not found' });
     }
 
-    auction.bids.push(req.body);
+    auction.bids.push({
+      ...req.body,
+      totalAmount: Number(req.body.totalAmount ?? req.body.bidAmount ?? 0),
+      deliveryTime: Number(req.body.deliveryTime ?? req.body.deliveryCommitmentDays ?? req.body.deliveryDays ?? 0)
+    });
     await auction.save();
 
     res.status(201).json({ success: true, message: 'Supplier bid recorded', data: auction });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const getPublicAuctions = async (req, res) => {
+  try {
+    const auctions = await PurchaserAuction.find({ status: 'open' })
+      .select('auctionCode auctionTitle description estimatedBudget startDate endDate status items createdAt')
+      .sort({ createdAt: -1 });
+    res.json({ success: true, count: auctions.length, data: auctions });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const submitPublicBid = async (req, res) => {
+  try {
+    const auction = await PurchaserAuction.findById(req.params.id);
+    if (!auction || auction.status !== 'open') {
+      return res.status(404).json({ success: false, message: 'Open auction not found' });
+    }
+
+    const { supplierName, supplierEmail, supplierPhone, totalAmount, bidAmount, deliveryTime, deliveryCommitmentDays, notes } = req.body;
+    if (!supplierName || !supplierName.trim()) {
+      return res.status(400).json({ success: false, message: 'Supplier / Company name is required' });
+    }
+
+    auction.bids.push({
+      supplierId: null,
+      supplierName: supplierName.trim(),
+      supplierEmail: supplierEmail?.trim() || '',
+      supplierPhone: supplierPhone?.trim() || '',
+      totalAmount: Number(totalAmount ?? bidAmount ?? 0),
+      deliveryTime: Number(deliveryTime ?? deliveryCommitmentDays ?? 0),
+      notes: notes?.trim() || ''
+    });
+    await auction.save();
+
+    res.status(201).json({ success: true, message: 'Bid submitted successfully' });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

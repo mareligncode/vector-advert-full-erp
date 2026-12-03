@@ -21,13 +21,14 @@ import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaseOrderList() {
+  const { user } = useAuth();
+  const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
-  const { user } = useAuth();
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [orders, setOrders] = useState([]);
   const [viewPO, setViewPO] = useState(null);
@@ -139,6 +140,8 @@ export default function PurchaseOrderList() {
         const found = stockItems.find((s) => s._id === value);
         if (found) {
           updated[idx].itemName = found.name;
+          updated[idx].unit = found.unit || 'pcs';
+          updated[idx].baseUnit = found.baseUnit || found.unit || 'pcs';
           updated[idx].multiplier = found.multiplier || 1;
           updated[idx].unitPrice = found.unitCost || 0;
         }
@@ -157,6 +160,32 @@ export default function PurchaseOrderList() {
     return sum + itemSub * ((Number(it.taxRate) || 0) / 100);
   }, 0);
   const calculatedTotal = calculatedSubtotal + calculatedTax;
+
+  const handleApprovePO = async (id) => {
+    try {
+      setSaving(true);
+      await procurementService.approvePurchaseOrder(id);
+      setSuccessMsg('Purchase Order approved!');
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to approve PO');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRejectPO = async (id) => {
+    try {
+      setSaving(true);
+      await procurementService.rejectPurchaseOrder(id, { rejectionReason: 'Rejected by management' });
+      setSuccessMsg('Purchase Order rejected.');
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to reject PO');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleCreatePO = async (e) => {
     e.preventDefault();
@@ -298,19 +327,43 @@ export default function PurchaseOrderList() {
                     <td className="py-3.5">
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                          po.status === 'fully_received'
+                          ['completed', 'fully_received', 'approved'].includes(po.status)
                             ? 'bg-emerald-500/15 text-emerald-400'
-                            : po.status === 'partially_received'
+                            : ['pending_approval', 'partially_received'].includes(po.status)
                             ? 'bg-amber-500/15 text-amber-500'
+                            : ['cancelled', 'rejected'].includes(po.status)
+                            ? 'bg-rose-500/15 text-rose-400'
+                            : po.status === 'draft'
+                            ? 'bg-slate-500/15 text-slate-400'
                             : 'bg-sky-500/15 text-sky-400'
                         }`}
                       >
-                        {po.status?.replace('_', ' ') || 'sent'}
+                        {po.status?.replace(/_/g, ' ') || 'sent'}
                       </span>
                     </td>
 
                     <td className="py-3.5 pr-1 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        {po.approvalStatus === 'pending' && canApprove && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleApprovePO(po._id)}
+                              disabled={saving}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              {isAmharic ? 'አጽድቅ' : 'Approve'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleRejectPO(po._id)}
+                              disabled={saving}
+                              className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
+                            </button>
+                          </>
+                        )}
                         <button
                           type="button"
                           onClick={() => setViewPO(po)}
@@ -439,6 +492,7 @@ export default function PurchaseOrderList() {
                   >
                     <div className="flex items-center justify-between">
                       <select
+                        required
                         value={row.stockItemId}
                         onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
                         className="flex-1 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"

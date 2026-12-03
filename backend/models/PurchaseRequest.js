@@ -106,7 +106,7 @@ const purchaseRequestSchema = new mongoose.Schema(
     },
     departmentId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null
     },
     requestType: {
       type: String,

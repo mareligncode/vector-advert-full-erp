@@ -25,10 +25,11 @@ import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaseRequestList() {
+  const { user } = useAuth();
+  const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
-  const { user } = useAuth();
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const isManagement = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [requests, setRequests] = useState([]);
@@ -37,6 +38,12 @@ export default function PurchaseRequestList() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [rejectModal, setRejectModal] = useState({
+    isOpen: false,
+    prId: null,
+    requestCode: '',
+    reason: ''
+  });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -117,13 +124,24 @@ export default function PurchaseRequestList() {
     }
   };
 
-  const handleReject = async (id) => {
-    const reason = prompt('Please enter reason for PR rejection:');
+  const openRejectModal = (pr) => {
+    setRejectModal({
+      isOpen: true,
+      prId: pr._id,
+      requestCode: pr.requestCode,
+      reason: ''
+    });
+  };
+
+  const handleRejectSubmit = async (e) => {
+    e.preventDefault();
+    const reason = rejectModal.reason.trim();
     if (!reason) return;
     try {
       setSaving(true);
-      await procurementService.rejectPurchaseRequest(id, { rejectionReason: reason });
+      await procurementService.rejectPurchaseRequest(rejectModal.prId, { rejectionReason: reason });
       setSuccessMsg('Purchase Request rejected.');
+      setRejectModal({ isOpen: false, prId: null, requestCode: '', reason: '' });
       fetchPRs();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to reject PR');
@@ -425,7 +443,7 @@ export default function PurchaseRequestList() {
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
 
-                          {isPending && (
+                          {isPending && canApprove && (
                             <>
                               <button
                                 type="button"
@@ -437,7 +455,7 @@ export default function PurchaseRequestList() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleReject(pr._id)}
+                                onClick={() => openRejectModal(pr)}
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-[11px] cursor-pointer"
                               >
@@ -672,6 +690,58 @@ export default function PurchaseRequestList() {
           </div>
         </div>
       )}
+      {/* Reject Reason Modal */}
+      {rejectModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                {isAmharic ? 'የግዥ ጥያቄ ውድቅ ማድረጊያ' : `Reject PR ${rejectModal.requestCode}`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRejectModal({ isOpen: false, prId: null, requestCode: '', reason: '' })}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleRejectSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  {isAmharic ? 'የውድቅ ማድረጊያ ምክንያት' : 'Please enter reason for PR rejection:'}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  autoFocus
+                  value={rejectModal.reason}
+                  onChange={(e) => setRejectModal((prev) => ({ ...prev, reason: e.target.value }))}
+                  placeholder={isAmharic ? 'ምክንያቱን እዚህ ይጻፉ...' : 'Enter rejection reason...'}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectModal({ isOpen: false, prId: null, requestCode: '', reason: '' })}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-sm cursor-pointer"
+                >
+                  {isAmharic ? 'ተወው' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !rejectModal.reason.trim()}
+                  className="px-5 py-2 rounded-xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Rejecting...') : (isAmharic ? 'ውድቅ አድርግ' : 'Confirm Reject')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Universal Evidence & Notes Drawer */}
       <EvidenceDrawer
         isOpen={evidenceDrawer.isOpen}

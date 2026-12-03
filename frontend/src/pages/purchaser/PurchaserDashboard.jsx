@@ -487,10 +487,10 @@ export default function PurchaserDashboard() {
                     </div>
 
                     <Link
-                      to="/purchaser/assignments"
+                      to="/purchaser/comparisons"
                       className="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 font-bold text-[11px] transition-colors"
                     >
-                      Assign
+                      Procure
                     </Link>
                   </div>
                 ))}

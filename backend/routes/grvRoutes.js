@@ -6,7 +6,8 @@ import {
   updateGRVByPurchaser,
   acceptGRVByStoreKeeper,
   rejectGRVByStoreKeeper,
-  deleteGRV
+  deleteGRV,
+  approvePartiallyAcceptedGRV
 } from '../controllers/grvController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
@@ -47,5 +48,12 @@ router.put(
 );
 
 router.delete('/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteGRV);
+
+// Step 3 (Optional): Admin/Management approves a partially accepted GRV
+router.put(
+  '/:id/approve',
+  authorizeRoles(...MANAGEMENT_ROLES),
+  approvePartiallyAcceptedGRV
+);
 
 export default router;

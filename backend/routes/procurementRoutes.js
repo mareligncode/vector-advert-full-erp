@@ -15,14 +15,22 @@ import {
   getPurchaseOrders,
   getPurchaseOrderById,
   createPurchaseOrder,
+  approvePurchaseOrder,
+  rejectPurchaseOrder,
   getPurchaserAuctions,
   createPurchaserAuction,
-  submitBid
+  submitBid,
+  getPublicAuctions,
+  submitPublicBid
 } from '../controllers/procurementController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
 
 const router = express.Router();
+
+// Public Tenders / Auctions endpoints (no auth required)
+router.get('/public/auctions', getPublicAuctions);
+router.post('/public/auctions/:id/bids', submitPublicBid);
 
 router.use(protect);
 
@@ -76,6 +84,8 @@ router.post(
   authorizeRoles(ROLES.PURCHASING, ...MANAGEMENT_ROLES),
   createPurchaseOrder
 );
+router.put('/orders/:id/approve', authorizeRoles(...MANAGEMENT_ROLES), approvePurchaseOrder);
+router.put('/orders/:id/reject', authorizeRoles(...MANAGEMENT_ROLES), rejectPurchaseOrder);
 
 // Auctions & Bidding
 router.get('/auctions', getPurchaserAuctions);

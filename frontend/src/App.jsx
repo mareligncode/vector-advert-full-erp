@@ -44,6 +44,7 @@ import PlanList from './pages/hr/plans/PlanList';
 
 // Public Career & Talent Application Page
 import PublicCareersPage from './pages/public/PublicCareersPage';
+import PublicTendersPage from './pages/public/PublicTendersPage';
 
 // Front Desk Subsystem Pages (Module 04)
 import FrontDeskLayout from './pages/front-desk/FrontDeskLayout';
@@ -71,7 +72,6 @@ import WarehouseList from './pages/store/WarehouseList';
 import PurchaserLayout from './pages/purchaser/PurchaserLayout';
 import PurchaserDashboard from './pages/purchaser/PurchaserDashboard';
 import PurchaseRequestList from './pages/purchaser/PurchaseRequestList';
-import ProcurementAssignmentList from './pages/purchaser/ProcurementAssignmentList';
 import VendorComparisonList from './pages/purchaser/VendorComparisonList';
 import PurchaseOrderList from './pages/purchaser/PurchaseOrderList';
 import PurchaserGRVList from './pages/purchaser/PurchaserGRVList';
@@ -184,6 +184,22 @@ export default function App() {
                       element={
                         <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
                           <PublicCareersPage />
+                        </div>
+                      }
+                    />
+                    <Route
+                      path="/tenders"
+                      element={
+                        <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
+                          <PublicTendersPage />
+                        </div>
+                      }
+                    />
+                    <Route
+                      path="/tenders/:id"
+                      element={
+                        <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
+                          <PublicTendersPage />
                         </div>
                       }
                     />
@@ -403,7 +419,6 @@ export default function App() {
                     >
                       <Route index element={<PurchaserDashboard />} />
                       <Route path="requests" element={<PurchaseRequestList />} />
-                      <Route path="assignments" element={<ProcurementAssignmentList />} />
                       <Route path="comparisons" element={<VendorComparisonList />} />
                       <Route path="orders" element={<PurchaseOrderList />} />
                       <Route path="grv" element={<PurchaserGRVList />} />

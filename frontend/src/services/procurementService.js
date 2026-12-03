@@ -23,6 +23,8 @@ export const procurementService = {
   getPurchaseOrders: async (params = {}) => (await api.get('/procurement/orders', { params })).data,
   getPurchaseOrderById: async (id) => (await api.get(`/procurement/orders/${id}`)).data,
   createPurchaseOrder: async (data) => (await api.post('/procurement/orders', data)).data,
+  approvePurchaseOrder: async (id, data = {}) => (await api.put(`/procurement/orders/${id}/approve`, data)).data,
+  rejectPurchaseOrder: async (id, data = {}) => (await api.put(`/procurement/orders/${id}/reject`, data)).data,
 
   // Auctions & Bids
   getPurchaserAuctions: async (params = {}) => (await api.get('/procurement/auctions', { params })).data,

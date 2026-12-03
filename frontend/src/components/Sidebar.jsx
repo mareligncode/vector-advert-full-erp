@@ -187,7 +187,7 @@ export default function Sidebar() {
   const { isAuthenticated, user } = useAuth();
   const location = useLocation();
 
-  if (!isAuthenticated || location.pathname.startsWith('/careers')) return null;
+  if (!isAuthenticated || location.pathname.startsWith('/careers') || location.pathname.startsWith('/tenders')) return null;
 
   const visibleModules = ERP_MODULES.filter(
     (mod) => !mod.allowedRoles || hasAnyRole(user, mod.allowedRoles)

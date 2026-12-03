@@ -7,7 +7,8 @@ export const grvService = {
   updateGRVByPurchaser: async (id, data) => (await api.put(`/grv/${id}`, data)).data,
   acceptGRVByStoreKeeper: async (id, data) => (await api.put(`/grv/${id}/accept`, data)).data,
   rejectGRVByStoreKeeper: async (id, data) => (await api.put(`/grv/${id}/reject`, data)).data,
-  deleteGRV: async (id) => (await api.delete(`/grv/${id}`)).data
+  deleteGRV: async (id) => (await api.delete(`/grv/${id}`)).data,
+  approvePartiallyAcceptedGRV: async (id) => (await api.put(`/grv/${id}/approve`)).data
 };
 
 export default grvService;
