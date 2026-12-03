@@ -15,21 +15,25 @@ import {
   ShieldCheck,
   X,
   Paperclip,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import grvService from '../../services/grvService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function StoreGRVAcceptanceList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [grvs, setGrvs] = useState([]);
+  const [viewGrv, setViewGrv] = useState(null);
   const [locations, setLocations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -305,6 +309,14 @@ export default function StoreGRVAcceptanceList() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setViewGrv(grv)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEvidence(grv)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                             title="Attachments & Notes"
@@ -515,6 +527,85 @@ export default function StoreGRVAcceptanceList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewGrv)}
+        onClose={() => setViewGrv(null)}
+        icon={PackageCheck}
+        title={viewGrv?.grvCode || 'Goods Received Voucher'}
+        subtitle={
+          viewGrv
+            ? `${viewGrv.supplierId?.name || 'Vendor'} • ${new Date(viewGrv.receivedDate || viewGrv.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewGrv
+            ? {
+                label: viewGrv.status?.replace('_', ' '),
+                className:
+                  viewGrv.status === 'pending_store_acceptance'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : viewGrv.status === 'accepted'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-rose-500/15 text-rose-400'
+              }
+            : null
+        }
+        sections={
+          viewGrv
+            ? [
+                {
+                  title: isAmharic ? 'የገቢ ዕቃ ሰነድ መረጃ' : 'GRV & Supplier Information',
+                  fields: [
+                    { label: isAmharic ? 'የGRV ኮድ' : 'GRV Code', value: viewGrv.grvCode, mono: true },
+                    { label: isAmharic ? 'የመጋዘን ቁጥር' : 'Store GRV #', value: viewGrv.storeGrvNumber || '—', mono: true },
+                    { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewGrv.supplierId?.name || 'Vendor', bold: true },
+                    { label: isAmharic ? 'የግዥ ትዕዛዝ (PO)' : 'Purchase Order', value: viewGrv.purchaseOrderId?.purchaseOrderCode || 'Direct Delivery', mono: true },
+                    { label: isAmharic ? 'የአቅራቢ ደረሰኝ' : 'Supplier Invoice #', value: viewGrv.supplierInvoiceNumber || 'N/A', mono: true },
+                    { label: isAmharic ? 'የማድረሻ ማስታወሻ' : 'Delivery Note #', value: viewGrv.deliveryNoteNumber || 'N/A', mono: true },
+                    { label: isAmharic ? 'መድረሻ መጋዘን' : 'Destination Warehouse', value: viewGrv.warehouseId?.name || 'Main Warehouse' },
+                    { label: isAmharic ? 'ገዢ / ፈጻሚ' : 'Purchaser', value: viewGrv.purchaserId?.email || '—' },
+                    { label: isAmharic ? 'ያረጋገጠው' : 'Accepted By', value: viewGrv.acceptedBy?.email || '—' },
+                    { label: isAmharic ? 'የተቀበለበት ቀን' : 'Received Date', value: new Date(viewGrv.receivedDate || viewGrv.createdAt).toLocaleString(), mono: true }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የገቡ ዕቃዎች' : 'Delivered Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Received Qty', align: 'right', mono: true, bold: true },
+                    ...(canViewFinancials
+                      ? [
+                          { key: 'unitCost', label: isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost', align: 'right', mono: true },
+                          { key: 'totalCost', label: isAmharic ? 'ጠቅላላ' : 'Total', align: 'right', mono: true, bold: true }
+                        ]
+                      : []),
+                    { key: 'condition', label: isAmharic ? 'ሁኔታ' : 'Condition' }
+                  ],
+                  rows: (viewGrv.items || []).map((it) => {
+                    const qty = it.receivedQuantity ?? it.quantity ?? 0;
+                    const cost = it.unitCost ?? 0;
+                    return {
+                      name: it.itemName || it.stockItemId?.name || 'Item',
+                      qty: `${qty} ${it.unit || it.stockItemId?.unit || ''}`,
+                      unitCost: `ETB ${Number(cost).toFixed(2)}`,
+                      totalCost: `ETB ${Number(it.totalCost || qty * cost).toLocaleString()}`,
+                      condition: it.inspectionStatus || it.condition || 'good'
+                    };
+                  })
+                },
+                {
+                  title: isAmharic ? 'ማስታወሻ' : 'Inspection Notes',
+                  fields: [
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes / Remarks', value: viewGrv.inspectionNotes || viewGrv.notes || viewGrv.remarks || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

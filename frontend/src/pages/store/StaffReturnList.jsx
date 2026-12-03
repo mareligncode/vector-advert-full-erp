@@ -8,12 +8,14 @@ import {
   CheckCircle2,
   X,
   Paperclip,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
@@ -31,6 +33,7 @@ export default function StaffReturnList() {
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [returns, setReturns] = useState([]);
+  const [viewReturn, setViewReturn] = useState(null);
   const [warehouses, setWarehouses] = useState([]);
   const [stockItems, setStockItems] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -410,6 +413,14 @@ export default function StaffReturnList() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setViewReturn(ret)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEvidence(ret)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                             title="Evidence & Notes"
@@ -708,6 +719,71 @@ export default function StaffReturnList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      <DetailViewModal
+        isOpen={Boolean(viewReturn)}
+        onClose={() => setViewReturn(null)}
+        icon={RotateCcw}
+        title={viewReturn?.returnCode || 'Staff Material Return'}
+        subtitle={
+          viewReturn
+            ? `${viewReturn.warehouseId?.name || 'Main Warehouse'} • ${new Date(viewReturn.returnDate || viewReturn.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewReturn
+            ? {
+                label: viewReturn.status,
+                className:
+                  viewReturn.status === 'pending_review'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : viewReturn.status === 'accepted' || viewReturn.status === 'partially_accepted'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-rose-500/15 text-rose-400'
+              }
+            : null
+        }
+        sections={
+          viewReturn
+            ? [
+                {
+                  title: isAmharic ? 'የተመላሽ መረጃ' : 'Return Information',
+                  fields: [
+                    { label: isAmharic ? 'የተመላሽ ኮድ' : 'Return Code', value: viewReturn.returnCode, mono: true },
+                    { label: isAmharic ? 'መላሽ' : 'Returned By', value: viewReturn.returnedByName || formatEmployeeName(viewReturn.returnedByEmployeeId) || viewReturn.returnedBy?.email || 'Staff Member', bold: true },
+                    { label: isAmharic ? 'መጋዘን' : 'Warehouse', value: viewReturn.warehouseId?.name || 'Main Warehouse' },
+                    { label: isAmharic ? 'የተመለሰበት ቀን' : 'Return Date', value: new Date(viewReturn.returnDate || viewReturn.createdAt).toLocaleString(), mono: true },
+                    { label: isAmharic ? 'ምክንያት' : 'Reason', value: viewReturn.reason || viewReturn.items?.[0]?.reason || 'Material return', span: 2 },
+                    { label: isAmharic ? 'ውድቅ የተደረገበት ምክንያት' : 'Rejection Reason', value: viewReturn.rejectionReason, span: 2, hidden: !viewReturn.rejectionReason }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የተመለሱ ዕቃዎች' : 'Returned Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'የተመለሰ ብዛት' : 'Returned Qty', align: 'right', mono: true, bold: true },
+                    { key: 'accepted', label: isAmharic ? 'የተቀበለው ብዛት' : 'Accepted Qty', align: 'right', mono: true },
+                    { key: 'condition', label: isAmharic ? 'ሁኔታ' : 'Condition' }
+                  ],
+                  rows: (viewReturn.items || []).map((it) => ({
+                    name: it.stockItemId?.name || it.itemName || 'Item',
+                    qty: `${it.returnedQuantity ?? 0} ${it.unit || it.stockItemId?.unit || 'unit'}`,
+                    accepted: it.acceptedQuantity !== undefined ? `${it.acceptedQuantity} ${it.unit || it.stockItemId?.unit || 'unit'}` : '—',
+                    condition: it.condition || 'good'
+                  }))
+                },
+                {
+                  title: isAmharic ? 'ማስታወሻና ግምገማ' : 'Review & Notes',
+                  fields: [
+                    { label: isAmharic ? 'የገመገመው' : 'Reviewed By', value: viewReturn.reviewedBy?.email || viewReturn.approvedBy?.email || '—', hidden: !canApprove },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewReturn.notes || viewReturn.remarks || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

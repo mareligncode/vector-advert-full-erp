@@ -11,12 +11,14 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
-  Paperclip
+  Paperclip,
+  Eye
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import storeRequestService from '../../services/storeRequestService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -43,6 +45,7 @@ export default function StockOperations() {
   const [modalOpen, setModalOpen] = useState(false);
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectTarget, setRejectTarget] = useState(null);
+  const [viewOp, setViewOp] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -542,6 +545,14 @@ export default function StockOperations() {
 
                       <td className="py-3.5 pr-1 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewOp(row)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEvidence(row)}
@@ -1169,6 +1180,89 @@ export default function StockOperations() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewOp)}
+        onClose={() => setViewOp(null)}
+        icon={SlidersHorizontal}
+        title={
+          viewOp?.adjustmentCode ||
+          viewOp?.transferCode ||
+          viewOp?.returnCode ||
+          viewOp?.wasteCode ||
+          viewOp?.countCode ||
+          'Stock Operation'
+        }
+        subtitle={viewOp ? `${activeTab.toUpperCase()} • ${new Date(viewOp.createdAt).toLocaleString()}` : ''}
+        badge={
+          viewOp
+            ? {
+                label: viewOp.status || 'Completed',
+                className: getStatusBadgeClass(viewOp.status)
+              }
+            : null
+        }
+        sections={
+          viewOp
+            ? [
+                {
+                  title: isAmharic ? 'የስራ ዝርዝር' : 'Operation Details',
+                  fields: [
+                    {
+                      label: isAmharic ? 'የማጣቀሻ ኮድ' : 'Reference Code',
+                      value: viewOp.adjustmentCode || viewOp.transferCode || viewOp.returnCode || viewOp.wasteCode || viewOp.countCode || 'TX',
+                      mono: true
+                    },
+                    { label: isAmharic ? 'ሁኔታ' : 'Status', value: viewOp.status || 'Completed', bold: true },
+                    {
+                      label: isAmharic ? 'መጋዘን' : 'Warehouse / Route',
+                      value:
+                        viewOp.warehouseId?.name ||
+                        (viewOp.sourceWarehouseId
+                          ? `${viewOp.sourceWarehouseId.name} -> ${viewOp.destinationWarehouseId?.name || 'Store'}`
+                          : viewOp.fromWarehouseId
+                          ? `${viewOp.fromWarehouseId.name} -> ${viewOp.toWarehouseId?.name || 'Store'}`
+                          : 'Store')
+                    },
+                    { label: isAmharic ? 'ቀን' : 'Created Date', value: new Date(viewOp.createdAt).toLocaleString(), mono: true },
+                    { label: isAmharic ? 'ምክንያት / ዝርዝር' : 'Reason / Details', value: viewOp.reason || viewOp.notes || viewOp.disposalMethod || '—', span: 2 },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Remarks', value: viewOp.remarks || '—', span: 2, hidden: !viewOp.remarks },
+                    { label: isAmharic ? 'ውድቅ የተደረገበት ምክንያት' : 'Rejection Reason', value: viewOp.rejectionReason, span: 2, hidden: !viewOp.rejectionReason }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የዕቃዎች ዝርዝር' : 'Line Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Quantity / Variance', align: 'right', mono: true, bold: true },
+                    { key: 'notes', label: isAmharic ? 'ማብራሪያ' : 'Condition / Notes' }
+                  ],
+                  rows: (viewOp.items || []).map((it) => {
+                    const qtyVal =
+                      it.differenceQuantity !== undefined
+                        ? `${it.differenceQuantity > 0 ? '+' : ''}${it.differenceQuantity}`
+                        : it.sentQuantity ?? it.returnedQuantity ?? it.physicalQuantity ?? it.quantity ?? 0;
+                    return {
+                      name: it.stockItemId?.name || it.itemName || 'Item',
+                      qty: `${qtyVal} ${it.unit || it.stockItemId?.unit || 'units'}`,
+                      notes: it.condition || it.reason || it.notes || '—'
+                    };
+                  })
+                },
+                {
+                  title: isAmharic ? 'የፈጸመውና ያጸደቀው' : 'Audit Information',
+                  hidden: !canApprove && !canReceiveTransfer,
+                  fields: [
+                    { label: isAmharic ? 'የፈጠረው' : 'Created By', value: viewOp.createdBy?.email || formatEmployeeName(viewOp.returnedByEmployeeId) || '—' },
+                    { label: isAmharic ? 'ያጸደቀው' : 'Approved / Reviewed By', value: viewOp.approvedBy?.email || viewOp.reviewedBy?.email || '—' }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

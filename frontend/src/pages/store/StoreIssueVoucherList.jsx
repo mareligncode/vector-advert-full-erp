@@ -14,14 +14,16 @@ import {
   Layers,
   FileText,
   Paperclip,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 const formatEmployeeName = (emp) => {
   if (!emp) return '';
@@ -35,8 +37,10 @@ export default function StoreIssueVoucherList() {
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [vouchers, setVouchers] = useState([]);
+  const [viewSiv, setViewSiv] = useState(null);
   const [stockItems, setStockItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [approvedRequests, setApprovedRequests] = useState([]);
@@ -343,6 +347,14 @@ export default function StoreIssueVoucherList() {
 
                     <td className="py-3.5 pr-1 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewSiv(siv)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEvidence(siv)}
@@ -704,6 +716,97 @@ export default function StoreIssueVoucherList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewSiv)}
+        onClose={() => setViewSiv(null)}
+        icon={Send}
+        title={viewSiv?.sivCode || viewSiv?.voucherCode || 'Store Issue Voucher'}
+        subtitle={
+          viewSiv
+            ? `${viewSiv.warehouseId?.name || 'Main Warehouse'} • ${new Date(viewSiv.issueDate || viewSiv.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewSiv
+            ? {
+                label: viewSiv.status || 'issued',
+                className: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+              }
+            : null
+        }
+        footerActions={
+          viewSiv && (
+            <button
+              type="button"
+              onClick={() => {
+                const target = viewSiv;
+                setViewSiv(null);
+                setSelectedVoucher(target);
+              }}
+              className="px-4 py-2 rounded-xl bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{isAmharic ? 'ሰነዱን አትም' : 'Print Voucher'}</span>
+            </button>
+          )
+        }
+        sections={
+          viewSiv
+            ? [
+                {
+                  title: isAmharic ? 'የወጪ ሰነድ መረጃ' : 'Voucher Information',
+                  fields: [
+                    { label: isAmharic ? 'የSIV ኮድ' : 'SIV Code', value: viewSiv.sivCode || viewSiv.voucherCode, mono: true },
+                    { label: isAmharic ? 'ወጪ የተደረገበት ቀን' : 'Issue Date', value: new Date(viewSiv.issueDate || viewSiv.createdAt).toLocaleString(), mono: true },
+                    {
+                      label: isAmharic ? 'ተቀባይ' : 'Issued To',
+                      value: viewSiv.issuedToName || formatEmployeeName(viewSiv.receivedByEmployeeId) || viewSiv.receivedBy?.email || viewSiv.department || 'Staff',
+                      bold: true
+                    },
+                    { label: isAmharic ? 'ክፍል' : 'Department', value: viewSiv.department || '—' },
+                    { label: isAmharic ? 'መጋዘን' : 'Warehouse', value: viewSiv.warehouseId?.name || 'Main Warehouse' },
+                    { label: isAmharic ? 'የጥያቄ ኮድ' : 'Staff Request Ref', value: viewSiv.staffRequestId?.requestCode || viewSiv.requestCode || 'Direct Issue', mono: true },
+                    { label: isAmharic ? 'ወጪ ያደረገው' : 'Issued By', value: viewSiv.issuedBy?.email || 'Storekeeper' },
+                    {
+                      label: isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Cost',
+                      value: `ETB ${Math.round(viewSiv.totalCost || viewSiv.items?.reduce((sum, it) => sum + (Number(it.totalCost) || 0), 0) || 0).toLocaleString()}`,
+                      mono: true,
+                      bold: true,
+                      className: 'text-[#00ced1]',
+                      hidden: !canViewFinancials
+                    },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes / Remarks', value: viewSiv.notes || viewSiv.remarks || '—', span: 2 }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'ወጪ የተደረጉ ዕቃዎች' : 'Issued Line Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Issued Qty', align: 'right', mono: true, bold: true },
+                    ...(canViewFinancials
+                      ? [
+                          { key: 'unitCost', label: isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost', align: 'right', mono: true },
+                          { key: 'totalCost', label: isAmharic ? 'ጠቅላላ' : 'Total Cost', align: 'right', mono: true, bold: true }
+                        ]
+                      : [])
+                  ],
+                  rows: (viewSiv.items || []).map((it) => {
+                    const qty = it.issuedQuantity ?? it.quantity ?? 0;
+                    return {
+                      name: it.stockItemId?.name || it.itemName || 'Item',
+                      qty: `${qty} ${it.unit || it.stockItemId?.unit || ''}`,
+                      unitCost: `ETB ${Number(it.unitCost || 0).toFixed(2)}`,
+                      totalCost: `ETB ${Number(it.totalCost || qty * (it.unitCost || 0)).toFixed(2)}`
+                    };
+                  })
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

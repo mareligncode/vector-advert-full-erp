@@ -10,7 +10,8 @@ import {
   Warehouse,
   ShoppingBag,
   FileText,
-  Paperclip
+  Paperclip,
+  Eye
 } from 'lucide-react';
 import grvService from '../../services/grvService';
 import procurementService from '../../services/procurementService';
@@ -21,7 +22,9 @@ import inventoryService, {
   UNIT_TYPES
 } from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 const getNextStockCode = (existingItems = [], otherRows = []) => {
   const year = new Date().getFullYear();
@@ -73,8 +76,10 @@ export default function PurchaserGRVList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [grvs, setGrvs] = useState([]);
+  const [viewGrv, setViewGrv] = useState(null);
   const [purchaseOrders, setPurchaseOrders] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
@@ -416,6 +421,14 @@ export default function PurchaserGRVList() {
 
                       <td className="py-3.5 pr-1 text-right">
                         <div className="flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setViewGrv(g)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEvidence(g)}
@@ -1097,6 +1110,81 @@ export default function PurchaserGRVList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewGrv)}
+        onClose={() => setViewGrv(null)}
+        icon={Truck}
+        title={viewGrv?.grvCode || 'Goods Received Voucher'}
+        subtitle={
+          viewGrv
+            ? `${viewGrv.supplierId?.name || 'Vendor'} • ${new Date(viewGrv.receivedDate || viewGrv.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewGrv
+            ? {
+                label: viewGrv.status?.replace('_', ' '),
+                className:
+                  viewGrv.status === 'accepted'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-500'
+              }
+            : null
+        }
+        sections={
+          viewGrv
+            ? [
+                {
+                  title: isAmharic ? 'የገቢ ዕቃ ሰነድ መረጃ' : 'GRV & Delivery Information',
+                  fields: [
+                    { label: isAmharic ? 'የGRV ኮድ' : 'GRV Code', value: viewGrv.grvCode, mono: true },
+                    { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewGrv.supplierId?.name || 'Vendor', bold: true },
+                    { label: isAmharic ? 'የግዥ ትዕዛዝ (PO)' : 'Purchase Order', value: viewGrv.purchaseOrderId?.purchaseOrderCode || 'Direct Procurement', mono: true },
+                    { label: isAmharic ? 'የአቅራቢ ደረሰኝ' : 'Supplier Invoice #', value: viewGrv.supplierInvoiceNumber || 'N/A', mono: true },
+                    { label: isAmharic ? 'የማድረሻ ማስታወሻ' : 'Delivery Note #', value: viewGrv.deliveryNoteNumber || 'N/A', mono: true },
+                    { label: isAmharic ? 'መድረሻ መጋዘን' : 'Warehouse', value: viewGrv.warehouseId?.name || 'Store' },
+                    { label: isAmharic ? 'የተቀበለው ቀን' : 'Received Date', value: new Date(viewGrv.receivedDate || viewGrv.createdAt).toLocaleString(), mono: true },
+                    { label: isAmharic ? 'የመጋዘን ቁጥር' : 'Store GRV #', value: viewGrv.storeGrvNumber || 'Pending Store Acceptance', mono: true }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የገቡ ዕቃዎች' : 'Delivered Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Received Qty', align: 'right', mono: true, bold: true },
+                    ...(canViewFinancials
+                      ? [
+                          { key: 'unitCost', label: isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost', align: 'right', mono: true },
+                          { key: 'totalCost', label: isAmharic ? 'ጠቅላላ' : 'Total', align: 'right', mono: true, bold: true }
+                        ]
+                      : []),
+                    { key: 'notes', label: isAmharic ? 'መግለጫ' : 'Specs / Notes' }
+                  ],
+                  rows: (viewGrv.items || []).map((it) => {
+                    const qty = it.receivedQuantity ?? it.quantity ?? 0;
+                    const cost = it.unitCost ?? 0;
+                    return {
+                      name: it.itemName || it.stockItemId?.name || 'Item',
+                      qty: `${qty} ${it.unit || ''}`,
+                      unitCost: `ETB ${Number(cost).toFixed(2)}`,
+                      totalCost: `ETB ${Number(it.totalCost || qty * cost).toLocaleString()}`,
+                      notes: it.description || it.notes || '—'
+                    };
+                  })
+                },
+                {
+                  title: isAmharic ? 'ማስታወሻ' : 'Notes',
+                  fields: [
+                    { label: isAmharic ? 'ማስታወሻ' : 'Delivery Notes', value: viewGrv.notes || viewGrv.remarks || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

@@ -12,10 +12,12 @@ import {
   AlertCircle,
   X,
   Edit2,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
 
@@ -41,6 +43,8 @@ export default function WarehouseList() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [viewWarehouse, setViewWarehouse] = useState(null);
+  const [viewLocation, setViewLocation] = useState(null);
 
   const [warehouseForm, setWarehouseForm] = useState({
     name: '',
@@ -243,6 +247,14 @@ export default function WarehouseList() {
                 <span className="text-slate-500">{locsForWh.length} Storage Bins</span>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-emerald-400">Active</span>
+                  <button
+                    type="button"
+                    onClick={() => setViewWarehouse(wh)}
+                    className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                    title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
                   {canDelete && (
                     <button
                       type="button"
@@ -290,8 +302,8 @@ export default function WarehouseList() {
                   <th className="pb-3">{isAmharic ? 'መተላለፊያ (Aisle)' : 'Aisle'}</th>
                   <th className="pb-3">{isAmharic ? 'ራክ (Rack)' : 'Rack'}</th>
                   <th className="pb-3">{isAmharic ? 'መደርደሪያ (Shelf)' : 'Shelf'}</th>
-                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ቢን (Bin ID)' : 'Bin ID'}</th>
-                  {canDelete && <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰርዝ' : 'Delete'}</th>}
+                  <th className="pb-3 text-right">{isAmharic ? 'ቢን (Bin ID)' : 'Bin ID'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -310,23 +322,33 @@ export default function WarehouseList() {
                     <td className="py-3 font-mono text-slate-500">{loc.aisle || '-'}</td>
                     <td className="py-3 font-mono text-slate-500">{loc.rack || '-'}</td>
                     <td className="py-3 font-mono text-slate-500">{loc.shelf || '-'}</td>
-                    <td className="py-3 pr-1 text-right font-mono font-bold text-[#00ced1]">{loc.bin || '-'}</td>
-                    {canDelete && (
-                      <td className="py-3 pr-1 text-right">
+                    <td className="py-3 text-right font-mono font-bold text-[#00ced1]">{loc.bin || '-'}</td>
+                    <td className="py-3 pr-1 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
-                          onClick={async () => {
-                            if (!window.confirm(isAmharic ? 'ይህን የመደርደሪያ ቦታ መሰረዝ ይፈልጋሉ?' : 'Delete this shelf/bin location?')) return;
-                            await inventoryService.deleteLocation(loc._id);
-                            fetchData();
-                          }}
-                          className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
-                          title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                          onClick={() => setViewLocation(loc)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
+                          <Eye className="w-3.5 h-3.5" />
                         </button>
-                      </td>
-                    )}
+                        {canDelete && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (!window.confirm(isAmharic ? 'ይህን የመደርደሪያ ቦታ መሰረዝ ይፈልጋሉ?' : 'Delete this shelf/bin location?')) return;
+                              await inventoryService.deleteLocation(loc._id);
+                              fetchData();
+                            }}
+                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -567,6 +589,64 @@ export default function WarehouseList() {
           </div>
         </div>
       )}
+
+      {/* Warehouse Detail Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewWarehouse)}
+        onClose={() => setViewWarehouse(null)}
+        icon={Warehouse}
+        title={viewWarehouse?.name || 'Warehouse'}
+        subtitle={`${viewWarehouse?.code || 'WH'} • ${viewWarehouse?.warehouseType || 'Workshop'}`}
+        badge={{ label: viewWarehouse?.status || 'Active', className: 'bg-emerald-500/15 text-emerald-400' }}
+        sections={
+          viewWarehouse
+            ? [
+                {
+                  title: isAmharic ? 'የመጋዘን መረጃ' : 'Warehouse Details',
+                  fields: [
+                    { label: isAmharic ? 'ኮድ' : 'Code', value: viewWarehouse.code, mono: true },
+                    { label: isAmharic ? 'ስም' : 'Name', value: viewWarehouse.name, bold: true },
+                    { label: isAmharic ? 'አይነት' : 'Type', value: viewWarehouse.warehouseType || 'Workshop' },
+                    { label: isAmharic ? 'አድራሻ' : 'Address', value: viewWarehouse.address || 'Vector Facility' },
+                    { label: isAmharic ? 'ኃላፊ' : 'Manager', value: viewWarehouse.managerId ? formatEmployeeName(viewWarehouse.managerId) : '—' },
+                    { label: isAmharic ? 'የቦታዎች ብዛት' : 'Configured Bins', value: locations.filter((l) => String(l.warehouseId?._id || l.warehouseId) === String(viewWarehouse._id)).length, mono: true },
+                    { label: isAmharic ? 'መግለጫ' : 'Description', value: viewWarehouse.description || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
+      />
+
+      {/* Location Detail Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewLocation)}
+        onClose={() => setViewLocation(null)}
+        icon={Layers}
+        title={viewLocation?.name || viewLocation?.code || 'Storage Location'}
+        subtitle={`${viewLocation?.warehouseId?.name || 'Warehouse'} • ${viewLocation?.code || ''}`}
+        badge={viewLocation?.locationType ? { label: viewLocation.locationType, className: 'bg-[#00ced1]/15 text-[#00ced1]' } : null}
+        sections={
+          viewLocation
+            ? [
+                {
+                  title: isAmharic ? 'የመደርደሪያ ቦታ ዝርዝር' : 'Storage Bin Details',
+                  fields: [
+                    { label: isAmharic ? 'ኮድ' : 'Location Code', value: viewLocation.code, mono: true },
+                    { label: isAmharic ? 'ስም' : 'Location Name', value: viewLocation.name, bold: true },
+                    { label: isAmharic ? 'መጋዘን' : 'Warehouse', value: viewLocation.warehouseId?.name || 'Store' },
+                    { label: isAmharic ? 'አይነት' : 'Location Type', value: viewLocation.locationType || '—' },
+                    { label: isAmharic ? 'መተላለፊያ (Aisle)' : 'Aisle', value: viewLocation.aisle || '—', mono: true },
+                    { label: isAmharic ? 'ራክ (Rack)' : 'Rack', value: viewLocation.rack || '—', mono: true },
+                    { label: isAmharic ? 'መደርደሪያ (Shelf)' : 'Shelf', value: viewLocation.shelf || '—', mono: true },
+                    { label: isAmharic ? 'ቢን (Bin ID)' : 'Bin ID', value: viewLocation.bin || '—', mono: true, bold: true, className: 'text-[#00ced1]' },
+                    { label: isAmharic ? 'መግለጫ' : 'Description', value: viewLocation.description || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

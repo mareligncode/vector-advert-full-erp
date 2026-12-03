@@ -12,18 +12,25 @@ import {
   Building2,
   FileText,
   Truck,
-  Paperclip
+  Paperclip,
+  Eye
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaseOrderList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [orders, setOrders] = useState([]);
+  const [viewPO, setViewPO] = useState(null);
   const [suppliers, setSuppliers] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [stockItems, setStockItems] = useState([]);
@@ -304,6 +311,14 @@ export default function PurchaseOrderList() {
 
                     <td className="py-3.5 pr-1 text-right">
                       <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewPO(po)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => openEvidence(po)}
@@ -632,6 +647,94 @@ export default function PurchaseOrderList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewPO)}
+        onClose={() => setViewPO(null)}
+        icon={ShoppingBag}
+        title={viewPO?.purchaseOrderCode || 'Purchase Order'}
+        subtitle={
+          viewPO
+            ? `${viewPO.supplierId?.name || 'Supplier'} • ${new Date(viewPO.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewPO
+            ? {
+                label: viewPO.status?.replace('_', ' ') || 'sent',
+                className:
+                  viewPO.status === 'fully_received'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : viewPO.status === 'partially_received'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : 'bg-sky-500/15 text-sky-400'
+              }
+            : null
+        }
+        footerActions={
+          viewPO && (
+            <button
+              type="button"
+              onClick={() => {
+                const target = viewPO;
+                setViewPO(null);
+                setSelectedPO(target);
+              }}
+              className="px-4 py-2 rounded-xl bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>{isAmharic ? 'አትም' : 'Print PO'}</span>
+            </button>
+          )
+        }
+        sections={
+          viewPO
+            ? [
+                {
+                  title: isAmharic ? 'የግዥ ትዕዛዝ መረጃ' : 'Order Information',
+                  fields: [
+                    { label: isAmharic ? 'የPO ኮድ' : 'PO Code', value: viewPO.purchaseOrderCode, mono: true },
+                    { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewPO.supplierId?.name || 'Supplier', bold: true },
+                    { label: isAmharic ? 'መድረሻ መጋዘን' : 'Destination Warehouse', value: viewPO.warehouseId?.name || 'Main Warehouse' },
+                    { label: isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms', value: viewPO.paymentTerms || 'Credit - 30 days' },
+                    { label: isAmharic ? 'የሚጠበቅበት ቀን' : 'Expected Delivery Date', value: viewPO.expectedDeliveryDate ? new Date(viewPO.expectedDeliveryDate).toLocaleDateString() : '—', mono: true },
+                    { label: isAmharic ? 'የፈጸመው' : 'Issued By', value: viewPO.createdBy?.email || viewPO.issuedBy?.email || 'Procurement' }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የታዘዙ ዕቃዎች' : 'Order Line Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Qty', align: 'right', mono: true, bold: true },
+                    ...(canViewFinancials
+                      ? [
+                          { key: 'unitPrice', label: isAmharic ? 'የአንዱ ዋጋ' : 'Unit Price', align: 'right', mono: true },
+                          { key: 'total', label: isAmharic ? 'ጠቅላላ' : 'Line Total', align: 'right', mono: true, bold: true }
+                        ]
+                      : [])
+                  ],
+                  rows: (viewPO.items || []).map((it) => ({
+                    name: it.itemName || it.stockItemId?.name || 'Item',
+                    qty: `${it.quantity ?? 0} ${it.unit || ''}`,
+                    unitPrice: `ETB ${Number(it.unitPrice || 0).toLocaleString()}`,
+                    total: `ETB ${Number(it.totalPrice || (it.quantity || 0) * (it.unitPrice || 0)).toLocaleString()}`
+                  }))
+                },
+                {
+                  title: isAmharic ? 'የፋይናንስ ማጠቃለያ' : 'Financial Summary & Notes',
+                  fields: [
+                    { label: isAmharic ? 'ንዑስ ድምር' : 'Subtotal', value: `ETB ${Number(viewPO.subtotal || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ታክስ (VAT)' : 'Tax / VAT', value: `ETB ${Number(viewPO.taxAmount || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ጠቅላላ መጠን' : 'Total Amount', value: `ETB ${Number(viewPO.totalAmount || 0).toLocaleString()}`, mono: true, bold: true, className: 'text-[#00ced1]', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes / Terms', value: viewPO.notes || viewPO.remarks || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

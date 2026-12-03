@@ -14,17 +14,25 @@ import {
   Calendar,
   Sparkles,
   ArrowRight,
-  Paperclip
+  Paperclip,
+  Eye
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import inventoryService, { STOCK_CATEGORIES, UNIT_TYPES } from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaseRequestList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
+  const isManagement = hasAnyRole(user, MANAGEMENT_ROLES);
 
   const [requests, setRequests] = useState([]);
+  const [viewPR, setViewPR] = useState(null);
   const [stockItems, setStockItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
@@ -402,6 +410,14 @@ export default function PurchaseRequestList() {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            onClick={() => setViewPR(pr)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEvidence(pr)}
                             className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                             title="Attachments & Notes"
@@ -663,6 +679,76 @@ export default function PurchaseRequestList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewPR)}
+        onClose={() => setViewPR(null)}
+        icon={FileCheck2}
+        title={viewPR?.requestCode || 'Purchase Request'}
+        subtitle={viewPR ? `${viewPR.requestType || 'Procurement'} • ${new Date(viewPR.createdAt).toLocaleString()}` : ''}
+        badge={
+          viewPR
+            ? {
+                label: viewPR.approvalStatus,
+                className:
+                  viewPR.approvalStatus === 'pending'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : viewPR.approvalStatus === 'approved'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-rose-500/15 text-rose-400'
+              }
+            : null
+        }
+        sections={
+          viewPR
+            ? [
+                {
+                  title: isAmharic ? 'የግዥ ጥያቄ መረጃ' : 'Purchase Request Details',
+                  fields: [
+                    { label: isAmharic ? 'የPR ኮድ' : 'PR Code', value: viewPR.requestCode, mono: true },
+                    { label: isAmharic ? 'አይነት' : 'Request Type', value: viewPR.requestType, bold: true },
+                    { label: isAmharic ? 'ጠያቂ' : 'Requested By', value: viewPR.requestedBy?.email || 'Officer' },
+                    { label: isAmharic ? 'የግዥ ደረጃ' : 'Procurement Stage', value: viewPR.procurementStatus?.replace('_', ' ') || 'submitted', mono: true },
+                    { label: isAmharic ? 'ዓላማ' : 'Purpose', value: viewPR.purpose || '—', span: 2 },
+                    { label: isAmharic ? 'ግምታዊ በጀት' : 'Estimated Total Budget', value: `ETB ${Number(viewPR.estimatedTotalCost || 0).toLocaleString()}`, mono: true, bold: true, className: 'text-[#00ced1]', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'የሚያስፈልግበት ቀን' : 'Required By Date', value: viewPR.requiredByDate ? new Date(viewPR.requiredByDate).toLocaleDateString() : '—', mono: true }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Requested Line Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Quantity', align: 'right', mono: true, bold: true },
+                    ...(canViewFinancials
+                      ? [
+                          { key: 'unitCost', label: isAmharic ? 'ግምታዊ ዋጋ' : 'Est. Unit Cost', align: 'right', mono: true },
+                          { key: 'totalCost', label: isAmharic ? 'ጠቅላላ' : 'Est. Total', align: 'right', mono: true, bold: true }
+                        ]
+                      : []),
+                    { key: 'specs', label: isAmharic ? 'መግለጫ' : 'Specifications' }
+                  ],
+                  rows: (viewPR.items || []).map((it) => ({
+                    name: it.itemName || it.stockItemId?.name || 'Item',
+                    qty: `${it.quantity ?? 0} ${it.unit || ''}`,
+                    unitCost: `ETB ${Number(it.estimatedUnitCost || 0).toLocaleString()}`,
+                    totalCost: `ETB ${Number(it.estimatedTotalCost || (it.quantity || 0) * (it.estimatedUnitCost || 0)).toLocaleString()}`,
+                    specs: it.specifications || it.notes || '—'
+                  }))
+                },
+                {
+                  title: isAmharic ? 'የይሁንታና ማስታወሻ' : 'Approval & Notes',
+                  fields: [
+                    { label: isAmharic ? 'ያጸደቀው / የገመገመው' : 'Reviewed By', value: viewPR.approvedBy?.email || viewPR.reviewedBy?.email || '—', hidden: !isManagement },
+                    { label: isAmharic ? 'ውድቅ የተደረገበት ምክንያት' : 'Rejection Reason', value: viewPR.rejectionReason, span: 2, hidden: !viewPR.rejectionReason },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewPR.notes || viewPR.remarks || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

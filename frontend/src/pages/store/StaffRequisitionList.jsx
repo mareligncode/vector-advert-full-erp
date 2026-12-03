@@ -15,21 +15,25 @@ import {
   User,
   ArrowRight,
   Paperclip,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, STORE_ADMIN_ROLES } from '../../utils/rbac';
 
 export default function StaffRequisitionList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const isStoreAdmin = hasAnyRole(user, STORE_ADMIN_ROLES);
 
   const [requests, setRequests] = useState([]);
+  const [viewRequest, setViewRequest] = useState(null);
   const [stockItems, setStockItems] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [jobOrders, setJobOrders] = useState([]);
@@ -408,6 +412,14 @@ export default function StaffRequisitionList() {
 
                       <td className="py-3.5 pr-1 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewRequest(r)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEvidence(r)}
@@ -813,6 +825,92 @@ export default function StaffRequisitionList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewRequest)}
+        onClose={() => setViewRequest(null)}
+        icon={ClipboardCheck}
+        title={viewRequest?.requestCode || 'Staff Requisition'}
+        subtitle={
+          viewRequest
+            ? `${viewRequest.requestType || 'General'} • ${new Date(viewRequest.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewRequest
+            ? {
+                label: viewRequest.approvalStatus,
+                className:
+                  viewRequest.approvalStatus === 'pending'
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : viewRequest.approvalStatus === 'approved'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-rose-500/15 text-rose-400'
+              }
+            : null
+        }
+        sections={
+          viewRequest
+            ? [
+                {
+                  title: isAmharic ? 'የጥያቄ መረጃ' : 'Requisition Information',
+                  fields: [
+                    { label: isAmharic ? 'የጥያቄ ኮድ' : 'Request Code', value: viewRequest.requestCode, mono: true },
+                    { label: isAmharic ? 'አይነት' : 'Request Type', value: viewRequest.requestType, bold: true },
+                    { label: isAmharic ? 'ጠያቂ' : 'Requested By', value: viewRequest.requestedBy?.email || 'Staff Member' },
+                    { label: isAmharic ? 'መጋዘን' : 'Target Warehouse', value: viewRequest.warehouseId?.name || '—' },
+                    { label: isAmharic ? 'ዓላማ' : 'Purpose', value: viewRequest.purpose || '—', span: 2 },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRequest.notes || viewRequest.remarks || '—', span: 2 }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Requested Items',
+                  type: 'table',
+                  columns: [
+                    { key: 'name', label: isAmharic ? 'ዕቃ' : 'Item' },
+                    { key: 'qty', label: isAmharic ? 'ብዛት' : 'Requested Qty', align: 'right', mono: true, bold: true },
+                    { key: 'baseQty', label: isAmharic ? 'መሠረታዊ ብዛት' : 'Base Total Qty', align: 'right', mono: true },
+                    { key: 'notes', label: isAmharic ? 'ማብራሪያ' : 'Remarks' }
+                  ],
+                  rows: (viewRequest.items || []).map((it) => ({
+                    name: it.stockItemId?.name || it.itemName || 'Item',
+                    qty: `${it.requestedQuantity ?? it.quantity ?? 0} ${it.stockItemId?.unit || it.unit || ''}`,
+                    baseQty:
+                      it.requestedTotalQuantity > 0 && (it.baseUnit || it.stockItemId?.baseUnit)
+                        ? `${it.requestedTotalQuantity} ${it.baseUnit || it.stockItemId?.baseUnit}`
+                        : '—',
+                    notes: it.notes || it.remarks || '—'
+                  }))
+                },
+                {
+                  title: isAmharic ? 'የይሁንታና ወጪ ሁኔታ' : 'Approval & Issuance Status',
+                  fields: [
+                    { label: isAmharic ? 'የይሁንታ ሁኔታ' : 'Approval Status', value: viewRequest.approvalStatus, bold: true },
+                    { label: isAmharic ? 'ወጪ ሁኔታ' : 'Issuance Status', value: viewRequest.issuedStatus || 'not_issued', mono: true },
+                    {
+                      label: isAmharic ? 'ያጸደቀው / የገመገመው' : 'Reviewed By',
+                      value: viewRequest.approvedBy?.email || viewRequest.reviewedBy?.email || '—',
+                      hidden: !isStoreAdmin && !canApprove
+                    },
+                    {
+                      label: isAmharic ? 'የተፈቀደበት ቀን' : 'Approved At',
+                      value: viewRequest.approvedAt ? new Date(viewRequest.approvedAt).toLocaleString() : '—',
+                      mono: true,
+                      hidden: !isStoreAdmin && !canApprove
+                    },
+                    {
+                      label: isAmharic ? 'ውድቅ የተደረገበት ምክንያት' : 'Rejection Reason',
+                      value: viewRequest.rejectionReason || '—',
+                      span: 2,
+                      hidden: !viewRequest.rejectionReason
+                    }
+                  ]
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

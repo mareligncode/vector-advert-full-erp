@@ -12,18 +12,25 @@ import {
   X,
   Phone,
   Mail,
-  Receipt
+  Receipt,
+  Eye
 } from 'lucide-react';
 import supplierCreditService from '../../services/supplierCreditService';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function SupplierCreditList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [activeTab, setActiveTab] = useState('suppliers');
   const [suppliers, setSuppliers] = useState([]);
   const [credits, setCredits] = useState([]);
   const [payments, setPayments] = useState([]);
+  const [viewRecord, setViewRecord] = useState(null); // { type: 'supplier'|'credit'|'payment', data }
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -277,7 +284,8 @@ export default function SupplierCreditList() {
                     <th className="pb-3">{isAmharic ? 'መገናኛ' : 'Contact Details'}</th>
                     <th className="pb-3">{isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms'}</th>
                     <th className="pb-3">{isAmharic ? 'የTIN ቁጥር' : 'TIN Number'}</th>
-                    <th className="pb-3 text-right pr-1">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
+                    <th className="pb-3">{isAmharic ? 'ሁኔታ' : 'Status'}</th>
+                    <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -307,10 +315,21 @@ export default function SupplierCreditList() {
 
                       <td className="py-3.5 font-mono text-slate-500">{s.tin || 'N/A'}</td>
 
-                      <td className="py-3.5 pr-1 text-right">
+                      <td className="py-3.5">
                         <span className="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold text-[10px] uppercase">
                           {s.status || 'Active'}
                         </span>
+                      </td>
+
+                      <td className="py-3.5 pr-1 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setViewRecord({ type: 'supplier', data: s })}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -384,15 +403,25 @@ export default function SupplierCreditList() {
                         </td>
 
                         <td className="py-3.5 pr-1 text-right">
-                          {isUnpaid && (
+                          <div className="flex items-center justify-end gap-1.5">
                             <button
                               type="button"
-                              onClick={() => handleOpenPayModal(c)}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                              onClick={() => setViewRecord({ type: 'credit', data: c })}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                             >
-                              Pay Bill
+                              <Eye className="w-3.5 h-3.5" />
                             </button>
-                          )}
+                            {isUnpaid && (
+                              <button
+                                type="button"
+                                onClick={() => handleOpenPayModal(c)}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                              >
+                                Pay Bill
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -421,7 +450,8 @@ export default function SupplierCreditList() {
                     <th className="pb-3">Supplier</th>
                     <th className="pb-3">Method</th>
                     <th className="pb-3">Reference #</th>
-                    <th className="pb-3 text-right pr-1">Amount Paid (ETB)</th>
+                    <th className="pb-3 text-right">Amount Paid (ETB)</th>
+                    <th className="pb-3 text-right pr-1">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -437,8 +467,18 @@ export default function SupplierCreditList() {
                         {p.paymentMethod?.replace('_', ' ')}
                       </td>
                       <td className="py-3.5 font-mono text-slate-500">{p.paymentReference || 'N/A'}</td>
-                      <td className="py-3.5 pr-1 text-right font-mono font-bold text-emerald-400">
+                      <td className="py-3.5 text-right font-mono font-bold text-emerald-400">
                         ETB {Number(p.amount || 0).toLocaleString()}
+                      </td>
+                      <td className="py-3.5 pr-1 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setViewRecord({ type: 'payment', data: p })}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -640,6 +680,94 @@ export default function SupplierCreditList() {
           </div>
         </div>
       )}
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewRecord)}
+        onClose={() => setViewRecord(null)}
+        icon={viewRecord?.type === 'supplier' ? Building2 : viewRecord?.type === 'credit' ? CreditCard : Receipt}
+        title={
+          viewRecord?.type === 'supplier'
+            ? viewRecord.data?.name || 'Supplier'
+            : viewRecord?.type === 'credit'
+            ? viewRecord.data?.creditCode || 'Vendor Credit Bill'
+            : viewRecord?.data?.paymentReference || 'Payment Transaction'
+        }
+        subtitle={
+          viewRecord?.type === 'supplier'
+            ? `${viewRecord.data?.code || 'SUP'} • ${viewRecord.data?.paymentTerms || 'Credit - 30 days'}`
+            : viewRecord?.type === 'credit'
+            ? `${viewRecord.data?.supplierId?.name || 'Vendor'} • GRV: ${viewRecord.data?.grvId?.grvCode || 'Delivered'}`
+            : `${viewRecord?.data?.supplierId?.name || 'Vendor'} • ${
+                viewRecord?.data?.paymentDate || viewRecord?.data?.createdAt
+                  ? new Date(viewRecord.data.paymentDate || viewRecord.data.createdAt).toLocaleString()
+                  : ''
+              }`
+        }
+        badge={
+          viewRecord?.type === 'supplier'
+            ? { label: viewRecord.data?.status || 'Active', className: 'bg-emerald-500/15 text-emerald-400' }
+            : viewRecord?.type === 'credit'
+            ? {
+                label: viewRecord.data?.paymentStatus || 'unpaid',
+                className:
+                  (viewRecord.data?.remainingBalance || viewRecord.data?.totalAmount) > 0
+                    ? 'bg-amber-500/15 text-amber-500'
+                    : 'bg-emerald-500/15 text-emerald-400'
+              }
+            : viewRecord?.type === 'payment'
+            ? { label: viewRecord.data?.paymentMethod?.replace('_', ' ') || 'Paid', className: 'bg-emerald-500/15 text-emerald-400' }
+            : null
+        }
+        sections={
+          viewRecord?.type === 'supplier'
+            ? [
+                {
+                  title: isAmharic ? 'የአቅራቢ መረጃ' : 'Supplier Details',
+                  fields: [
+                    { label: isAmharic ? 'ኮድ' : 'Supplier Code', value: viewRecord.data?.code, mono: true },
+                    { label: isAmharic ? 'ስም' : 'Supplier Name', value: viewRecord.data?.name, bold: true },
+                    { label: isAmharic ? 'ስልክ' : 'Phone', value: viewRecord.data?.phone || 'N/A', mono: true },
+                    { label: isAmharic ? 'ኢሜይል' : 'Email', value: viewRecord.data?.email || 'N/A' },
+                    { label: isAmharic ? 'የTIN ቁጥር' : 'TIN Number', value: viewRecord.data?.tin || 'N/A', mono: true },
+                    { label: isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms', value: viewRecord.data?.paymentTerms || 'Credit - 30 days' },
+                    { label: isAmharic ? 'አድራሻ' : 'Address', value: viewRecord.data?.address || '—', span: 2 },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
+                  ]
+                }
+              ]
+            : viewRecord?.type === 'credit'
+            ? [
+                {
+                  title: isAmharic ? 'የብድር ሰነድ መረጃ' : 'Credit Bill Details',
+                  fields: [
+                    { label: isAmharic ? 'የብድር ኮድ' : 'Credit Code', value: viewRecord.data?.creditCode || 'CR', mono: true },
+                    { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
+                    { label: 'GRV', value: viewRecord.data?.grvId?.grvCode || 'Delivered', mono: true },
+                    { label: isAmharic ? 'የመክፈያ ቀን' : 'Due Date', value: viewRecord.data?.dueDate ? new Date(viewRecord.data.dueDate).toLocaleDateString() : 'N/A', mono: true },
+                    { label: isAmharic ? 'ጠቅላላ ደረሰኝ' : 'Total Invoiced', value: `ETB ${Number(viewRecord.data?.totalAmount || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ቀሪ ዕዳ' : 'Remaining Balance', value: `ETB ${Number(viewRecord.data?.remainingBalance ?? viewRecord.data?.totalAmount ?? 0).toLocaleString()}`, mono: true, bold: true, className: 'text-amber-500', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
+                  ]
+                }
+              ]
+            : viewRecord?.type === 'payment'
+            ? [
+                {
+                  title: isAmharic ? 'የክፍያ ዝርዝር' : 'Payment Transaction Details',
+                  fields: [
+                    { label: isAmharic ? 'የክፍያ ቀን' : 'Payment Date', value: new Date(viewRecord.data?.paymentDate || viewRecord.data?.createdAt).toLocaleString(), mono: true },
+                    { label: isAmharic ? 'አቅራቢ' : 'Supplier', value: viewRecord.data?.supplierId?.name || 'Vendor', bold: true },
+                    { label: isAmharic ? 'የክፍያ ዘዴ' : 'Method', value: viewRecord.data?.paymentMethod?.replace('_', ' ') || '—' },
+                    { label: isAmharic ? 'ማጣቀሻ ቁጥር' : 'Reference #', value: viewRecord.data?.paymentReference || 'N/A', mono: true },
+                    { label: isAmharic ? 'የተከፈለ መጠን' : 'Amount Paid', value: `ETB ${Number(viewRecord.data?.amount || 0).toLocaleString()}`, mono: true, bold: true, className: 'text-emerald-400', hidden: !canViewFinancials },
+                    { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

@@ -31,8 +31,16 @@ import {
   HR_ADMIN_ROLES,
   ROLES,
   MODULE_ALLOWED_ROLES,
-  CAN_REGISTER_ROLES
+  CAN_REGISTER_ROLES,
+  STORE_ADMIN_ROLES
 } from '../utils/rbac';
+import { DonutChart, GradientBarChart } from '../components/common/DashboardCharts';
+import inventoryService from '../services/inventoryService';
+import storeRequestService from '../services/storeRequestService';
+import grvService from '../services/grvService';
+import procurementService from '../services/procurementService';
+import { employeeService, leaveService } from '../services/hrService';
+import { leadService, clientOrderService } from '../services/frontDeskService';
 
 export default function Dashboard() {
   const { t } = useTranslation();
@@ -44,6 +52,80 @@ export default function Dashboard() {
   const [copied, setCopied] = useState(false);
   const [copiedCmd, setCopiedCmd] = useState(false);
   const [unlinkSuccess, setUnlinkSuccess] = useState('');
+  const [roleMetrics, setRoleMetrics] = useState([]);
+
+  useEffect(() => {
+    if (!user) return;
+    const loadRoleAnalytics = async () => {
+      const metrics = [];
+      const tasks = [];
+
+      const isStoreAdmin = hasAnyRole(user, STORE_ADMIN_ROLES);
+      const isPurchaser = hasAnyRole(user, MODULE_ALLOWED_ROLES.purchaser);
+      const isFrontDesk = hasAnyRole(user, MODULE_ALLOWED_ROLES.frontdesk);
+      const isMgmt = hasAnyRole(user, MANAGEMENT_ROLES);
+
+      if (isMgmt) {
+        tasks.push(
+          employeeService.getEmployees({ limit: 1 }).then((res) => {
+            const total = res?.pagination?.total || res?.data?.length || 0;
+            metrics.push({ label: 'Employees', value: total, color: '#6366f1' });
+          }).catch(() => {})
+        );
+      }
+
+      if (isStoreAdmin) {
+        tasks.push(
+          inventoryService.getStockItems({ limit: 1 }).then((res) => {
+            const total = res?.total || res?.data?.length || 0;
+            metrics.push({ label: 'Stock Items', value: total, color: '#00ced1' });
+          }).catch(() => {}),
+          grvService.getGRVs({ status: 'pending_store_acceptance' }).then((res) => {
+            metrics.push({ label: 'Pending GRVs', value: (res?.data || []).length, color: '#10b981' });
+          }).catch(() => {})
+        );
+      }
+
+      if (isPurchaser) {
+        tasks.push(
+          procurementService.getPurchaseOrders({ limit: 50 }).then((res) => {
+            const open = (res?.data || []).filter((p) => p.status !== 'closed' && p.status !== 'cancelled').length;
+            metrics.push({ label: 'Open POs', value: open, color: '#f59e0b' });
+          }).catch(() => {}),
+          procurementService.getPurchaseRequests({ approvalStatus: 'approved' }).then((res) => {
+            metrics.push({ label: 'Approved PRs', value: (res?.data || []).length, color: '#38bdf8' });
+          }).catch(() => {})
+        );
+      }
+
+      if (isFrontDesk) {
+        tasks.push(
+          leadService.getLeads({ limit: 50 }).then((res) => {
+            metrics.push({ label: 'Active Leads', value: (res?.data || []).length, color: '#ec4899' });
+          }).catch(() => {}),
+          clientOrderService.getClientOrders({ limit: 50 }).then((res) => {
+            metrics.push({ label: 'Client Orders', value: (res?.data || []).length, color: '#8b5cf6' });
+          }).catch(() => {})
+        );
+      }
+
+      // Self-service metrics available to all authenticated roles
+      tasks.push(
+        storeRequestService.getStaffRequests({ limit: 50 }).then((res) => {
+          metrics.push({ label: 'Requisitions', value: (res?.data || []).length, color: '#14b8a6' });
+        }).catch(() => {}),
+        leaveService.getMyBalance().then((res) => {
+          const rem = Number(res?.data?.annualLeave?.remaining ?? res?.data?.annual?.remaining ?? 16);
+          metrics.push({ label: 'Leave Days Left', value: rem, color: '#3b82f6' });
+        }).catch(() => {})
+      );
+
+      await Promise.allSettled(tasks);
+      setRoleMetrics(metrics);
+    };
+
+    loadRoleAnalytics();
+  }, [user]);
 
   const fetchTelegramInfo = async () => {
     try {
@@ -243,6 +325,24 @@ export default function Dashboard() {
           style={{ background: '#00ced1' }}
         />
       </div>
+
+      {/* Role-Based Visual Analytics */}
+      {roleMetrics.length > 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+          <DonutChart
+            title={t('dashboard.analyticsTitle', 'Role-Scoped Overview Distribution')}
+            subtitle={t('dashboard.analyticsSub', 'Live operational share across modules assigned to your role')}
+            centerLabel={t('dashboard.analyticsTotal', 'Total')}
+            data={roleMetrics}
+          />
+          <GradientBarChart
+            title={t('dashboard.analyticsBarTitle', 'Live Activity Snapshot')}
+            subtitle={t('dashboard.analyticsBarSub', 'Real-time counts for your authorized ERP workspaces')}
+            orientation="vertical"
+            data={roleMetrics}
+          />
+        </div>
+      )}
 
       {/* Grid: Telegram Integration Card & Quick Stats */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">

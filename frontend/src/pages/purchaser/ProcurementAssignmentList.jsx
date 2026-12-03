@@ -9,15 +9,22 @@ import {
   X,
   Clock,
   User,
-  FileCheck2
+  FileCheck2,
+  Eye
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function ProcurementAssignmentList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [assignments, setAssignments] = useState([]);
+  const [viewAssignment, setViewAssignment] = useState(null);
   const [approvedPRs, setApprovedPRs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -208,17 +215,27 @@ export default function ProcurementAssignmentList() {
                     </td>
 
                     <td className="py-3.5 pr-1 text-right">
-                      <select
-                        value={asn.status}
-                        onChange={(e) => handleUpdateStatus(asn._id, e.target.value)}
-                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
-                      >
-                        <option value="assigned">Assigned</option>
-                        <option value="in_progress">In Progress</option>
-                        <option value="quotes_received">Quotes Received</option>
-                        <option value="po_issued">PO Issued</option>
-                        <option value="completed">Completed</option>
-                      </select>
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setViewAssignment(asn)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <select
+                          value={asn.status}
+                          onChange={(e) => handleUpdateStatus(asn._id, e.target.value)}
+                          className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                        >
+                          <option value="assigned">Assigned</option>
+                          <option value="in_progress">In Progress</option>
+                          <option value="quotes_received">Quotes Received</option>
+                          <option value="po_issued">PO Issued</option>
+                          <option value="completed">Completed</option>
+                        </select>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -317,6 +334,53 @@ export default function ProcurementAssignmentList() {
           </div>
         </div>
       )}
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewAssignment)}
+        onClose={() => setViewAssignment(null)}
+        icon={UserCheck}
+        title={viewAssignment?.purchaseRequestId?.requestCode || 'Procurement Assignment'}
+        subtitle={
+          viewAssignment
+            ? `${viewAssignment.assignedTo?.email || 'Procurement Buyer'} • ${new Date(viewAssignment.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewAssignment
+            ? {
+                label: viewAssignment.status?.replace('_', ' '),
+                className: 'bg-[#00ced1]/15 text-[#00ced1]'
+              }
+            : null
+        }
+        sections={
+          viewAssignment
+            ? [
+                {
+                  title: isAmharic ? 'የምደባ መረጃ' : 'Assignment Details',
+                  fields: [
+                    { label: isAmharic ? 'የPR ኮድ' : 'Purchase Request Code', value: viewAssignment.purchaseRequestId?.requestCode || '—', mono: true },
+                    { label: isAmharic ? 'የተመደበው ገዢ' : 'Assigned Buyer', value: viewAssignment.assignedTo?.email || 'Procurement Buyer', bold: true },
+                    { label: isAmharic ? 'ቅድሚያ' : 'Priority', value: viewAssignment.priority, bold: true },
+                    { label: isAmharic ? 'የመጨረሻ ቀን' : 'Target Due Date', value: viewAssignment.dueDate ? new Date(viewAssignment.dueDate).toLocaleDateString() : 'N/A', mono: true },
+                    { label: isAmharic ? 'ሁኔታ' : 'Status', value: viewAssignment.status?.replace('_', ' '), mono: true },
+                    {
+                      label: isAmharic ? 'ግምታዊ በጀት' : 'PR Est. Budget',
+                      value: viewAssignment.purchaseRequestId?.estimatedTotalCost
+                        ? `ETB ${Number(viewAssignment.purchaseRequestId.estimatedTotalCost).toLocaleString()}`
+                        : '—',
+                      mono: true,
+                      hidden: !canViewFinancials
+                    },
+                    { label: isAmharic ? 'ዓላማ' : 'PR Purpose', value: viewAssignment.purchaseRequestId?.purpose || '—', span: 2 },
+                    { label: isAmharic ? 'ልዩ መመሪያዎች' : 'Special Instructions / Notes', value: viewAssignment.notes || '—', span: 2 }
+                  ]
+                }
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

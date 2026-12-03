@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { employeeService, attendanceService, leaveService, payrollService } from '../../services/hrService';
+import { DonutChart, GradientBarChart } from '../../components/common/DashboardCharts';
 
 export default function HRDashboard() {
   const { t } = useTranslation();
@@ -28,6 +29,10 @@ export default function HRDashboard() {
     todayPresent: 0,
     pendingLeaves: 0,
     activeRuns: 0
+  });
+  const [chartData, setChartData] = useState({
+    donut: [],
+    bars: []
   });
   const [loading, setLoading] = useState(true);
 
@@ -40,19 +45,76 @@ export default function HRDashboard() {
       try {
         setLoading(true);
         const [empRes, attRes, leaveRes] = await Promise.allSettled([
-          employeeService.getEmployees({ limit: 1 }),
+          employeeService.getEmployees({ limit: isManagement ? 100 : 1 }),
           attendanceService.getTodayAttendance(),
           leaveService.getMyBalance()
         ]);
 
         let empTotal = 0;
+        let empList = [];
         if (empRes.status === 'fulfilled' && empRes.value?.success) {
-          empTotal = empRes.value.pagination?.total || empRes.value.data?.length || 0;
+          empList = empRes.value.data || [];
+          empTotal = empRes.value.pagination?.total || empList.length || 0;
         }
 
         let attPresent = 0;
         if (attRes.status === 'fulfilled' && attRes.value?.success) {
           attPresent = attRes.value.data ? 1 : 0;
+        }
+
+        if (isManagement && empList.length > 0) {
+          const statusCounts = {};
+          const deptCounts = {};
+          empList.forEach((emp) => {
+            const st = (emp.employmentStatus || 'active').toLowerCase();
+            statusCounts[st] = (statusCounts[st] || 0) + 1;
+            const dept = emp.department || 'General';
+            deptCounts[dept] = (deptCounts[dept] || 0) + 1;
+          });
+
+          const statusColors = {
+            active: '#10b981',
+            probation: '#f59e0b',
+            on_leave: '#38bdf8',
+            suspended: '#f43f5e',
+            terminated: '#94a3b8',
+            resigned: '#64748b'
+          };
+          const donut = Object.entries(statusCounts).map(([k, v]) => ({
+            label: k.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            value: v,
+            color: statusColors[k] || '#00ced1'
+          }));
+
+          const barColors = ['#00ced1', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+          const bars = Object.entries(deptCounts)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 6)
+            .map(([label, value], idx) => ({
+              label,
+              value,
+              color: barColors[idx % barColors.length]
+            }));
+
+          setChartData({ donut, bars });
+        } else {
+          const bal = leaveRes.status === 'fulfilled' && leaveRes.value?.success ? leaveRes.value.data : null;
+          const annualTotal = Number(bal?.annualLeave?.entitled ?? bal?.annual?.total ?? 16);
+          const annualUsed = Number(bal?.annualLeave?.used ?? bal?.annual?.used ?? 0);
+          const annualRem = Math.max(annualTotal - annualUsed, 0);
+
+          setChartData({
+            donut: [
+              { label: 'Remaining Days', value: annualRem, color: '#00ced1' },
+              { label: 'Used Days', value: annualUsed, color: '#f59e0b' }
+            ],
+            bars: [
+              { label: 'Annual', value: annualTotal, color: '#00ced1' },
+              { label: 'Sick', value: Number(bal?.sickLeave?.entitled ?? 10), color: '#6366f1' },
+              { label: 'Marriage', value: Number(bal?.marriageLeave?.entitled ?? 3), color: '#10b981' },
+              { label: 'Maternity/Pat.', value: Number(bal?.paternityLeave?.entitled ?? 3), color: '#ec4899' }
+            ]
+          });
         }
 
         setStats({
@@ -202,6 +264,23 @@ export default function HRDashboard() {
             {t('hrDashboard.proclamationReady')}
           </span>
         </div>
+      </div>
+
+      {/* Role-Based Visual Analytics */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <DonutChart
+          title={isManagement ? 'Workforce Status Distribution' : 'My Annual Leave Balance'}
+          subtitle={isManagement ? 'Employees grouped by employment status' : 'Remaining vs used annual leave days'}
+          centerLabel={isManagement ? 'Staff' : 'Days'}
+          data={chartData.donut}
+        />
+
+        <GradientBarChart
+          title={isManagement ? 'Headcount by Department' : 'My Leave Entitlements (Days)'}
+          subtitle={isManagement ? 'Top departments by active staff count' : 'Statutory leave allocation overview'}
+          orientation="horizontal"
+          data={chartData.bars}
+        />
       </div>
 
       {/* Submodule Exploration Cards */}

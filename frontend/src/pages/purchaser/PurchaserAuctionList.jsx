@@ -9,16 +9,23 @@ import {
   X,
   Clock,
   DollarSign,
-  Award
+  Award,
+  Eye
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaserAuctionList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [auctions, setAuctions] = useState([]);
+  const [viewAuction, setViewAuction] = useState(null);
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -224,13 +231,23 @@ export default function PurchaserAuctionList() {
                 <span className="text-[11px] text-slate-400">
                   Closes: {new Date(auc.closingDate || Date.now()).toLocaleDateString()}
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleOpenBidModal(auc)}
-                  className="px-3 py-1.5 rounded-lg bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs transition-colors cursor-pointer"
-                >
-                  Submit Vendor Bid
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setViewAuction(auc)}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                    title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleOpenBidModal(auc)}
+                    className="px-3 py-1.5 rounded-lg bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    Submit Vendor Bid
+                  </button>
+                </div>
               </div>
             </div>
           ))
@@ -399,6 +416,62 @@ export default function PurchaserAuctionList() {
           </div>
         </div>
       )}
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewAuction)}
+        onClose={() => setViewAuction(null)}
+        icon={Gavel}
+        title={viewAuction?.title || 'Tender / Auction'}
+        subtitle={
+          viewAuction
+            ? `Closes: ${new Date(viewAuction.closingDate || Date.now()).toLocaleDateString()} • ${viewAuction.bids?.length || 0} bids`
+            : ''
+        }
+        badge={
+          viewAuction
+            ? {
+                label: viewAuction.status || 'Active',
+                className: 'bg-emerald-500/15 text-emerald-400'
+              }
+            : null
+        }
+        sections={
+          viewAuction
+            ? [
+                {
+                  title: isAmharic ? 'የጨረታ መረጃ' : 'Tender Details',
+                  fields: [
+                    { label: isAmharic ? 'ርዕስ' : 'Title', value: viewAuction.title, bold: true, span: 2 },
+                    { label: isAmharic ? 'መግለጫ' : 'Description / Specs', value: viewAuction.description || '—', span: 2 },
+                    {
+                      label: isAmharic ? 'የተያዘ በጀት' : 'Reserve Budget',
+                      value: `ETB ${Number(viewAuction.reservePrice || 0).toLocaleString()}`,
+                      mono: true,
+                      bold: true,
+                      hidden: !canViewFinancials
+                    },
+                    { label: isAmharic ? 'የመዝጊያ ቀን' : 'Closing Date', value: new Date(viewAuction.closingDate || Date.now()).toLocaleDateString(), mono: true }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የቀረቡ ጨረታዎች' : 'Logged Supplier Bids',
+                  type: 'table',
+                  columns: [
+                    { key: 'supplier', label: isAmharic ? 'አቅራቢ' : 'Supplier' },
+                    ...(canViewFinancials ? [{ key: 'amount', label: isAmharic ? 'የጨረታ ዋጋ' : 'Bid Amount', align: 'right', mono: true, bold: true }] : []),
+                    { key: 'notes', label: isAmharic ? 'ማስታወሻ' : 'Notes' }
+                  ],
+                  rows: (viewAuction.bids || []).map((b) => ({
+                    supplier: b.supplierId?.name || 'Vendor',
+                    amount: `ETB ${Number(b.bidAmount || 0).toLocaleString()}`,
+                    notes: b.notes || '—'
+                  }))
+                }
+              ]
+            : []
+        }
+      />
     </div>
   );
 }

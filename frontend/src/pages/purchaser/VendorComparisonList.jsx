@@ -12,17 +12,24 @@ import {
   DollarSign,
   Building2,
   ExternalLink,
-  Paperclip
+  Paperclip,
+  Eye
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function VendorComparisonList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [comparisons, setComparisons] = useState([]);
+  const [viewComparison, setViewComparison] = useState(null);
   const [suppliers, setSuppliers] = useState([]);
   const [approvedPRs, setApprovedPRs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -292,6 +299,14 @@ export default function VendorComparisonList() {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      onClick={() => setViewComparison(vpc)}
+                      className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                      title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => openEvidence(vpc)}
                       className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                       title="Proformas & Notes"
@@ -469,6 +484,71 @@ export default function VendorComparisonList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewComparison)}
+        onClose={() => setViewComparison(null)}
+        icon={Scale}
+        title={viewComparison?.comparisonCode || 'Quotation Comparison'}
+        subtitle={
+          viewComparison
+            ? `PR: ${viewComparison.purchaseRequestId?.requestCode || 'Requisition'} • ${new Date(viewComparison.createdAt).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewComparison
+            ? {
+                label: viewComparison.approvalStatus,
+                className:
+                  viewComparison.approvalStatus === 'approved'
+                    ? 'bg-emerald-500/15 text-emerald-400'
+                    : 'bg-amber-500/15 text-amber-500'
+              }
+            : null
+        }
+        sections={
+          viewComparison
+            ? [
+                {
+                  title: isAmharic ? 'የማወዳደሪያ መረጃ' : 'Comparison Summary',
+                  fields: [
+                    { label: isAmharic ? 'የማወዳደሪያ ኮድ' : 'Comparison Code', value: viewComparison.comparisonCode, mono: true },
+                    { label: isAmharic ? 'የPR ኮድ' : 'Purchase Request', value: viewComparison.purchaseRequestId?.requestCode || '—', mono: true },
+                    { label: isAmharic ? 'የPR ዓላማ' : 'Purpose', value: viewComparison.purchaseRequestId?.purpose || '—', span: 2 },
+                    { label: isAmharic ? 'የተመረጠ አቅራቢ' : 'Selected Vendor', value: viewComparison.selectedSupplierId?.name || 'Pending Selection', bold: true },
+                    { label: isAmharic ? 'የይሁንታ ሁኔታ' : 'Approval Status', value: viewComparison.approvalStatus, bold: true },
+                    { label: isAmharic ? 'የምርጫ ምክንያት' : 'Selection Justification', value: viewComparison.selectionReason || '—', span: 2 }
+                  ]
+                },
+                {
+                  title: isAmharic ? 'የተወዳደሩ ዋጋዎች' : 'Compared Supplier Quotes',
+                  type: 'table',
+                  columns: [
+                    { key: 'vendor', label: isAmharic ? 'አቅራቢ' : 'Supplier' },
+                    ...(canViewFinancials ? [{ key: 'total', label: isAmharic ? 'ጠቅላላ ዋጋ' : 'Quoted Total', align: 'right', mono: true, bold: true }] : []),
+                    { key: 'days', label: isAmharic ? 'የማቅረቢያ ቀናት' : 'Delivery Days', align: 'right', mono: true },
+                    { key: 'terms', label: isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms' },
+                    { key: 'selected', label: isAmharic ? 'ውጤት' : 'Status' }
+                  ],
+                  rows: (viewComparison.quotes || []).map((q) => {
+                    const isSelected =
+                      String(q.supplierId?._id || q.supplierId) ===
+                      String(viewComparison.selectedSupplierId?._id || viewComparison.selectedSupplierId);
+                    return {
+                      _highlight: isSelected,
+                      vendor: q.supplierId?.name || 'Vendor',
+                      total: `ETB ${Number(q.quotedTotal || 0).toLocaleString()}`,
+                      days: `${q.deliveryDays || 3} days`,
+                      terms: q.paymentTerms || 'Credit',
+                      selected: isSelected ? 'Winner' : 'Quoted'
+                    };
+                  })
+                }
+              ]
+            : []
+        }
       />
     </div>
   );

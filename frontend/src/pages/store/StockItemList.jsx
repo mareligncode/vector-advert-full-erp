@@ -13,26 +13,30 @@ import {
   X,
   Layers,
   ArrowRight,
-  Info
+  Info,
+  Eye
 } from 'lucide-react';
 import inventoryService, { STOCK_CATEGORIES, ITEM_TYPES, UNIT_TYPES, STOCK_STATUS_LIST } from '../../services/inventoryService';
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import DetailViewModal from '../../components/common/DetailViewModal';
 import { Paperclip } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { ROLES, hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES } from '../../utils/rbac';
 
 export default function StockItemList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [warehouses, setWarehouses] = useState([]);
+  const [viewItem, setViewItem] = useState(null);
   const [suppliers, setSuppliers] = useState([]);
   const [modalOpen, setModalOpen] = useState(false);
   const [deleteModalOpen, setDeleteModalOpen] = useState(false);
@@ -408,6 +412,14 @@ export default function StockItemList() {
 
                       <td className="py-3.5 pr-1 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setViewItem(item)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                          </button>
                           <button
                             type="button"
                             onClick={() => openEvidence(item)}
@@ -928,6 +940,73 @@ export default function StockItemList() {
         entityType={evidenceDrawer.entityType}
         entityId={evidenceDrawer.entityId}
         entityTitle={evidenceDrawer.entityTitle}
+      />
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewItem)}
+        onClose={() => setViewItem(null)}
+        icon={Boxes}
+        title={viewItem?.name || 'Stock Item'}
+        subtitle={`${viewItem?.code || 'ITEM'} • ${viewItem?.category || 'General'}`}
+        badge={
+          viewItem
+            ? {
+                label:
+                  Number(viewItem.totalQuantityOnHand ?? viewItem.initialQuantity ?? 0) > 0
+                    ? 'in stock'
+                    : (viewItem.stockStatus || 'out of stock').replace('_', ' '),
+                className:
+                  Number(viewItem.totalQuantityOnHand ?? viewItem.initialQuantity ?? 0) > 0
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+              }
+            : null
+        }
+        sections={
+          viewItem
+            ? (() => {
+                const qtyOnHand = Number(viewItem.totalQuantityOnHand ?? viewItem.initialQuantity ?? 0);
+                const totalVal = Number(viewItem.totalValuation ?? qtyOnHand * Number(viewItem.unitCost || 0));
+                return [
+                  {
+                    title: isAmharic ? 'መሠረታዊ መረጃ' : 'Catalog Details',
+                    fields: [
+                      { label: isAmharic ? 'የዕቃ ኮድ' : 'Item Code', value: viewItem.code, mono: true },
+                      { label: isAmharic ? 'የዕቃ ስም' : 'Item Name', value: viewItem.name, bold: true },
+                      { label: isAmharic ? 'ምድብ' : 'Category', value: viewItem.category || 'General' },
+                      { label: isAmharic ? 'የዕቃ አይነት' : 'Item Type', value: viewItem.itemType || '—' },
+                      { label: isAmharic ? 'መግለጫ' : 'Description', value: viewItem.description || '—', span: 2 }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'መለኪያና የክምችት መጠን' : 'Units & Stock Levels',
+                    fields: [
+                      { label: isAmharic ? 'ዋና መለኪያ' : 'Pack Unit', value: viewItem.unit, mono: true },
+                      { label: isAmharic ? 'መሠረታዊ መለኪያ' : 'Base Unit', value: viewItem.baseUnit || viewItem.unit, mono: true },
+                      {
+                        label: isAmharic ? 'የመለኪያ ብዜት' : 'Multiplier',
+                        value: `1 ${viewItem.unit} = ${viewItem.multiplier || 1} ${viewItem.baseUnit || viewItem.unit}`,
+                        mono: true
+                      },
+                      { label: isAmharic ? 'በእጅ ያለ ብዛት' : 'Quantity On Hand', value: `${qtyOnHand.toLocaleString()} ${viewItem.unit}`, mono: true, bold: true },
+                      { label: isAmharic ? 'የማስጠንቀቂያ ገደብ' : 'Reorder Level', value: `${viewItem.reorderLevelQuantity ?? viewItem.minReorderLevel ?? 0} ${viewItem.unit}`, mono: true },
+                      { label: isAmharic ? 'መጋዘን' : 'Default Warehouse', value: viewItem.warehouseId?.name || '—' }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'ዋጋና ታሪክ' : 'Valuation & Timestamps',
+                    fields: [
+                      { label: isAmharic ? 'የአንዱ ዋጋ' : 'Standard Unit Cost', value: `ETB ${Number(viewItem.unitCost || 0).toLocaleString()}`, mono: true, hidden: !canViewFinancials },
+                      { label: isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Valuation', value: `ETB ${totalVal.toLocaleString()}`, mono: true, bold: true, className: 'text-[#00ced1]', hidden: !canViewFinancials },
+                      { label: isAmharic ? 'የተመዘገበበት ቀን' : 'Registered Date', value: viewItem.createdAt ? new Date(viewItem.createdAt).toLocaleString() : '—', mono: true },
+                      { label: isAmharic ? 'መጨረሻ የተሻሻለበት' : 'Last Updated', value: viewItem.updatedAt ? new Date(viewItem.updatedAt).toLocaleString() : '—', mono: true }
+                    ]
+                  }
+                ];
+              })()
+            : []
+        }
       />
     </div>
   );

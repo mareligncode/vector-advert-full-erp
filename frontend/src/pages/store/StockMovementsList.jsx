@@ -9,22 +9,39 @@ import {
   ArrowDownLeft,
   Warehouse,
   Boxes,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import DetailViewModal from '../../components/common/DetailViewModal';
+
+const MOVEMENT_TYPE_LABELS = {
+  GRV_RECEIPT: { en: 'GRV Receipt', am: 'ገቢ እቃ (GRV)' },
+  SIV_ISSUE: { en: 'SIV Issue', am: 'ወጪ እቃ (SIV)' },
+  STAFF_RETURN: { en: 'Staff Return', am: 'የሰራተኛ ተመላሽ' },
+  ADJUSTMENT_PLUS: { en: 'Adjustment (+)', am: 'የክምችት ጭማሪ (+)' },
+  ADJUSTMENT_MINUS: { en: 'Adjustment (-)', am: 'የክምችት ቅናሽ (-)' },
+  TRANSFER_IN: { en: 'Transfer In', am: 'ገቢ ዝውውር' },
+  TRANSFER_OUT: { en: 'Transfer Out', am: 'ወጪ ዝውውር' },
+  STOCK_COUNT: { en: 'Stock Count', am: 'የእቃ ቆጠራ' },
+  WASTE_DISPOSAL: { en: 'Waste / Disposal', am: 'ብክነት / መወገድ' },
+  OPENING_BALANCE: { en: 'Opening Balance', am: 'መነሻ ቀሪ ሂሳብ' }
+};
 
 export default function StockMovementsList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [movements, setMovements] = useState([]);
   const [loading, setLoading] = useState(true);
   const [movementTypeFilter, setMovementTypeFilter] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewMovement, setViewMovement] = useState(null);
 
   const fetchMovements = async () => {
     try {
@@ -136,8 +153,8 @@ export default function StockMovementsList() {
                   <th className="pb-3">{isAmharic ? 'መጋዘንና ቦታ' : 'Warehouse & Location'}</th>
                   <th className="pb-3 text-right">{isAmharic ? 'የጥቅል እንቅስቃሴ' : 'Pack Movement'}</th>
                   <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ መሠረታዊ ብዛት' : 'Base Total Qty'}</th>
-                  <th className="pb-3 text-right pr-1">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'MAC Snapshot'}</th>
-                  {canDelete && <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰርዝ' : 'Delete'}</th>}
+                  <th className="pb-3 text-right">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'MAC Snapshot'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -168,7 +185,11 @@ export default function StockMovementsList() {
                               : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
                           }`}
                         >
-                          {m.movementType}
+                          {(() => {
+                            const key = String(m.movementType || '').toUpperCase();
+                            const info = MOVEMENT_TYPE_LABELS[key];
+                            return info ? (isAmharic ? info.am : info.en) : m.movementType;
+                          })()}
                         </span>
                       </td>
 
@@ -200,26 +221,36 @@ export default function StockMovementsList() {
                         {deltaBase} {m.baseUnit || item.baseUnit || item.unit}
                       </td>
 
-                      <td className="py-3.5 pr-1 text-right font-mono text-slate-700 dark:text-slate-300">
+                      <td className="py-3.5 text-right font-mono text-slate-700 dark:text-slate-300">
                         ETB {Number(m.movingAverageCostPerBaseUnit || m.unitCost || item.averageUnitCost || 0).toFixed(2)}
                       </td>
 
-                      {canDelete && (
-                        <td className="py-3.5 pr-1 text-right">
+                      <td className="py-3.5 pr-1 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={async () => {
-                              if (!window.confirm(isAmharic ? 'ይህን የእንቅስቃሴ መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this stock movement record?')) return;
-                              await inventoryService.deleteStockMovement(m._id);
-                              fetchMovements();
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
-                            title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            onClick={() => setViewMovement(m)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
-                        </td>
-                      )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? 'ይህን የእንቅስቃሴ መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this stock movement record?')) return;
+                                await inventoryService.deleteStockMovement(m._id);
+                                fetchMovements();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -228,6 +259,84 @@ export default function StockMovementsList() {
           </div>
         )}
       </div>
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewMovement)}
+        onClose={() => setViewMovement(null)}
+        icon={Activity}
+        title={viewMovement?.movementCode || viewMovement?.referenceCode || 'Stock Movement'}
+        subtitle={
+          viewMovement
+            ? `${viewMovement.stockItemId?.name || 'Stock Item'} • ${new Date(viewMovement.createdAt || viewMovement.movementDate).toLocaleString()}`
+            : ''
+        }
+        badge={
+          viewMovement
+            ? {
+                label: viewMovement.movementType,
+                className:
+                  Number(viewMovement.quantityIn || 0) > 0 || Number(viewMovement.quantityDelta || 0) > 0
+                    ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+                    : 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+              }
+            : null
+        }
+        sections={
+          viewMovement
+            ? (() => {
+                const item = viewMovement.stockItemId || {};
+                const mult = viewMovement.multiplier || item.multiplier || 1;
+                const unit = viewMovement.unit || item.unit || 'unit';
+                const baseUnit = viewMovement.baseUnit || item.baseUnit || unit;
+                return [
+                  {
+                    title: isAmharic ? 'የእንቅስቃሴ ማጣቀሻ' : 'Movement Reference',
+                    fields: [
+                      { label: isAmharic ? 'የእንቅስቃሴ ኮድ' : 'Movement Code', value: viewMovement.movementCode || '—', mono: true },
+                      { label: isAmharic ? 'የማጣቀሻ ኮድ' : 'Reference Code', value: viewMovement.referenceCode || '—', mono: true },
+                      { label: isAmharic ? 'የማጣቀሻ አይነት' : 'Reference Type', value: viewMovement.referenceType || 'Ledger Entry' },
+                      { label: isAmharic ? 'ቀንና ሰዓት' : 'Timestamp', value: new Date(viewMovement.createdAt || viewMovement.movementDate).toLocaleString(), mono: true },
+                      { label: isAmharic ? 'መጋዘን' : 'Warehouse', value: viewMovement.warehouseId?.name || 'Store' },
+                      { label: isAmharic ? 'ቦታ / መደርደሪያ' : 'Location / Bin', value: viewMovement.locationId?.name || 'General Zone' }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'የዕቃና መጠን ዝርዝር' : 'Item & Quantity Details',
+                    fields: [
+                      { label: isAmharic ? 'የዕቃ ኮድ' : 'Item Code', value: item.code || '—', mono: true },
+                      { label: isAmharic ? 'የዕቃ ስም' : 'Item Name', value: item.name || 'Stock Item', bold: true },
+                      { label: isAmharic ? 'ገቢ (Pack)' : 'Quantity In', value: `${viewMovement.quantityIn ?? 0} ${unit}`, mono: true },
+                      { label: isAmharic ? 'ወጪ (Pack)' : 'Quantity Out', value: `${viewMovement.quantityOut ?? 0} ${unit}`, mono: true },
+                      { label: isAmharic ? 'ጠቅላላ መሠረታዊ ገቢ' : 'Base Total In', value: `${viewMovement.totalQuantityIn ?? 0} ${baseUnit}`, mono: true },
+                      { label: isAmharic ? 'ጠቅላላ መሠረታዊ ወጪ' : 'Base Total Out', value: `${viewMovement.totalQuantityOut ?? 0} ${baseUnit}`, mono: true },
+                      { label: isAmharic ? 'የመለኪያ ብዜት' : 'Unit Multiplier', value: `1 ${unit} = ${mult} ${baseUnit}`, mono: true, span: 2 }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'ዋጋና ማስታወሻ' : 'Costing & Notes',
+                    fields: [
+                      {
+                        label: isAmharic ? 'አማካይ ዋጋ (MAC)' : 'MAC Snapshot',
+                        value: `ETB ${Number(viewMovement.movingAverageCostPerBaseUnit || viewMovement.unitCost || item.averageUnitCost || 0).toFixed(2)}`,
+                        mono: true,
+                        hidden: !canViewFinancials
+                      },
+                      {
+                        label: isAmharic ? 'የአንዱ ዋጋ' : 'Unit Cost',
+                        value: `ETB ${Number(viewMovement.unitCost || 0).toFixed(2)}`,
+                        mono: true,
+                        hidden: !canViewFinancials
+                      },
+                      { label: isAmharic ? 'የፈጸመው አካል' : 'Performed By', value: viewMovement.performedBy?.email || viewMovement.createdBy?.email || 'System' },
+                      { label: isAmharic ? 'ማስታወሻ' : 'Notes / Remarks', value: viewMovement.notes || viewMovement.remarks || '—', span: 2 }
+                    ]
+                  }
+                ];
+              })()
+            : []
+        }
+      />
     </div>
   );
 }

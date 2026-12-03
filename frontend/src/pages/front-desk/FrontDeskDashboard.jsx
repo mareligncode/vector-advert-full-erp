@@ -19,6 +19,7 @@ import {
   clientOrderService
 } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
+import { DonutChart, GradientBarChart } from '../../components/common/DashboardCharts';
 
 export default function FrontDeskDashboard() {
   const { i18n } = useTranslation();
@@ -143,6 +144,39 @@ export default function FrontDeskDashboard() {
             </Link>
           );
         })}
+      </div>
+
+      {/* Visual Analytics */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <DonutChart
+          title={isAmharic ? 'የደንበኞች (Leads) ሁኔታ ስርጭት' : 'Lead Pipeline Status'}
+          subtitle={isAmharic ? 'በየደረጃው ያሉ ደንበኞች' : 'Active leads grouped by qualification stage'}
+          centerLabel={isAmharic ? 'ጠቅላላ' : 'Leads'}
+          data={[
+            { label: isAmharic ? 'አዲስ' : 'New', value: leads.filter((l) => l.status === 'new').length, color: '#00ced1' },
+            { label: isAmharic ? 'የተገናኙ' : 'Contacted', value: leads.filter((l) => l.status === 'contacted').length, color: '#38bdf8' },
+            { label: isAmharic ? 'ብቁ' : 'Qualified', value: leads.filter((l) => l.status === 'qualified').length, color: '#6366f1' },
+            { label: isAmharic ? 'የተቀየሩ' : 'Converted', value: leads.filter((l) => l.status === 'converted').length, color: '#10b981' },
+            {
+              label: isAmharic ? 'ሌላ' : 'Other',
+              value: leads.filter((l) => !['new', 'contacted', 'qualified', 'converted'].includes(l.status)).length,
+              color: '#f59e0b'
+            }
+          ]}
+        />
+
+        <GradientBarChart
+          title={isAmharic ? 'የፊት ጠረጴዛ የስራ ፍሰት' : 'Client Intake Funnel'}
+          subtitle={isAmharic ? 'ከመጀመሪያ ጥያቄ እስከ ትዕዛዝ' : 'Volume across front desk intake stages'}
+          orientation="vertical"
+          data={[
+            { label: isAmharic ? 'Leads' : 'Leads', value: leads.length, color: '#00ced1' },
+            { label: isAmharic ? 'ክትትሎች' : 'Follow-ups', value: followUps.length, color: '#6366f1' },
+            { label: isAmharic ? 'ጥናቶች' : 'Surveys', value: surveys.length, color: '#f59e0b' },
+            { label: isAmharic ? 'ደንበኞች' : 'Clients', value: clients.length, color: '#38bdf8' },
+            { label: isAmharic ? 'ትዕዛዞች' : 'Orders', value: orders.length, color: '#10b981' }
+          ]}
+        />
       </div>
 
       {/* Recent Leads & Surveys */}

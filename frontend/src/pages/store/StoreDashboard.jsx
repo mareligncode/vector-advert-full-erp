@@ -20,10 +20,28 @@ import {
 import inventoryService from '../../services/inventoryService';
 import storeRequestService from '../../services/storeRequestService';
 import grvService from '../../services/grvService';
+import { DonutChart, GradientBarChart, AreaTrendChart } from '../../components/common/DashboardCharts';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+
+const MOVEMENT_TYPE_LABELS = {
+  GRV_RECEIPT: { en: 'GRV Receipt', am: 'ገቢ እቃ (GRV)' },
+  SIV_ISSUE: { en: 'SIV Issue', am: 'ወጪ እቃ (SIV)' },
+  STAFF_RETURN: { en: 'Staff Return', am: 'የሰራተኛ ተመላሽ' },
+  ADJUSTMENT_PLUS: { en: 'Adjustment (+)', am: 'የክምችት ጭማሪ (+)' },
+  ADJUSTMENT_MINUS: { en: 'Adjustment (-)', am: 'የክምችት ቅናሽ (-)' },
+  TRANSFER_IN: { en: 'Transfer In', am: 'ገቢ ዝውውር' },
+  TRANSFER_OUT: { en: 'Transfer Out', am: 'ወጪ ዝውውር' },
+  STOCK_COUNT: { en: 'Stock Count', am: 'የእቃ ቆጠራ' },
+  WASTE_DISPOSAL: { en: 'Waste / Disposal', am: 'ብክነት / መወገድ' },
+  OPENING_BALANCE: { en: 'Opening Balance', am: 'መነሻ ቀሪ ሂሳብ' }
+};
 
 export default function StoreDashboard() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -38,6 +56,11 @@ export default function StoreDashboard() {
   const [lowStockItems, setLowStockItems] = useState([]);
   const [pendingGRVsList, setPendingGRVsList] = useState([]);
   const [recentMovements, setRecentMovements] = useState([]);
+  const [chartData, setChartData] = useState({
+    stockHealth: [],
+    categoryBreakdown: [],
+    movementTrend: []
+  });
 
   const fetchDashboardData = async () => {
     try {
@@ -80,6 +103,49 @@ export default function StoreDashboard() {
       setLowStockItems(lowStock.slice(0, 5));
       setPendingGRVsList(grvs.slice(0, 5));
       setRecentMovements(movements.slice(0, 6));
+
+      // Compute chart datasets
+      let healthyCount = 0;
+      let depletedCount = 0;
+      const categoryTotals = {};
+
+      items.forEach((item) => {
+        const itemBal = balances.find((b) => String(b.stockItemId?._id || b.stockItemId) === String(item._id));
+        const avail = itemBal ? Number(itemBal.availableQuantity || 0) : Number(item.totalQuantityOnHand || 0);
+        const reorder = Number(item.minReorderLevel || item.reorderLevelQuantity || 5);
+        if (avail <= 0) depletedCount += 1;
+        else if (avail > reorder) healthyCount += 1;
+
+        const cat = item.category || 'General';
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + 1;
+      });
+
+      const lowOnlyCount = Math.max(lowStock.length - depletedCount, 0);
+      const stockHealth = [
+        { label: isAmharic ? 'በቂ ክምችት' : 'Healthy Stock', value: healthyCount, color: '#10b981' },
+        { label: isAmharic ? 'ዝቅተኛ ክምችት' : 'Low Stock', value: lowOnlyCount, color: '#f59e0b' },
+        { label: isAmharic ? 'ያለቀ ክምችት' : 'Out of Stock', value: depletedCount, color: '#f43f5e' }
+      ];
+
+      const catColors = ['#00ced1', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+      const categoryBreakdown = Object.entries(categoryTotals)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6)
+        .map(([label, value], idx) => ({
+          label,
+          value,
+          color: catColors[idx % catColors.length]
+        }));
+
+      const movementTrend = movements
+        .slice(0, 8)
+        .reverse()
+        .map((m, idx) => ({
+          label: m.movementCode ? m.movementCode.slice(-4) : `#${idx + 1}`,
+          value: Math.abs(Number(m.quantityIn || m.quantityOut || m.quantityDelta || 1))
+        }));
+
+      setChartData({ stockHealth, categoryBreakdown, movementTrend });
     } catch (err) {
       console.error('Error fetching store dashboard data:', err);
     } finally {
@@ -209,6 +275,38 @@ export default function StoreDashboard() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Visual Analytics Section (Role-Aware) */}
+      <div className={`grid grid-cols-1 ${canViewFinancials ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-5`}>
+        <DonutChart
+          title={isAmharic ? 'የክምችት ጤና ሁኔታ' : 'Inventory Health Distribution'}
+          subtitle={
+            canViewFinancials
+              ? `${isAmharic ? 'ጠቅላላ ግምት:' : 'Total Valuation:'} ETB ${Math.round(stats.totalValuation).toLocaleString()}`
+              : isAmharic
+              ? 'በክምችት ደረጃ የተከፋፈሉ ዕቃዎች'
+              : 'Stock items by availability threshold'
+          }
+          centerLabel={isAmharic ? 'ጠቅላላ ዕቃዎች' : 'Items'}
+          data={chartData.stockHealth}
+        />
+
+        <GradientBarChart
+          title={isAmharic ? 'ዕቃዎች በምድብ' : 'Catalog by Category'}
+          subtitle={isAmharic ? 'በየምድቡ ያሉ የዕቃ አይነቶች ብዛት' : 'Active stock items grouped by category'}
+          orientation="horizontal"
+          data={chartData.categoryBreakdown}
+        />
+
+        {canViewFinancials && (
+          <AreaTrendChart
+            title={isAmharic ? 'የቅርብ ጊዜ የእንቅስቃሴ መጠን' : 'Recent Stock Movement Volume'}
+            subtitle={isAmharic ? 'የመጨረሻዎቹ የመጋዘን እንቅስቃሴዎች' : 'Latest pack movement quantities'}
+            data={chartData.movementTrend}
+            accentColor="#00ced1"
+          />
+        )}
       </div>
 
       {/* Two Column Layout: Quick Actions & Live Pending GRV inspection */}
@@ -439,7 +537,23 @@ export default function StoreDashboard() {
             ) : (
               <div className="space-y-3">
                 {recentMovements.map((m) => {
-                  const isPositive = m.quantityDelta > 0;
+                  const isPositive = Number(m.quantityIn || 0) > 0 || Number(m.quantityDelta || 0) > 0;
+                  const deltaPack =
+                    Number(m.quantityIn || 0) > 0
+                      ? `+${m.quantityIn}`
+                      : Number(m.quantityOut || 0) > 0
+                      ? `-${m.quantityOut}`
+                      : m.quantityDelta > 0
+                      ? `+${m.quantityDelta}`
+                      : m.quantityDelta ?? 0;
+                  const typeKey = String(m.movementType || '').toUpperCase();
+                  const typeInfo = MOVEMENT_TYPE_LABELS[typeKey];
+                  const typeLabel = typeInfo
+                    ? isAmharic
+                      ? typeInfo.am
+                      : typeInfo.en
+                    : typeKey.replace(/_/g, ' ') || (isAmharic ? 'እንቅስቃሴ' : 'TX');
+
                   return (
                     <div
                       key={m._id}
@@ -455,9 +569,11 @@ export default function StoreDashboard() {
                         </div>
                         <div>
                           <div className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {m.movementType?.toUpperCase() || 'TX'}
+                            {typeLabel}
                           </div>
-                          <div className="text-[10px] text-slate-400 font-mono">{m.referenceCode || 'No Ref'}</div>
+                          <div className="text-[10px] text-slate-400 font-mono">
+                            {m.referenceCode || m.movementCode || (isAmharic ? 'ማጣቀሻ የለም' : 'No Ref')}
+                          </div>
                         </div>
                       </div>
 
@@ -467,7 +583,7 @@ export default function StoreDashboard() {
                             isPositive ? 'text-emerald-400' : 'text-rose-400'
                           }`}
                         >
-                          {isPositive ? `+${m.quantityDelta}` : m.quantityDelta}
+                          {deltaPack}
                         </div>
                         <div className="text-[10px] text-slate-400">{new Date(m.createdAt).toLocaleDateString()}</div>
                       </div>

@@ -12,23 +12,27 @@ import {
   XCircle,
   ArrowRight,
   TrendingUp,
-  Trash2
+  Trash2,
+  Eye
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import DetailViewModal from '../../components/common/DetailViewModal';
 
 export default function StockBalanceList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
 
   const [balances, setBalances] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedWarehouse, setSelectedWarehouse] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [viewBalance, setViewBalance] = useState(null);
 
   const fetchData = async () => {
     try {
@@ -190,8 +194,8 @@ export default function StockBalanceList() {
                   <th className="pb-3 text-right">{isAmharic ? 'የተያዘ (Reserved)' : 'Reserved (Approved)'}</th>
                   <th className="pb-3 text-right">{isAmharic ? 'ዝግጁ ቀሪ' : 'Available Balance'}</th>
                   <th className="pb-3 text-right">{isAmharic ? 'አማካይ ዋጋ (MAC)' : 'Base Avg Cost (MAC)'}</th>
-                  <th className="pb-3 text-right pr-1">{isAmharic ? 'አጠቃላይ ዋጋ' : 'Total Valuation'}</th>
-                  {canDelete && <th className="pb-3 text-right pr-1">{isAmharic ? 'ሰርዝ' : 'Delete'}</th>}
+                  <th className="pb-3 text-right">{isAmharic ? 'አጠቃላይ ዋጋ' : 'Total Valuation'}</th>
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ተግባራት' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -264,29 +268,39 @@ export default function StockBalanceList() {
                         </span>
                       </td>
 
-                      <td className="py-3.5 pr-1 text-right font-mono font-bold text-[#00ced1]">
+                      <td className="py-3.5 text-right font-mono font-bold text-[#00ced1]">
                         ETB{' '}
                         {Math.round(
                           Number(b.totalValue) || (Number(balanceTotalQty) * Number(macCost))
                         ).toLocaleString()}
                       </td>
 
-                      {canDelete && (
-                        <td className="py-3.5 pr-1 text-right">
+                      <td className="py-3.5 pr-1 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
-                            onClick={async () => {
-                              if (!window.confirm(isAmharic ? 'ይህን የቀሪ ሂሳብ መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this stock balance record?')) return;
-                              await inventoryService.deleteStockBalance(b._id);
-                              fetchData();
-                            }}
-                            className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
-                            title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            onClick={() => setViewBalance(b)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
                           </button>
-                        </td>
-                      )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                if (!window.confirm(isAmharic ? 'ይህን የቀሪ ሂሳብ መዝገብ መሰረዝ ይፈልጋሉ?' : 'Delete this stock balance record?')) return;
+                                await inventoryService.deleteStockBalance(b._id);
+                                fetchData();
+                              }}
+                              className="p-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ሰርዝ' : 'Delete'}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   );
                 })}
@@ -295,6 +309,84 @@ export default function StockBalanceList() {
           </div>
         )}
       </div>
+
+      {/* Detail View Modal */}
+      <DetailViewModal
+        isOpen={Boolean(viewBalance)}
+        onClose={() => setViewBalance(null)}
+        icon={Layers}
+        title={viewBalance?.stockItemId?.name || 'Stock Balance'}
+        subtitle={`${viewBalance?.stockItemId?.code || 'ITEM'} • ${viewBalance?.warehouseId?.name || 'Main Warehouse'}`}
+        badge={{
+          label:
+            (viewBalance?.availableQuantity || 0) <= 0
+              ? 'Depleted'
+              : (viewBalance?.availableQuantity || 0) <= (viewBalance?.stockItemId?.reorderLevelQuantity || viewBalance?.stockItemId?.minReorderLevel || 5)
+              ? 'Low Stock'
+              : 'In Stock',
+          className:
+            (viewBalance?.availableQuantity || 0) <= 0
+              ? 'bg-rose-500/15 text-rose-400 border border-rose-500/30'
+              : (viewBalance?.availableQuantity || 0) <= (viewBalance?.stockItemId?.reorderLevelQuantity || viewBalance?.stockItemId?.minReorderLevel || 5)
+              ? 'bg-amber-500/15 text-amber-400 border border-amber-500/30'
+              : 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/30'
+        }}
+        sections={
+          viewBalance
+            ? (() => {
+                const item = viewBalance.stockItemId || {};
+                const mult = item.multiplier || 1;
+                const balQty = viewBalance.balanceQuantity ?? viewBalance.quantityOnHand ?? 0;
+                const balBase = viewBalance.balanceTotalQuantity ?? balQty * mult;
+                const resQty = viewBalance.reservedQuantity ?? viewBalance.allocatedQuantity ?? 0;
+                const resBase = viewBalance.reservedTotalQuantity ?? resQty * mult;
+                const availQty = viewBalance.availableQuantity ?? balQty - resQty;
+                const availBase = viewBalance.availableTotalQuantity ?? availQty * mult;
+                const mac = viewBalance.movingAverageCostPerBaseUnit ?? item.averageUnitCost ?? 0;
+                const totalVal = Number(viewBalance.totalValue) || Number(balBase) * Number(mac);
+
+                return [
+                  {
+                    title: isAmharic ? 'የዕቃና መጋዘን መረጃ' : 'Item & Location',
+                    fields: [
+                      { label: isAmharic ? 'የዕቃ ኮድ' : 'Item Code', value: item.code, mono: true },
+                      { label: isAmharic ? 'የዕቃ ስም' : 'Item Name', value: item.name, bold: true },
+                      { label: isAmharic ? 'ምድብ' : 'Category', value: item.category || 'General' },
+                      {
+                        label: isAmharic ? 'የመለኪያ ብዜት' : 'Unit Conversion',
+                        value: `1 ${item.unit || 'unit'} = ${mult} ${item.baseUnit || item.unit || 'unit'} (${item.multiplierNumerator || 1}/${item.multiplierDenominator || 1})`,
+                        mono: true
+                      },
+                      { label: isAmharic ? 'መጋዘን' : 'Warehouse', value: `${viewBalance.warehouseId?.name || 'Main Warehouse'} (${viewBalance.warehouseId?.code || 'WH'})` },
+                      { label: isAmharic ? 'ቦታ / መደርደሪያ' : 'Shelf / Bin Location', value: viewBalance.locationId?.name || viewBalance.binLocation || 'General Zone' }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'የክምችት መጠን' : 'Quantity Breakdown',
+                    fields: [
+                      { label: isAmharic ? 'በእጅ ያለ ቀሪ (Pack)' : 'Physical Balance (Pack)', value: `${Number(balQty).toLocaleString()} ${item.unit || ''}`, mono: true, bold: true },
+                      { label: isAmharic ? 'በእጅ ያለ ቀሪ (Base)' : 'Physical Balance (Base)', value: `${Number(balBase).toLocaleString()} ${item.baseUnit || item.unit || ''}`, mono: true },
+                      { label: isAmharic ? 'የተያዘ (Pack)' : 'Reserved (Pack)', value: `${Number(resQty).toLocaleString()} ${item.unit || ''}`, mono: true },
+                      { label: isAmharic ? 'የተያዘ (Base)' : 'Reserved (Base)', value: `${Number(resBase).toLocaleString()} ${item.baseUnit || item.unit || ''}`, mono: true },
+                      { label: isAmharic ? 'ዝግጁ ቀሪ (Pack)' : 'Available (Pack)', value: `${Number(availQty).toLocaleString()} ${item.unit || ''}`, mono: true, bold: true, className: 'text-[#00ced1]' },
+                      { label: isAmharic ? 'ዝግጁ ቀሪ (Base)' : 'Available (Base)', value: `${Number(availBase).toLocaleString()} ${item.baseUnit || item.unit || ''}`, mono: true }
+                    ]
+                  },
+                  {
+                    title: isAmharic ? 'የፋይናንስ ግምት' : 'Valuation & Audit',
+                    hidden: !canViewFinancials,
+                    fields: [
+                      { label: isAmharic ? 'አማካይ ዋጋ (MAC)' : 'Base Avg Cost (MAC)', value: `ETB ${Number(mac).toFixed(2)} / ${item.baseUnit || item.unit || ''}`, mono: true },
+                      { label: isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Valuation', value: `ETB ${Math.round(totalVal).toLocaleString()}`, mono: true, bold: true, className: 'text-[#00ced1]' },
+                      { label: isAmharic ? 'የማስጠንቀቂያ ገደብ' : 'Reorder Level', value: `${item.reorderLevelQuantity || item.minReorderLevel || 0} ${item.unit || ''}`, mono: true },
+                      { label: isAmharic ? 'መጨረሻ የተሻሻለበት' : 'Last Updated', value: viewBalance.updatedAt ? new Date(viewBalance.updatedAt).toLocaleString() : '—', mono: true }
+                    ]
+                  }
+                ];
+              })()
+            : []
+        }
+      />
     </div>
   );
 }

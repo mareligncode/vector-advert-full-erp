@@ -18,10 +18,15 @@ import {
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import grvService from '../../services/grvService';
+import { DonutChart, GradientBarChart } from '../../components/common/DashboardCharts';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaserDashboard() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
+  const { user } = useAuth();
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -35,6 +40,11 @@ export default function PurchaserDashboard() {
 
   const [recentPOs, setRecentPOs] = useState([]);
   const [activePRsList, setActivePRsList] = useState([]);
+  const [chartData, setChartData] = useState({
+    poStatus: [],
+    pipeline: [],
+    payablesBySupplier: []
+  });
 
   const fetchData = async () => {
     try {
@@ -68,6 +78,41 @@ export default function PurchaserDashboard() {
 
       setRecentPOs(pos.slice(0, 5));
       setActivePRsList(prs.slice(0, 5));
+
+      // Compute chart datasets
+      const sentCount = pos.filter((p) => !p.status || p.status === 'sent' || p.status === 'issued' || p.status === 'open').length;
+      const partialCount = pos.filter((p) => p.status === 'partially_received').length;
+      const receivedCount = pos.filter((p) => p.status === 'fully_received' || p.status === 'closed').length;
+
+      const poStatus = [
+        { label: isAmharic ? 'ክፍት / የተላኩ' : 'Open / Sent', value: sentCount, color: '#00ced1' },
+        { label: isAmharic ? 'በከፊል የደረሱ' : 'Partial Delivery', value: partialCount, color: '#f59e0b' },
+        { label: isAmharic ? 'ሙሉ የደረሱ' : 'Fully Received', value: receivedCount, color: '#10b981' }
+      ];
+
+      const pipeline = [
+        { label: isAmharic ? 'PR' : 'Approved PRs', value: prs.length, color: '#38bdf8' },
+        { label: isAmharic ? 'ውድድር' : 'Comparisons', value: vpcs.length, color: '#a855f7' },
+        { label: isAmharic ? 'PO' : 'Open POs', value: pos.filter((p) => p.status !== 'closed' && p.status !== 'cancelled').length, color: '#00ced1' },
+        { label: isAmharic ? 'GRV' : 'Pending GRVs', value: grvs.length, color: '#10b981' }
+      ];
+
+      const supPayables = {};
+      credits.forEach((c) => {
+        const name = c.supplierId?.name || 'Supplier';
+        supPayables[name] = (supPayables[name] || 0) + Number(c.remainingBalance || c.totalAmount || 0);
+      });
+      const payablesColors = ['#f59e0b', '#00ced1', '#6366f1', '#ec4899', '#10b981'];
+      const payablesBySupplier = Object.entries(supPayables)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 5)
+        .map(([label, value], idx) => ({
+          label,
+          value: Math.round(value),
+          color: payablesColors[idx % payablesColors.length]
+        }));
+
+      setChartData({ poStatus, pipeline, payablesBySupplier });
     } catch (err) {
       console.error('Error fetching purchaser dashboard data:', err);
     } finally {
@@ -235,6 +280,34 @@ export default function PurchaserDashboard() {
             <div className="text-[10px] text-slate-500 mt-0.5">{isAmharic ? 'ፍተሻና የክምችት ዋጋ ማዘመን' : 'Physical inspection & MAC update'}</div>
           </div>
         </div>
+      </div>
+
+      {/* Visual Analytics Section (Role-Aware) */}
+      <div className={`grid grid-cols-1 ${canViewFinancials ? 'lg:grid-cols-3' : 'lg:grid-cols-2'} gap-5`}>
+        <DonutChart
+          title={isAmharic ? 'የግዥ ትዕዛዝ (PO) ሁኔታ' : 'Purchase Order Fulfillment'}
+          subtitle={isAmharic ? 'የትዕዛዞች አፈጻጸም ስርጭት' : 'Distribution of POs by delivery stage'}
+          centerLabel={isAmharic ? 'ትዕዛዞች' : 'Orders'}
+          data={chartData.poStatus}
+        />
+
+        <GradientBarChart
+          title={isAmharic ? 'የግዥ ሂደት ደረጃዎች' : 'Procurement Pipeline Funnel'}
+          subtitle={isAmharic ? 'ከጥያቄ እስከ ርክክብ ያሉ ንቁ ጉዳዮች' : 'Active volume across procurement stages'}
+          orientation="vertical"
+          data={chartData.pipeline}
+        />
+
+        {canViewFinancials && (
+          <GradientBarChart
+            title={isAmharic ? 'ያልተከፈለ የአቅራቢዎች ሂሳብ' : 'Top Vendor Payables'}
+            subtitle={isAmharic ? 'በአቅራቢዎች የተከፋፈለ ቀሪ ብድር (ETB)' : 'Outstanding credit balance by supplier'}
+            orientation="horizontal"
+            valueFormatter={(v) => `ETB ${Number(v).toLocaleString()}`}
+            data={chartData.payablesBySupplier}
+            emptyText={isAmharic ? 'ያልተከፈለ የአቅራቢ ሂሳብ የለም' : 'No outstanding supplier payables'}
+          />
+        )}
       </div>
 
       {/* Main Two-Column View */}
