@@ -21,7 +21,8 @@ import { employeeService, attendanceService, leaveService, payrollService } from
 import { DonutChart, GradientBarChart } from '../../components/common/DashboardCharts';
 
 export default function HRDashboard() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const [stats, setStats] = useState({
     totalEmployees: 0,
@@ -81,7 +82,16 @@ export default function HRDashboard() {
             resigned: '#64748b'
           };
           const donut = Object.entries(statusCounts).map(([k, v]) => ({
-            label: k.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+            label: isAmharic
+              ? {
+                  active: 'ንቁ (Active)',
+                  probation: 'የሙከራ ጊዜ',
+                  on_leave: 'በፈቃድ ላይ',
+                  suspended: 'የታገደ',
+                  terminated: 'የተሰናበተ',
+                  resigned: 'የለቀቀ'
+                }[k] || k.replace('_', ' ')
+              : k.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
             value: v,
             color: statusColors[k] || '#00ced1'
           }));
@@ -105,14 +115,14 @@ export default function HRDashboard() {
 
           setChartData({
             donut: [
-              { label: 'Remaining Days', value: annualRem, color: '#00ced1' },
-              { label: 'Used Days', value: annualUsed, color: '#f59e0b' }
+              { label: isAmharic ? 'ቀሪ ቀናት' : 'Remaining Days', value: annualRem, color: '#00ced1' },
+              { label: isAmharic ? 'ጥቅም ላይ የዋሉ' : 'Used Days', value: annualUsed, color: '#f59e0b' }
             ],
             bars: [
-              { label: 'Annual', value: annualTotal, color: '#00ced1' },
-              { label: 'Sick', value: Number(bal?.sickLeave?.entitled ?? 10), color: '#6366f1' },
-              { label: 'Marriage', value: Number(bal?.marriageLeave?.entitled ?? 3), color: '#10b981' },
-              { label: 'Maternity/Pat.', value: Number(bal?.paternityLeave?.entitled ?? 3), color: '#ec4899' }
+              { label: isAmharic ? 'ዓመታዊ ፈቃድ' : 'Annual', value: annualTotal, color: '#00ced1' },
+              { label: isAmharic ? 'የህመም ፈቃድ' : 'Sick', value: Number(bal?.sickLeave?.entitled ?? 10), color: '#6366f1' },
+              { label: isAmharic ? 'የጋብቻ ፈቃድ' : 'Marriage', value: Number(bal?.marriageLeave?.entitled ?? 3), color: '#10b981' },
+              { label: isAmharic ? 'የወሊድ / የአባትነት' : 'Maternity/Pat.', value: Number(bal?.paternityLeave?.entitled ?? 3), color: '#ec4899' }
             ]
           });
         }
@@ -132,7 +142,7 @@ export default function HRDashboard() {
     };
 
     fetchDashboardMetrics();
-  }, []);
+  }, [isAmharic, isManagement]);
 
   const quickModules = [
     {
@@ -269,17 +279,51 @@ export default function HRDashboard() {
       {/* Role-Based Visual Analytics */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <DonutChart
-          title={isManagement ? 'Workforce Status Distribution' : 'My Annual Leave Balance'}
-          subtitle={isManagement ? 'Employees grouped by employment status' : 'Remaining vs used annual leave days'}
-          centerLabel={isManagement ? 'Staff' : 'Days'}
+          title={
+            isManagement
+              ? isAmharic
+                ? 'የሰራተኞች ሁኔታ ስርጭት'
+                : 'Workforce Status Distribution'
+              : isAmharic
+              ? 'የእኔ ዓመታዊ የፈቃድ ቀሪ ሂሳብ'
+              : 'My Annual Leave Balance'
+          }
+          subtitle={
+            isManagement
+              ? isAmharic
+                ? 'በስራ ሁኔታ የተከፋፈሉ ሰራተኞች'
+                : 'Employees grouped by employment status'
+              : isAmharic
+              ? 'ቀሪ እና ጥቅም ላይ የዋሉ ዓመታዊ የፈቃድ ቀናት'
+              : 'Remaining vs used annual leave days'
+          }
+          centerLabel={isManagement ? (isAmharic ? 'ሰራተኞች' : 'Staff') : isAmharic ? 'ቀናት' : 'Days'}
           data={chartData.donut}
+          emptyText={isAmharic ? 'ምንም መረጃ የለም' : 'No data available'}
         />
 
         <GradientBarChart
-          title={isManagement ? 'Headcount by Department' : 'My Leave Entitlements (Days)'}
-          subtitle={isManagement ? 'Top departments by active staff count' : 'Statutory leave allocation overview'}
+          title={
+            isManagement
+              ? isAmharic
+                ? 'የሰራተኞች ብዛት በክፍል'
+                : 'Headcount by Department'
+              : isAmharic
+              ? 'የእኔ የፈቃድ መብቶች (ቀናት)'
+              : 'My Leave Entitlements (Days)'
+          }
+          subtitle={
+            isManagement
+              ? isAmharic
+                ? 'በየክፍሉ ያሉ ንቁ ሰራተኞች ብዛት'
+                : 'Top departments by active staff count'
+              : isAmharic
+              ? 'በሕግ የተደነገገው የፈቃድ ቀናት አጠቃላይ እይታ'
+              : 'Statutory leave allocation overview'
+          }
           orientation="horizontal"
           data={chartData.bars}
+          emptyText={isAmharic ? 'ምንም መረጃ የለም' : 'No data available'}
         />
       </div>
 

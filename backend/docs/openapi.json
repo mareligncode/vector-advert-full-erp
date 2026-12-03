@@ -823,7 +823,7 @@
             "properties": {
               "startTime": {
                 "type": "string",
-                "example": "13:30"
+                "example": "07:30"
               },
               "endTime": {
                 "type": "string",

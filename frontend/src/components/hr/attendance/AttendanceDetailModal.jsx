@@ -283,7 +283,7 @@ export default function AttendanceDetailModal({
                 <span className="w-2 h-2 rounded-full bg-teal-400" />
                 <span>{t('hrPages.attendance.afternoonDetails')}</span>
               </h5>
-              <span className="text-[11px] text-slate-400">13:30 – 17:30</span>
+              <span className="text-[11px] text-slate-400">07:30 – 17:30</span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

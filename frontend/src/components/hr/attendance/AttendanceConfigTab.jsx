@@ -30,8 +30,8 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
   const [morningStart, setMorningStart] = useState('08:30');
   const [morningEnd, setMorningEnd] = useState('12:30');
   const [lunchStart, setLunchStart] = useState('12:30');
-  const [lunchEnd, setLunchEnd] = useState('13:30');
-  const [afternoonStart, setAfternoonStart] = useState('13:30');
+  const [lunchEnd, setLunchEnd] = useState('07:30');
+  const [afternoonStart, setAfternoonStart] = useState('07:30');
   const [afternoonEnd, setAfternoonEnd] = useState('17:30');
 
   const [isSelfieRequired, setIsSelfieRequired] = useState(true);
@@ -68,8 +68,8 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
       setMorningStart(initialConfig.morningTime?.startTime || '08:30');
       setMorningEnd(initialConfig.morningTime?.endTime || '12:30');
       setLunchStart(initialConfig.lunchTime?.startTime || initialConfig.morningTime?.endTime || '12:30');
-      setLunchEnd(initialConfig.lunchTime?.endTime || initialConfig.afternoonTime?.startTime || '13:30');
-      setAfternoonStart(initialConfig.afternoonTime?.startTime || '13:30');
+      setLunchEnd(initialConfig.lunchTime?.endTime || initialConfig.afternoonTime?.startTime || '07:30');
+      setAfternoonStart(initialConfig.afternoonTime?.startTime || '07:30');
       setAfternoonEnd(initialConfig.afternoonTime?.endTime || '17:30');
 
       setIsSelfieRequired(initialConfig.isSelfieRequired ?? true);

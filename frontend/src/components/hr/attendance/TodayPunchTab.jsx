@@ -235,8 +235,8 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
   const activeCheckInTime = isAfternoonClockedIn
     ? afternoonCheck?.checkIn?.time
     : isMorningClockedIn
-    ? morningCheck?.checkIn?.time
-    : null;
+      ? morningCheck?.checkIn?.time
+      : null;
 
   const isMorningDone = Boolean(morningCheck?.checkIn?.time && morningCheck?.checkOut?.time);
   const isAfternoonDone = Boolean(afternoonCheck?.checkIn?.time && afternoonCheck?.checkOut?.time);
@@ -246,8 +246,8 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
   const morningStartTime = config?.morningTime?.startTime || '08:30';
   const morningEndTime = config?.morningTime?.endTime || '12:30';
   const lunchStartTime = config?.lunchTime?.startTime || config?.morningTime?.endTime || '12:30';
-  const lunchEndTime = config?.lunchTime?.endTime || config?.afternoonTime?.startTime || '13:30';
-  const afternoonStartTime = config?.afternoonTime?.startTime || '13:30';
+  const lunchEndTime = config?.lunchTime?.endTime || config?.afternoonTime?.startTime || '07:30';
+  const afternoonStartTime = config?.afternoonTime?.startTime || '07:30';
   const afternoonEndTime = config?.afternoonTime?.endTime || '17:30';
   const lateGrace = config?.lateAllowedMinutes ?? 15;
   const earlyGrace = config?.earlyLeaveAllowedMinutes ?? 15;
@@ -316,23 +316,21 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
 
       {/* PROMINENT LIVE CLOCK-IN / CLOCK-OUT HERO BANNER */}
       <div
-        className={`p-5 sm:p-6 rounded-3xl border shadow-md transition-all flex flex-col md:flex-row items-center justify-between gap-5 ${
-          isCurrentlyClockedIn
+        className={`p-5 sm:p-6 rounded-3xl border shadow-md transition-all flex flex-col md:flex-row items-center justify-between gap-5 ${isCurrentlyClockedIn
             ? 'bg-gradient-to-r from-emerald-50 via-white to-emerald-50/60 dark:from-emerald-950/30 dark:via-slate-900 dark:to-emerald-950/20 border-emerald-200 dark:border-emerald-500/40 text-slate-900 dark:text-white'
             : isAllDone
-            ? 'bg-gradient-to-r from-cyan-50 via-white to-slate-50 dark:from-cyan-950/30 dark:via-slate-900 dark:to-slate-900 border-cyan-200 dark:border-cyan-500/30 text-slate-900 dark:text-white'
-            : 'bg-white dark:bg-[#0e1626] border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-white'
-        }`}
+              ? 'bg-gradient-to-r from-cyan-50 via-white to-slate-50 dark:from-cyan-950/30 dark:via-slate-900 dark:to-slate-900 border-cyan-200 dark:border-cyan-500/30 text-slate-900 dark:text-white'
+              : 'bg-white dark:bg-[#0e1626] border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-white'
+          }`}
       >
         <div className="flex items-center gap-4 w-full md:w-auto">
           <div
-            className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-white font-bold shadow-inner ${
-              isCurrentlyClockedIn
+            className={`w-14 h-14 rounded-2xl flex items-center justify-center shrink-0 text-white font-bold shadow-inner ${isCurrentlyClockedIn
                 ? 'bg-emerald-500 shadow-emerald-500/30 animate-pulse'
                 : isAllDone
-                ? 'bg-[#00ced1]'
-                : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-            }`}
+                  ? 'bg-[#00ced1]'
+                  : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+              }`}
           >
             {isCurrentlyClockedIn ? (
               <Clock className="w-7 h-7" />
@@ -346,20 +344,19 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  isCurrentlyClockedIn
+                className={`w-2.5 h-2.5 rounded-full ${isCurrentlyClockedIn
                     ? 'bg-emerald-500 dark:bg-emerald-400 animate-ping'
                     : isAllDone
-                    ? 'bg-cyan-500 dark:bg-cyan-400'
-                    : 'bg-amber-400'
-                }`}
+                      ? 'bg-cyan-500 dark:bg-cyan-400'
+                      : 'bg-amber-400'
+                  }`}
               />
               <h3 className="text-base sm:text-lg font-black tracking-tight text-slate-900 dark:text-white">
                 {isCurrentlyClockedIn
                   ? t('hrPages.attendance.currentlyClockedIn')
                   : isAllDone
-                  ? t('hrPages.attendance.allShiftsDone')
-                  : 'Ready to Record Attendance'}
+                    ? t('hrPages.attendance.allShiftsDone')
+                    : 'Ready to Record Attendance'}
               </h3>
             </div>
 
@@ -464,11 +461,10 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
           <div className="flex items-start justify-between gap-4">
             <div className="flex items-center gap-3">
               <div
-                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-                  proximityInfo.isInside
+                className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${proximityInfo.isInside
                     ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                     : 'bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-800'
-                }`}
+                  }`}
               >
                 <MapPin className="w-6 h-6" />
               </div>
@@ -479,11 +475,10 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                   </h3>
                   {proximityInfo.nearestOffice && (
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
-                        proximityInfo.isInside
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${proximityInfo.isInside
                           ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                           : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 border-rose-200 dark:border-rose-900'
-                      }`}
+                        }`}
                     >
                       {proximityInfo.isInside ? 'Within Perimeter' : 'Outside Office'}
                     </span>
@@ -497,17 +492,17 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                         {proximityInfo.nearestOffice
                           ? proximityInfo.isInside
                             ? t('hrPages.attendance.withinOfficeRadius', {
-                                meters: proximityInfo.distance,
-                                office: proximityInfo.nearestOffice.officeName
-                              })
+                              meters: proximityInfo.distance,
+                              office: proximityInfo.nearestOffice.officeName
+                            })
                             : t('hrPages.attendance.outsideOfficeRadius', {
-                                meters: proximityInfo.distance,
-                                allowed: proximityInfo.allowedRadius
-                              })
+                              meters: proximityInfo.distance,
+                              allowed: proximityInfo.allowedRadius
+                            })
                           : t('hrPages.attendance.acquired', {
-                              lat: geoCoords.lat.toFixed(5),
-                              long: geoCoords.long.toFixed(5)
-                            })}
+                            lat: geoCoords.lat.toFixed(5),
+                            long: geoCoords.long.toFixed(5)
+                          })}
                       </span>
                       {geoAccuracy && (
                         <span className="ml-1 text-[11px] text-slate-400 font-mono">
@@ -617,33 +612,30 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
             <button
               type="button"
               onClick={() => setShiftMode('auto')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                shiftMode === 'auto'
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${shiftMode === 'auto'
                   ? 'bg-white dark:bg-[#0e1626] text-[#00ced1] shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
+                }`}
             >
               Auto ({effectiveShift})
             </button>
             <button
               type="button"
               onClick={() => setShiftMode('morning')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                shiftMode === 'morning'
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${shiftMode === 'morning'
                   ? 'bg-white dark:bg-[#0e1626] text-[#00ced1] shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
+                }`}
             >
               {t('hrPages.attendance.morningShift')}
             </button>
             <button
               type="button"
               onClick={() => setShiftMode('afternoon')}
-              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                shiftMode === 'afternoon'
+              className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${shiftMode === 'afternoon'
                   ? 'bg-white dark:bg-[#0e1626] text-[#00ced1] shadow-xs'
                   : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
-              }`}
+                }`}
             >
               {t('hrPages.attendance.afternoonShift')}
             </button>
@@ -768,18 +760,16 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Morning Shift Card */}
         <div
-          className={`p-6 rounded-3xl bg-white dark:bg-[#0e1626] border shadow-xs flex flex-col justify-between space-y-5 transition-all ${
-            isMorningClockedIn
+          className={`p-6 rounded-3xl bg-white dark:bg-[#0e1626] border shadow-xs flex flex-col justify-between space-y-5 transition-all ${isMorningClockedIn
               ? 'border-emerald-500/60 ring-2 ring-emerald-500/20'
               : 'border-slate-200/90 dark:border-slate-800'
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  isMorningClockedIn ? 'bg-emerald-500 animate-ping' : 'bg-[#00ced1]'
-                }`}
+                className={`w-2.5 h-2.5 rounded-full ${isMorningClockedIn ? 'bg-emerald-500 animate-ping' : 'bg-[#00ced1]'
+                  }`}
               />
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
                 {t('hrPages.attendance.morningShift')}
@@ -840,8 +830,8 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                   {morningCheck?.checkOut?.time
                     ? `Recorded at ${new Date(morningCheck.checkOut.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                     : isMorningClockedIn
-                    ? 'Awaiting your check-out'
-                    : 'Midday departure'}
+                      ? 'Awaiting your check-out'
+                      : 'Midday departure'}
                 </p>
               </div>
 
@@ -862,19 +852,18 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                 type="button"
                 onClick={() => handlePunch('check-out', 'morning')}
                 disabled={punching || !morningCheck?.checkIn?.time}
-                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 ${
-                  isMorningClockedIn
+                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 ${isMorningClockedIn
                     ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 <LogOut className="w-4 h-4" />
                 <span>
                   {punching
                     ? t('hrPages.attendance.recording')
                     : isMorningClockedIn
-                    ? 'Clock Out Morning Shift'
-                    : t('hrPages.attendance.punchOut')}
+                      ? 'Clock Out Morning Shift'
+                      : t('hrPages.attendance.punchOut')}
                 </span>
               </button>
             )}
@@ -883,25 +872,23 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
 
         {/* Afternoon Shift Card */}
         <div
-          className={`p-6 rounded-3xl bg-white dark:bg-[#0e1626] border shadow-xs flex flex-col justify-between space-y-5 transition-all ${
-            isAfternoonClockedIn
+          className={`p-6 rounded-3xl bg-white dark:bg-[#0e1626] border shadow-xs flex flex-col justify-between space-y-5 transition-all ${isAfternoonClockedIn
               ? 'border-emerald-500/60 ring-2 ring-emerald-500/20'
               : 'border-slate-200/90 dark:border-slate-800'
-          }`}
+            }`}
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  isAfternoonClockedIn ? 'bg-emerald-500 animate-ping' : 'bg-teal-400'
-                }`}
+                className={`w-2.5 h-2.5 rounded-full ${isAfternoonClockedIn ? 'bg-emerald-500 animate-ping' : 'bg-teal-400'
+                  }`}
               />
               <h3 className="font-bold text-slate-900 dark:text-white text-base">
                 {t('hrPages.attendance.afternoonShift')}
               </h3>
             </div>
             <span className="text-xs font-mono font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-md">
-              {config?.afternoonTime?.startTime || '13:30'} – {config?.afternoonTime?.endTime || '17:30'}
+              {config?.afternoonTime?.startTime || '07:30'} – {config?.afternoonTime?.endTime || '17:30'}
             </span>
           </div>
 
@@ -955,8 +942,8 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                   {afternoonCheck?.checkOut?.time
                     ? `Recorded at ${new Date(afternoonCheck.checkOut.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
                     : isAfternoonClockedIn
-                    ? 'Awaiting your end-of-day check-out'
-                    : 'End of work day'}
+                      ? 'Awaiting your end-of-day check-out'
+                      : 'End of work day'}
                 </p>
               </div>
 
@@ -977,19 +964,18 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
                 type="button"
                 onClick={() => handlePunch('check-out', 'afternoon')}
                 disabled={punching || !afternoonCheck?.checkIn?.time}
-                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 ${
-                  isAfternoonClockedIn
+                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer disabled:opacity-40 ${isAfternoonClockedIn
                     ? 'bg-rose-600 hover:bg-rose-700 text-white shadow-md'
                     : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
-                }`}
+                  }`}
               >
                 <LogOut className="w-4 h-4" />
                 <span>
                   {punching
                     ? t('hrPages.attendance.recording')
                     : isAfternoonClockedIn
-                    ? 'Clock Out Afternoon Shift'
-                    : t('hrPages.attendance.punchOut')}
+                      ? 'Clock Out Afternoon Shift'
+                      : t('hrPages.attendance.punchOut')}
                 </span>
               </button>
             )}

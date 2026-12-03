@@ -386,7 +386,7 @@ export const components = {
         afternoonTime: {
           type: 'object',
           properties: {
-            startTime: { type: 'string', example: '13:30' },
+            startTime: { type: 'string', example: '07:30' },
             endTime: { type: 'string', example: '17:30' }
           }
         },
