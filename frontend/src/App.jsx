@@ -80,6 +80,7 @@ import PurchaserAuctionList from './pages/purchaser/PurchaserAuctionList';
 import SupplierCreditList from './pages/purchaser/SupplierCreditList';
 import CreditManagementList from './pages/purchaser/CreditManagementList';
 import TransportCostList from './pages/purchaser/TransportCostList';
+import SettingsPage from './pages/SettingsPage';
 
 function StoreIndexRoute() {
   const { user } = useAuth();
@@ -439,13 +440,24 @@ export default function App() {
                       <Route path="transport-costs" element={<TransportCostList />} />
                     </Route>
 
+                    {/* Global Settings Route (All Actors) */}
+                    <Route
+                      path="/settings"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.settings}>
+                          <SettingsPage />
+                        </ProtectedRoute>
+                      }
+                    />
+
                     {/* Protected ERP Modules Routes (Remaining in development) */}
                     {ERP_MODULES.filter(
                       (m) =>
                         m.path !== '/hr' &&
                         m.path !== '/front-desk' &&
                         m.path !== '/store' &&
-                        m.path !== '/purchaser'
+                        m.path !== '/purchaser' &&
+                        m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>
                         <Route

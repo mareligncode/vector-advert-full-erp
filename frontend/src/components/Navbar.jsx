@@ -3,7 +3,6 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   LogOut,
-  Users,
   Shield,
   UserPlus,
   Menu,
@@ -14,8 +13,6 @@ import {
   Bell
 } from 'lucide-react';
 import VectorLogo from './VectorLogo';
-import ThemeToggle from './ThemeToggle';
-import LanguageToggle from './LanguageToggle';
 import NotificationTestModal from './NotificationTestModal';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
@@ -87,11 +84,8 @@ export default function Navbar() {
 
         {/* Desktop Controls (md and up) */}
         <div className="hidden md:flex items-center gap-3 shrink-0">
-          <LanguageToggle />
-          <ThemeToggle variant="compact" />
-
           {isAuthenticated ? (
-            <div className="flex items-center gap-3 pl-3 border-l border-slate-200 dark:border-slate-800">
+            <div className="flex items-center gap-3">
               {/* Notification Bell (Telegram Notification Tester) */}
               <button
                 type="button"
@@ -102,16 +96,6 @@ export default function Navbar() {
               >
                 <Bell className="w-4 h-4 text-[#00ced1]" />
               </button>
-
-              {/* HR Portal Shortcut */}
-              <Link
-                to="/hr"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition-all cursor-pointer whitespace-nowrap"
-                title={t('nav.hrPortalTooltip')}
-              >
-                <Users className="w-3.5 h-3.5 text-[#00ced1]" />
-                <span>{t('nav.hrPortal')}</span>
-              </Link>
 
               {/* Executive / HR Staff Registration Shortcut */}
               {isAuthorizedToRegister && (
@@ -172,7 +156,6 @@ export default function Navbar() {
               <Bell className="w-4 h-4 text-[#00ced1]" />
             </button>
           )}
-          <ThemeToggle variant="compact" />
 
           {/* Hamburger Toggle Button */}
           <button
@@ -248,15 +231,6 @@ export default function Navbar() {
                     <span>{t('nav.dashboard')}</span>
                   </Link>
 
-                  <Link
-                    to="/hr"
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800/60 hover:text-[#00ced1] transition-colors"
-                  >
-                    <Users className="w-4 h-4 text-[#00ced1]" />
-                    <span>{t('nav.hrPortal')}</span>
-                  </Link>
-
                   {isAuthorizedToRegister && (
                     <Link
                       to="/register"
@@ -270,8 +244,7 @@ export default function Navbar() {
                   )}
                 </div>
 
-                <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
-                  <LanguageToggle />
+                <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end">
                   <button
                     onClick={handleLogout}
                     type="button"
@@ -292,9 +265,6 @@ export default function Navbar() {
                 >
                   <span style={{ color: '#020617' }}>{t('nav.login')}</span>
                 </Link>
-                <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex justify-center">
-                  <LanguageToggle />
-                </div>
               </div>
             )}
           </div>

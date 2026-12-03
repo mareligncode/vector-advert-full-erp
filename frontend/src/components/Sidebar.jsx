@@ -176,7 +176,7 @@ export const ERP_MODULES = [
     func: 'System preferences & configuration',
     path: '/settings',
     icon: Settings,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.settings
   }
 ];

@@ -207,14 +207,7 @@ export const MODULE_ALLOWED_ROLES = {
     'departmenthead'
   ],
   communication: ALL_ROLES,
-  settings: [
-    ROLES.CEO,
-    ROLES.CAO,
-    ROLES.COO,
-    ROLES.HR_MANAGER,
-    'superadmin',
-    'manager'
-  ]
+  settings: ALL_ROLES
 };
 
 /**
