@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next';
 import {
   LogOut,
   Shield,
-  UserPlus,
   Menu,
   X,
   LayoutDashboard,
@@ -16,7 +15,6 @@ import VectorLogo from './VectorLogo';
 import NotificationTestModal from './NotificationTestModal';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
-import { CAN_REGISTER_ROLES, hasAnyRole } from '../utils/rbac';
 
 export default function Navbar() {
   const { t } = useTranslation();
@@ -47,8 +45,6 @@ export default function Navbar() {
     logout();
     navigate('/login');
   };
-
-  const isAuthorizedToRegister = hasAnyRole(user, CAN_REGISTER_ROLES);
 
   return (
     <>
@@ -96,19 +92,6 @@ export default function Navbar() {
               >
                 <Bell className="w-4 h-4 text-[#00ced1]" />
               </button>
-
-              {/* Executive / HR Staff Registration Shortcut */}
-              {isAuthorizedToRegister && (
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold shadow-sm shadow-[#00ced1]/30 hover:brightness-95 transition-all cursor-pointer whitespace-nowrap"
-                  style={{ backgroundColor: '#00ced1', color: '#020617' }}
-                  title={t('nav.registerStaffTooltip')}
-                >
-                  <UserPlus className="w-3.5 h-3.5" style={{ color: '#020617' }} />
-                  <span style={{ color: '#020617' }}>{t('nav.registerStaff')}</span>
-                </Link>
-              )}
 
               <div className="flex flex-col text-right">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[150px]">
@@ -230,18 +213,6 @@ export default function Navbar() {
                     <LayoutDashboard className="w-4 h-4 text-[#00ced1]" />
                     <span>{t('nav.dashboard')}</span>
                   </Link>
-
-                  {isAuthorizedToRegister && (
-                    <Link
-                      to="/register"
-                      onClick={() => setMobileMenuOpen(false)}
-                      className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all"
-                      style={{ backgroundColor: '#00ced1', color: '#020617' }}
-                    >
-                      <UserPlus className="w-4 h-4" style={{ color: '#020617' }} />
-                      <span style={{ color: '#020617' }}>{t('nav.registerStaff')}</span>
-                    </Link>
-                  )}
                 </div>
 
                 <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-end">
