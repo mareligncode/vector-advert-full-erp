@@ -74,12 +74,12 @@ export default function HRDashboard() {
           });
 
           const statusColors = {
-            active: '#10b981',
-            probation: '#f59e0b',
-            on_leave: '#38bdf8',
-            suspended: '#f43f5e',
-            terminated: '#94a3b8',
-            resigned: '#64748b'
+            active: '#22c55e',
+            probation: '#eab308',
+            on_leave: '#3b82f6',
+            suspended: '#ef4444',
+            terminated: '#a855f7',
+            resigned: '#f97316'
           };
           const donut = Object.entries(statusCounts).map(([k, v]) => ({
             label: isAmharic
@@ -96,7 +96,7 @@ export default function HRDashboard() {
             color: statusColors[k] || '#00ced1'
           }));
 
-          const barColors = ['#00ced1', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+          const barColors = ['#ef4444', '#22c55e', '#3b82f6', '#eab308', '#a855f7', '#f97316'];
           const bars = Object.entries(deptCounts)
             .sort((a, b) => b[1] - a[1])
             .slice(0, 6)
@@ -115,14 +115,14 @@ export default function HRDashboard() {
 
           setChartData({
             donut: [
-              { label: isAmharic ? 'ቀሪ ቀናት' : 'Remaining Days', value: annualRem, color: '#00ced1' },
-              { label: isAmharic ? 'ጥቅም ላይ የዋሉ' : 'Used Days', value: annualUsed, color: '#f59e0b' }
+              { label: isAmharic ? 'ቀሪ ቀናት' : 'Remaining Days', value: annualRem, color: '#22c55e' },
+              { label: isAmharic ? 'ጥቅም ላይ የዋሉ' : 'Used Days', value: annualUsed, color: '#ef4444' }
             ],
             bars: [
-              { label: isAmharic ? 'ዓመታዊ ፈቃድ' : 'Annual', value: annualTotal, color: '#00ced1' },
-              { label: isAmharic ? 'የህመም ፈቃድ' : 'Sick', value: Number(bal?.sickLeave?.entitled ?? 10), color: '#6366f1' },
-              { label: isAmharic ? 'የጋብቻ ፈቃድ' : 'Marriage', value: Number(bal?.marriageLeave?.entitled ?? 3), color: '#10b981' },
-              { label: isAmharic ? 'የወሊድ / የአባትነት' : 'Maternity/Pat.', value: Number(bal?.paternityLeave?.entitled ?? 3), color: '#ec4899' }
+              { label: isAmharic ? 'ዓመታዊ ፈቃድ' : 'Annual', value: annualTotal, color: '#3b82f6' },
+              { label: isAmharic ? 'የህመም ፈቃድ' : 'Sick', value: Number(bal?.sickLeave?.entitled ?? 10), color: '#ef4444' },
+              { label: isAmharic ? 'የጋብቻ ፈቃድ' : 'Marriage', value: Number(bal?.marriageLeave?.entitled ?? 3), color: '#22c55e' },
+              { label: isAmharic ? 'የወሊድ / የአባትነት' : 'Maternity/Pat.', value: Number(bal?.paternityLeave?.entitled ?? 3), color: '#eab308' }
             ]
           });
         }

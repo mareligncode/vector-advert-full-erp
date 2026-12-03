@@ -85,16 +85,16 @@ export default function PurchaserDashboard() {
       const receivedCount = pos.filter((p) => p.status === 'fully_received' || p.status === 'closed').length;
 
       const poStatus = [
-        { label: isAmharic ? 'ክፍት / የተላኩ' : 'Open / Sent', value: sentCount, color: '#00ced1' },
-        { label: isAmharic ? 'በከፊል የደረሱ' : 'Partial Delivery', value: partialCount, color: '#f59e0b' },
-        { label: isAmharic ? 'ሙሉ የደረሱ' : 'Fully Received', value: receivedCount, color: '#10b981' }
+        { label: isAmharic ? 'ክፍት / የተላኩ' : 'Open / Sent', value: sentCount, color: '#3b82f6' },
+        { label: isAmharic ? 'በከፊል የደረሱ' : 'Partial Delivery', value: partialCount, color: '#eab308' },
+        { label: isAmharic ? 'ሙሉ የደረሱ' : 'Fully Received', value: receivedCount, color: '#22c55e' }
       ];
 
       const pipeline = [
-        { label: isAmharic ? 'PR' : 'Approved PRs', value: prs.length, color: '#38bdf8' },
-        { label: isAmharic ? 'ውድድር' : 'Comparisons', value: vpcs.length, color: '#a855f7' },
-        { label: isAmharic ? 'PO' : 'Open POs', value: pos.filter((p) => p.status !== 'closed' && p.status !== 'cancelled').length, color: '#00ced1' },
-        { label: isAmharic ? 'GRV' : 'Pending GRVs', value: grvs.length, color: '#10b981' }
+        { label: isAmharic ? 'PR' : 'Approved PRs', value: prs.length, color: '#3b82f6' },
+        { label: isAmharic ? 'ውድድር' : 'Comparisons', value: vpcs.length, color: '#eab308' },
+        { label: isAmharic ? 'PO' : 'Open POs', value: pos.filter((p) => p.status !== 'closed' && p.status !== 'cancelled').length, color: '#ef4444' },
+        { label: isAmharic ? 'GRV' : 'Pending GRVs', value: grvs.length, color: '#22c55e' }
       ];
 
       const supPayables = {};
@@ -102,7 +102,7 @@ export default function PurchaserDashboard() {
         const name = c.supplierId?.name || 'Supplier';
         supPayables[name] = (supPayables[name] || 0) + Number(c.remainingBalance || c.totalAmount || 0);
       });
-      const payablesColors = ['#f59e0b', '#00ced1', '#6366f1', '#ec4899', '#10b981'];
+      const payablesColors = ['#ef4444', '#22c55e', '#3b82f6', '#eab308', '#a855f7'];
       const payablesBySupplier = Object.entries(supPayables)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 5)

@@ -70,7 +70,7 @@ export default function Dashboard() {
         tasks.push(
           employeeService.getEmployees({ limit: 1 }).then((res) => {
             const total = res?.pagination?.total || res?.data?.length || 0;
-            metrics.push({ label: isAmharic ? 'ሰራተኞች' : 'Employees', value: total, color: '#6366f1' });
+            metrics.push({ label: isAmharic ? 'ሰራተኞች' : 'Employees', value: total, color: '#3b82f6' });
           }).catch(() => {})
         );
       }
@@ -79,10 +79,10 @@ export default function Dashboard() {
         tasks.push(
           inventoryService.getStockItems({ limit: 1 }).then((res) => {
             const total = res?.total || res?.data?.length || 0;
-            metrics.push({ label: isAmharic ? 'የመጋዘን ዕቃዎች' : 'Stock Items', value: total, color: '#00ced1' });
+            metrics.push({ label: isAmharic ? 'የመጋዘን ዕቃዎች' : 'Stock Items', value: total, color: '#22c55e' });
           }).catch(() => {}),
           grvService.getGRVs({ status: 'pending_store_acceptance' }).then((res) => {
-            metrics.push({ label: isAmharic ? 'የሚጠበቁ GRV' : 'Pending GRVs', value: (res?.data || []).length, color: '#10b981' });
+            metrics.push({ label: isAmharic ? 'የሚጠበቁ GRV' : 'Pending GRVs', value: (res?.data || []).length, color: '#eab308' });
           }).catch(() => {})
         );
       }
@@ -91,10 +91,10 @@ export default function Dashboard() {
         tasks.push(
           procurementService.getPurchaseOrders({ limit: 50 }).then((res) => {
             const open = (res?.data || []).filter((p) => p.status !== 'closed' && p.status !== 'cancelled').length;
-            metrics.push({ label: isAmharic ? 'ክፍት POዎች' : 'Open POs', value: open, color: '#f59e0b' });
+            metrics.push({ label: isAmharic ? 'ክፍት POዎች' : 'Open POs', value: open, color: '#ef4444' });
           }).catch(() => {}),
           procurementService.getPurchaseRequests({ approvalStatus: 'approved' }).then((res) => {
-            metrics.push({ label: isAmharic ? 'የፀደቁ PRዎች' : 'Approved PRs', value: (res?.data || []).length, color: '#38bdf8' });
+            metrics.push({ label: isAmharic ? 'የፀደቁ PRዎች' : 'Approved PRs', value: (res?.data || []).length, color: '#a855f7' });
           }).catch(() => {})
         );
       }
@@ -102,10 +102,10 @@ export default function Dashboard() {
       if (isFrontDesk) {
         tasks.push(
           leadService.getLeads({ limit: 50 }).then((res) => {
-            metrics.push({ label: isAmharic ? 'ንቁ Leads' : 'Active Leads', value: (res?.data || []).length, color: '#ec4899' });
+            metrics.push({ label: isAmharic ? 'ንቁ Leads' : 'Active Leads', value: (res?.data || []).length, color: '#f97316' });
           }).catch(() => {}),
           clientOrderService.getClientOrders({ limit: 50 }).then((res) => {
-            metrics.push({ label: isAmharic ? 'የደንበኛ ትዕዛዞች' : 'Client Orders', value: (res?.data || []).length, color: '#8b5cf6' });
+            metrics.push({ label: isAmharic ? 'የደንበኛ ትዕዛዞች' : 'Client Orders', value: (res?.data || []).length, color: '#ec4899' });
           }).catch(() => {})
         );
       }
@@ -113,11 +113,11 @@ export default function Dashboard() {
       // Self-service metrics available to all authenticated roles
       tasks.push(
         storeRequestService.getStaffRequests({ limit: 50 }).then((res) => {
-          metrics.push({ label: isAmharic ? 'መጠየቂያዎች' : 'Requisitions', value: (res?.data || []).length, color: '#14b8a6' });
+          metrics.push({ label: isAmharic ? 'መጠየቂያዎች' : 'Requisitions', value: (res?.data || []).length, color: '#ef4444' });
         }).catch(() => {}),
         leaveService.getMyBalance().then((res) => {
           const rem = Number(res?.data?.annualLeave?.remaining ?? res?.data?.annual?.remaining ?? 16);
-          metrics.push({ label: isAmharic ? 'ቀሪ የፈቃድ ቀናት' : 'Leave Days Left', value: rem, color: '#3b82f6' });
+          metrics.push({ label: isAmharic ? 'ቀሪ የፈቃድ ቀናት' : 'Leave Days Left', value: rem, color: '#22c55e' });
         }).catch(() => {})
       );
 

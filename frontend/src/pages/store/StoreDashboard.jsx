@@ -122,12 +122,12 @@ export default function StoreDashboard() {
 
       const lowOnlyCount = Math.max(lowStock.length - depletedCount, 0);
       const stockHealth = [
-        { label: isAmharic ? 'በቂ ክምችት' : 'Healthy Stock', value: healthyCount, color: '#10b981' },
-        { label: isAmharic ? 'ዝቅተኛ ክምችት' : 'Low Stock', value: lowOnlyCount, color: '#f59e0b' },
-        { label: isAmharic ? 'ያለቀ ክምችት' : 'Out of Stock', value: depletedCount, color: '#f43f5e' }
+        { label: isAmharic ? 'በቂ ክምችት' : 'Healthy Stock', value: healthyCount, color: '#22c55e' },
+        { label: isAmharic ? 'ዝቅተኛ ክምችት' : 'Low Stock', value: lowOnlyCount, color: '#eab308' },
+        { label: isAmharic ? 'ያለቀ ክምችት' : 'Out of Stock', value: depletedCount, color: '#ef4444' }
       ];
 
-      const catColors = ['#00ced1', '#6366f1', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+      const catColors = ['#ef4444', '#22c55e', '#3b82f6', '#eab308', '#a855f7', '#f97316'];
       const categoryBreakdown = Object.entries(categoryTotals)
         .sort((a, b) => b[1] - a[1])
         .slice(0, 6)
