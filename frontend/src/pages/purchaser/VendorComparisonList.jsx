@@ -121,6 +121,16 @@ export default function VendorComparisonList() {
     }));
   };
 
+  const handleRemoveQuoteRow = (idx) => {
+    setFormData((prev) => {
+      if (prev.quotes.length <= 2) return prev;
+      return {
+        ...prev,
+        quotes: prev.quotes.filter((_, i) => i !== idx)
+      };
+    });
+  };
+
   const handleQuoteChange = (idx, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.quotes];
@@ -142,10 +152,16 @@ export default function VendorComparisonList() {
         return;
       }
 
+      const formattedQuotes = validQuotes.map((q) => ({
+        ...q,
+        totalAmount: Number(q.quotedTotal) || 0
+      }));
+
       await procurementService.createVendorPriceComparison({
         ...formData,
-        quotes: validQuotes,
-        suppliers: validQuotes.map((q) => q.supplierId)
+        selectedSupplierId: formData.selectedSupplierId || null,
+        quotes: formattedQuotes,
+        suppliers: formattedQuotes.map((q) => q.supplierId)
       });
 
       setSuccessMsg('Vendor quotation comparison sheet registered!');
@@ -387,7 +403,18 @@ export default function VendorComparisonList() {
                     key={idx}
                     className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2.5"
                   >
-                    <div className="font-bold text-slate-700 dark:text-slate-300">Vendor Proforma #{idx + 1}</div>
+                    <div className="flex items-center justify-between">
+                      <div className="font-bold text-slate-700 dark:text-slate-300">Vendor Proforma #{idx + 1}</div>
+                      {formData.quotes.length > 2 && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveQuoteRow(idx)}
+                          className="text-[11px] font-semibold text-rose-500 hover:text-rose-400 cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-slate-500 mb-0.5">Supplier</label>

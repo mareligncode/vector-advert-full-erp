@@ -5,7 +5,7 @@ const purchaseOrderItemSchema = new mongoose.Schema(
   {
     purchaseRequestItemId: {
       type: mongoose.Schema.Types.ObjectId,
-      required: true
+      default: null
     },
     stockItemId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -131,7 +131,7 @@ const purchaseOrderSchema = new mongoose.Schema(
     purchaseRequestId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'PurchaseRequest',
-      required: true,
+      default: null,
       index: true
     },
     comparisonId: {

@@ -19,7 +19,6 @@ import { hasAnyRole } from '../../utils/rbac';
 export const PURCHASER_NAV_ITEMS = [
   { key: 'overview', to: '/purchaser', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard },
   { key: 'requests', to: '/purchaser/requests', label: 'Purchase Requests (PR)', amLabel: 'የግዥ ጥያቄዎች (PR)', icon: FileCheck2 },
-  { key: 'assignments', to: '/purchaser/assignments', label: 'Buyer Assignments', amLabel: 'የገዢዎች ምደባ', icon: UserCheck },
   { key: 'comparisons', to: '/purchaser/comparisons', label: 'Quotation Comparisons', amLabel: 'የዋጋ ማወዳደሪያ (Proforma)', icon: Scale },
   { key: 'orders', to: '/purchaser/orders', label: 'Purchase Orders (PO)', amLabel: 'የግዥ ትዕዛዞች (PO)', icon: ShoppingBag },
   { key: 'grv', to: '/purchaser/grv', label: 'Receive Delivery (GRV)', amLabel: 'ገቢ እቃ ቫውቸር (GRV)', icon: Truck },

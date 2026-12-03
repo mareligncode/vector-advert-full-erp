@@ -41,7 +41,19 @@ const bidSchema = new mongoose.Schema(
     supplierId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Supplier',
-      required: true
+      default: null
+    },
+    supplierName: {
+      type: String,
+      trim: true
+    },
+    supplierEmail: {
+      type: String,
+      trim: true
+    },
+    supplierPhone: {
+      type: String,
+      trim: true
     },
     bidNumber: {
       type: String,
@@ -100,6 +112,10 @@ const auctionItemSchema = new mongoose.Schema(
       type: String,
       trim: true
     },
+    estimatedBudget: {
+      type: Number,
+      default: 0
+    },
     quantity: {
       type: Number,
       required: true
@@ -149,7 +165,7 @@ const purchaserAuctionSchema = new mongoose.Schema(
     purchaseRequestId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'PurchaseRequest',
-      required: true
+      default: null
     },
     auctionTitle: {
       type: String,
@@ -159,6 +175,10 @@ const purchaserAuctionSchema = new mongoose.Schema(
     description: {
       type: String,
       trim: true
+    },
+    estimatedBudget: {
+      type: Number,
+      default: 0
     },
     startDate: {
       type: Date,

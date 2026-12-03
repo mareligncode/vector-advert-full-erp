@@ -6,6 +6,7 @@ import {
   Filter,
   RefreshCw,
   CheckCircle2,
+  AlertCircle,
   AlertTriangle,
   XCircle,
   FileText,
@@ -38,6 +39,12 @@ export default function StoreGRVAcceptanceList() {
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('');
   const [inspectModalOpen, setInspectModalOpen] = useState(false);
+  const [rejectModal, setRejectModal] = useState({
+    isOpen: false,
+    grvId: null,
+    grvCode: '',
+    reason: ''
+  });
   const [selectedGrv, setSelectedGrv] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -130,13 +137,24 @@ export default function StoreGRVAcceptanceList() {
     }
   };
 
-  const handleRejectGRV = async (grvId) => {
-    const reason = prompt('Please enter rejection remarks / grounds for rejection:');
+  const openRejectModal = (grv) => {
+    setRejectModal({
+      isOpen: true,
+      grvId: grv._id,
+      grvCode: grv.grvCode,
+      reason: ''
+    });
+  };
+
+  const handleRejectSubmit = async (e) => {
+    e.preventDefault();
+    const reason = rejectModal.reason.trim();
     if (!reason) return;
     try {
       setSaving(true);
-      await grvService.rejectGRVByStoreKeeper(grvId, { rejectionReason: reason });
+      await grvService.rejectGRVByStoreKeeper(rejectModal.grvId, { rejectionReason: reason });
       setSuccessMsg('GRV rejected.');
+      setRejectModal({ isOpen: false, grvId: null, grvCode: '', reason: '' });
       fetchGrvs();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to reject GRV');
@@ -294,14 +312,18 @@ export default function StoreGRVAcceptanceList() {
                       <td className="py-3.5">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                            isPending
-                              ? 'bg-amber-500/15 text-amber-500'
-                              : isAccepted
+                            ['accepted', 'fully_accepted'].includes(grv.status)
                               ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'bg-rose-500/15 text-rose-400'
+                              : grv.status === 'partially_accepted'
+                              ? 'bg-sky-500/15 text-sky-400'
+                              : isPending
+                              ? 'bg-amber-500/15 text-amber-500'
+                              : ['rejected', 'cancelled'].includes(grv.status)
+                              ? 'bg-rose-500/15 text-rose-400'
+                              : 'bg-slate-500/15 text-slate-400'
                           }`}
                         >
-                          {grv.status?.replace('_', ' ')}
+                          {grv.status?.replace(/_/g, ' ')}
                         </span>
                       </td>
 
@@ -335,7 +357,7 @@ export default function StoreGRVAcceptanceList() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleRejectGRV(grv._id)}
+                                onClick={() => openRejectModal(grv)}
                                 className="px-2.5 py-1.5 rounded-lg bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 font-bold text-xs cursor-pointer"
                               >
                                 {isAmharic ? 'ውድቅ አድርግ' : 'Reject'}
@@ -520,6 +542,58 @@ export default function StoreGRVAcceptanceList() {
           </div>
         </div>
       )}
+      {/* Reject GRV Modal */}
+      {rejectModal.isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+                {isAmharic ? 'GRV ውድቅ ማድረጊያ' : `Reject GRV ${rejectModal.grvCode}`}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setRejectModal({ isOpen: false, grvId: null, grvCode: '', reason: '' })}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleRejectSubmit} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5">
+                  {isAmharic ? 'የውድቅ ማድረጊያ ምክንያት' : 'Please enter rejection remarks / grounds for rejection:'}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  autoFocus
+                  value={rejectModal.reason}
+                  onChange={(e) => setRejectModal((prev) => ({ ...prev, reason: e.target.value }))}
+                  placeholder={isAmharic ? 'ምክንያቱን እዚህ ይጻፉ...' : 'Enter rejection remarks...'}
+                  className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#070b14] border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectModal({ isOpen: false, grvId: null, grvCode: '', reason: '' })}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-sm cursor-pointer"
+                >
+                  {isAmharic ? 'ተወው' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !rejectModal.reason.trim()}
+                  className="px-5 py-2 rounded-xl bg-rose-500 text-white font-bold text-sm hover:bg-rose-600 cursor-pointer disabled:opacity-50"
+                >
+                  {saving ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Rejecting...') : (isAmharic ? 'ውድቅ አድርግ' : 'Confirm Reject')}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Universal Evidence & Notes Drawer */}
       <EvidenceDrawer
         isOpen={evidenceDrawer.isOpen}

@@ -24,7 +24,7 @@ import inventoryService, {
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 const getNextStockCode = (existingItems = [], otherRows = []) => {
   const year = new Date().getFullYear();
@@ -73,10 +73,11 @@ const createEmptyItemRow = () => ({
 });
 
 export default function PurchaserGRVList() {
+  const { user } = useAuth();
+  const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
-  const { user } = useAuth();
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [grvs, setGrvs] = useState([]);
   const [viewGrv, setViewGrv] = useState(null);
@@ -299,6 +300,19 @@ export default function PurchaserGRVList() {
     }
   };
 
+  const handleApprovePartialGRV = async (grvId) => {
+    try {
+      setSaving(true);
+      await grvService.approvePartiallyAcceptedGRV(grvId);
+      setSuccessMsg('Partially accepted GRV approved!');
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to approve GRV');
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -381,7 +395,20 @@ export default function PurchaserGRVList() {
                 {grvs.map((g) => {
                   const isAccepted = g.status === 'accepted';
 
-                  return (
+                  const handleApprovePartialGRV = async (grvId) => {
+    try {
+      setSaving(true);
+      await grvService.approvePartiallyAcceptedGRV(grvId);
+      setSuccessMsg('Partially accepted GRV approved!');
+      fetchData();
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Failed to approve GRV');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
                     <tr key={g._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
                         {g.grvCode}
@@ -411,8 +438,28 @@ export default function PurchaserGRVList() {
                       <td className="py-3.5 text-slate-600 dark:text-slate-300">
                         {g.items?.map((it, idx) => (
                           <div key={idx} className="text-[11px] flex items-center gap-1">
-                            <span className="font-semibold">{it.itemName || it.stockItemId?.name}:</span>
-                            <span className="font-mono text-[#00ced1] font-bold">
+                            {g.status === 'partially_accepted' && canApprove && (
+                            <button
+                              type="button"
+                              onClick={() => handleApprovePartialGRV(g._id)}
+                              disabled={saving}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              {isAmharic ? 'አጽድቅ' : 'Approve'}
+                            </button>
+                          )}
+                          <span className="font-semibold">{it.itemName || it.stockItemId?.name}:</span>
+                            {g.status === 'partially_accepted' && canApprove && (
+                            <button
+                              type="button"
+                              onClick={() => handleApprovePartialGRV(g._id)}
+                              disabled={saving}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              {isAmharic ? 'አጽድቅ' : 'Approve'}
+                            </button>
+                          )}
+                          <span className="font-mono text-[#00ced1] font-bold">
                               {it.receivedQuantity || it.quantity} {it.unit}
                             </span>
                           </div>
@@ -437,14 +484,30 @@ export default function PurchaserGRVList() {
                           >
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
+                          {g.status === 'partially_accepted' && canApprove && (
+                            <button
+                              type="button"
+                              onClick={() => handleApprovePartialGRV(g._id)}
+                              disabled={saving}
+                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
+                            >
+                              {isAmharic ? 'አጽድቅ' : 'Approve'}
+                            </button>
+                          )}
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
-                              isAccepted
+                              ['accepted', 'fully_accepted'].includes(g.status)
                                 ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'bg-amber-500/15 text-amber-500'
+                                : g.status === 'partially_accepted'
+                                ? 'bg-sky-500/15 text-sky-400'
+                                : g.status === 'pending_store_acceptance'
+                                ? 'bg-amber-500/15 text-amber-500'
+                                : ['rejected', 'cancelled'].includes(g.status)
+                                ? 'bg-rose-500/15 text-rose-400'
+                                : 'bg-slate-500/15 text-slate-400'
                             }`}
                           >
-                            {g.status?.replace('_', ' ')}
+                            {g.status?.replace(/_/g, ' ')}
                           </span>
                         </div>
                       </td>

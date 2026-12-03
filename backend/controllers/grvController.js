@@ -1,4 +1,5 @@
 import GoodsReceivedVoucher from '../models/GoodsReceivedVoucher.js';
+import CreditTransaction from '../models/CreditTransaction.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
 import StockItem from '../models/StockItem.js';
 import {
@@ -13,6 +14,28 @@ import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHe
 /**
  * Get all Goods Received Vouchers with filtering
  */
+const ensureCreditTransactionForGRV = async (grv, userId) => {
+  if (!grv.supplierId || !(grv.totalAmount > 0)) return;
+  const existingTx = await CreditTransaction.findOne({ grvId: grv._id });
+  if (existingTx) return;
+
+  const transactionCode = await generateCode('CTX', CreditTransaction, 'transactionCode');
+  await CreditTransaction.create({
+    transactionCode,
+    supplierId: grv.supplierId,
+    purchaseOrderId: grv.purchaseOrderId || undefined,
+    grvId: grv._id,
+    transactionType: 'invoice_credit',
+    transactionDate: new Date(),
+    description: `GRV ${grv.grvCode} (${grv.storeGrvNumber || 'Accepted'})`,
+    creditAmount: grv.totalAmount,
+    debitAmount: 0,
+    balance: grv.totalAmount,
+    paymentStatus: 'unpaid',
+    createdBy: userId
+  });
+};
+
 export const getGRVs = async (req, res) => {
   try {
     const { status, warehouseId, supplierId, purchaserId, page = 1, limit = 50 } = req.query;
@@ -182,6 +205,7 @@ export const createGRVByPurchaser = async (req, res) => {
         isNewItem: isNew,
         itemCode: resolvedItemCode || item.itemCode,
         itemType: item.itemType || stockType || 'inventory',
+        unit: item.unit || 'pcs',
         baseUnit: item.baseUnit || item.unit || 'pcs',
         multiplierNumerator: multNum,
         multiplierDenominator: multDen,
@@ -395,6 +419,9 @@ export const acceptGRVByStoreKeeper = async (req, res) => {
       });
     });
 
+    // Auto-create Vendor Credit Bill (Payable) in Finance
+    await ensureCreditTransactionForGRV(grv, req.user._id);
+
     // Universal Evidence Table Attachment for Store Inspection photos
     if (attachments.length > 0 || req.files?.length > 0) {
       const filesToAttach = req.files?.length > 0 ? req.files : attachments;
@@ -476,6 +503,37 @@ export const deleteGRV = async (req, res) => {
       return res.status(404).json({ success: false, message: 'GRV not found' });
     }
     res.json({ success: true, message: 'GRV deleted' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const approvePartiallyAcceptedGRV = async (req, res) => {
+  try {
+    const grv = await GoodsReceivedVoucher.findById(req.params.id);
+    if (!grv) {
+      return res.status(404).json({ success: false, message: 'GRV not found' });
+    }
+    if (grv.status !== 'partially_accepted') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only partially accepted GRVs can be approved here'
+      });
+    }
+
+    grv.status = 'accepted';
+    grv.approvalStatus = 'approved';
+    grv.approvedBy = req.user._id;
+    grv.approvedAt = new Date();
+    await grv.save();
+
+    await ensureCreditTransactionForGRV(grv, req.user._id);
+
+    res.status(200).json({
+      success: true,
+      message: 'Partially accepted GRV approved',
+      data: grv
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

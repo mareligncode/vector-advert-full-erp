@@ -128,6 +128,14 @@ export default function PurchaserAuctionList() {
         </div>
 
         <div className="flex items-center gap-2.5">
+          <a
+            href="/tenders"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-700 dark:text-slate-200 hover:border-[#00ced1] hover:text-[#00ced1] font-semibold text-xs transition-colors shadow-sm"
+          >
+            {isAmharic ? 'የህዝብ ጨረታ ገጽ' : 'Public Tenders Page'}
+          </a>
           <button
             type="button"
             onClick={fetchData}
@@ -198,7 +206,7 @@ export default function PurchaserAuctionList() {
                 <div>
                   <span className="text-slate-400 block text-[11px]">Reserve Budget:</span>
                   <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    ETB {Number(auc.reservePrice || 0).toLocaleString()}
+                    ETB {Number(auc.estimatedBudget ?? auc.reservePrice ?? 0).toLocaleString()}
                   </span>
                 </div>
                 <div>
@@ -216,11 +224,16 @@ export default function PurchaserAuctionList() {
                       key={idx}
                       className="p-2 rounded-lg bg-slate-50/70 dark:bg-[#121c2e]/70 flex items-center justify-between"
                     >
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        {b.supplierId?.name || 'Vendor'}
-                      </span>
+                      <div>
+                        <span className="font-semibold text-slate-700 dark:text-slate-300">
+                          {b.supplierId?.name || b.supplierName || 'Vendor'}
+                        </span>
+                        <span className="ml-2 text-[11px] text-slate-400">
+                          ({b.deliveryTime ?? b.deliveryCommitmentDays ?? b.deliveryDays ?? 0} days)
+                        </span>
+                      </div>
                       <span className="font-mono font-bold text-emerald-400">
-                        ETB {Number(b.bidAmount || 0).toLocaleString()}
+                        ETB {Number(b.totalAmount ?? b.bidAmount ?? 0).toLocaleString()}
                       </span>
                     </div>
                   ))}
