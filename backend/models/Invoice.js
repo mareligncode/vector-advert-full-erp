@@ -61,7 +61,7 @@ const invoiceSchema = new mongoose.Schema(
     clientOrderId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'ClientOrder',
-      required: true,
+      default: null,
       index: true
     },
     jobOrderId: {

@@ -15,7 +15,8 @@ export const invoiceRoutes = express.Router();
 
 invoiceRoutes
   .route('/')
-  .get(protect, billingCreditController.getInvoices);
+  .get(protect, billingCreditController.getInvoices)
+  .post(protect, billingCreditController.createManualInvoice);
 
 invoiceRoutes.post(
   '/from-order/:orderId',
@@ -37,6 +38,7 @@ invoiceRoutes.post(
     ROLES.COO,
     ROLES.CAO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER,
     ROLES.DEPARTMENT_HEAD
   ),
@@ -127,6 +129,7 @@ customerCreditRoutes.get(
     ROLES.COO,
     ROLES.CAO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER,
     ROLES.DEPARTMENT_HEAD
   ),

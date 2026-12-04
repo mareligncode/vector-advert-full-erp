@@ -14,8 +14,12 @@ export const invoiceService = {
     const res = await api.post(`/billing-credit/invoices/from-order/${clientOrderId}`, body);
     return res.data;
   },
+  createManualInvoice: async (data) => {
+    const res = await api.post('/billing-credit/invoices', data);
+    return res.data;
+  },
   convertProforma: async (id, data = {}) => {
-    const res = await api.post(`/billing-credit/invoices/${id}/convert-proforma`, data);
+    const res = await api.post(`/billing-credit/invoices/${id}/convert-to-tax`, data);
     return res.data;
   },
   dispatchOnCredit: async (id, data = {}) => {
