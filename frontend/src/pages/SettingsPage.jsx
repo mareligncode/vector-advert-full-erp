@@ -13,7 +13,9 @@ import {
   Monitor,
   ShieldCheck,
   KeyRound,
-  ArrowRight
+  Eye,
+  EyeOff,
+  Lock
 } from 'lucide-react';
 import inventoryService from '../services/inventoryService';
 import { useAuth } from '../context/AuthContext';
@@ -23,7 +25,7 @@ import { hasAnyRole, MANAGEMENT_ROLES, STORE_ADMIN_ROLES, ROLES } from '../utils
 export default function SettingsPage() {
   const { i18n, t } = useTranslation();
   const isAmharic = i18n.language === 'am';
-  const { user } = useAuth();
+  const { user, changePassword } = useAuth();
   const { themeMode, setThemeMode } = useTheme();
 
   const canViewStoreConfig = hasAnyRole(user, STORE_ADMIN_ROLES);
@@ -34,6 +36,66 @@ export default function SettingsPage() {
   const [autoPREnabled, setAutoPREnabled] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+
+  // Inline Change Password state
+  const [pwForm, setPwForm] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+
+  const handlePasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwError('');
+    setPwSuccess('');
+
+    if (!pwForm.currentPassword || !pwForm.newPassword) {
+      setPwError(isAmharic ? 'እባክዎ የአሁኑን እና አዲሱን የይለፍ ቃል ያስገቡ።' : 'Please enter both current and new password.');
+      return;
+    }
+    if (pwForm.newPassword.length < 6) {
+      setPwError(isAmharic ? 'አዲሱ የይለፍ ቃል ቢያንስ 6 ቁምፊዎች መሆን አለበት።' : 'New password must be at least 6 characters.');
+      return;
+    }
+    if (pwForm.newPassword !== pwForm.confirmPassword) {
+      setPwError(isAmharic ? 'አዲሱ የይለፍ ቃል እና ማረጋገጫው አይመሳሰሉም።' : 'New password and confirmation do not match.');
+      return;
+    }
+    if (pwForm.currentPassword === pwForm.newPassword) {
+      setPwError(isAmharic ? 'አዲሱ የይለፍ ቃል ከአሁኑ ጋር መመሳሰል የለበትም።' : 'New password must be different from current password.');
+      return;
+    }
+
+    try {
+      setPwSaving(true);
+      const res = await changePassword(
+        pwForm.currentPassword,
+        pwForm.newPassword,
+        pwForm.confirmPassword
+      );
+      if (res?.success) {
+        setPwSuccess(
+          isAmharic
+            ? 'የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል። አሁን መድረኩን መጠቀም ይችላሉ።'
+            : res.message || t('auth.changePasswordSuccess', 'Password changed successfully. You may now access the platform.')
+        );
+        setPwForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
+      }
+    } catch (err) {
+      setPwError(
+        err.response?.data?.message ||
+          err.message ||
+          t('auth.changePasswordFailed', isAmharic ? 'የይለፍ ቃል መቀየር አልተቻለም።' : 'Failed to change password')
+      );
+    } finally {
+      setPwSaving(false);
+    }
+  };
 
   const fetchConfig = async () => {
     if (!canViewStoreConfig) return;
@@ -283,16 +345,16 @@ export default function SettingsPage() {
         </div>
       )}
 
-      {/* 4. Account & Security */}
-      <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      {/* 4. Account & Change Own Password (All Actors) */}
+      <div className="p-6 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800/80">
           <div className="flex items-start gap-3.5">
             <div className="w-10 h-10 rounded-2xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
               <h2 className="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
-                {isAmharic ? 'የመለያና ደህንነት ቅንብር' : 'Account & Security'}
+                {isAmharic ? 'የመለያ ደህንነት እና የይለፍ ቃል መቀየሪያ' : 'Account Security & Change Password'}
               </h2>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {user?.email || 'User'} •{' '}
@@ -302,16 +364,112 @@ export default function SettingsPage() {
               </p>
             </div>
           </div>
-
-          <Link
-            to="/change-password"
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] text-slate-700 dark:text-slate-200 hover:text-[#00ced1] text-xs font-bold transition-colors self-start sm:self-auto"
-          >
-            <KeyRound className="w-3.5 h-3.5" />
-            <span>{isAmharic ? 'የይለፍ ቃል ቀይር' : 'Change Password'}</span>
-            <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
         </div>
+
+        {pwSuccess && (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
+            <span>{pwSuccess}</span>
+          </div>
+        )}
+        {pwError && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{pwError}</span>
+          </div>
+        )}
+
+        <form onSubmit={handlePasswordSubmit} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block font-bold uppercase text-[10px] tracking-wider text-slate-500 mb-1">
+                {isAmharic ? 'የአሁኑ የይለፍ ቃል *' : 'Current Password *'}
+              </label>
+              <div className="relative">
+                <Lock className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showCurrentPw ? 'text' : 'password'}
+                  required
+                  value={pwForm.currentPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, currentPassword: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPw((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Toggle current password visibility"
+                >
+                  {showCurrentPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold uppercase text-[10px] tracking-wider text-slate-500 mb-1">
+                {isAmharic ? 'አዲስ የይለፍ ቃል *' : 'New Password *'}
+              </label>
+              <div className="relative">
+                <KeyRound className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showNewPw ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={pwForm.newPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
+                  placeholder="Min 6 chars"
+                  className="w-full pl-9 pr-9 py-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPw((v) => !v)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                  aria-label="Toggle new password visibility"
+                >
+                  {showNewPw ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-bold uppercase text-[10px] tracking-wider text-slate-500 mb-1">
+                {isAmharic ? 'አዲሱን የይለፍ ቃል አረጋግጥ *' : 'Confirm New Password *'}
+              </label>
+              <div className="relative">
+                <KeyRound className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type={showNewPw ? 'text' : 'password'}
+                  required
+                  minLength={6}
+                  value={pwForm.confirmPassword}
+                  onChange={(e) => setPwForm({ ...pwForm, confirmPassword: e.target.value })}
+                  placeholder="••••••••"
+                  className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              disabled={pwSaving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer disabled:opacity-50"
+            >
+              <KeyRound className="w-4 h-4" />
+              <span>
+                {pwSaving
+                  ? isAmharic
+                    ? 'በመቀየር ላይ...'
+                    : 'Updating...'
+                  : isAmharic
+                  ? 'የይለፍ ቃል ቀይር'
+                  : 'Update Password'}
+              </span>
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

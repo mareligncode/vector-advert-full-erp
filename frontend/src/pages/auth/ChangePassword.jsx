@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 import VectorLogo from '../../components/VectorLogo';
 
 export default function ChangePassword() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isAmharic = i18n.language === 'am';
   const { user, changePassword, logout } = useAuth();
   const navigate = useNavigate();
 
@@ -62,7 +63,11 @@ export default function ChangePassword() {
       );
 
       if (res.success) {
-        setSuccessMsg(res.message || t('auth.changePasswordSuccess'));
+        setSuccessMsg(
+          isAmharic
+            ? 'የይለፍ ቃልዎ በተሳካ ሁኔታ ተቀይሯል። አሁን መድረኩን መጠቀም ይችላሉ።'
+            : res.message || t('auth.changePasswordSuccess')
+        );
         setTimeout(() => {
           navigate('/dashboard');
         }, 800);
