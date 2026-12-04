@@ -101,12 +101,18 @@ export default function PaymentCollectionList() {
   };
 
   const filtered = collections.filter((c) => {
-    const matchesStatus = statusFilter === 'all' || c.status === statusFilter;
-    const q = search.toLowerCase();
+    const isVerified = Boolean(c.verifiedByFinance) || c.status === 'verified' || c.status === 'verified_cleared';
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'verified' && isVerified) ||
+      (statusFilter === 'pending' && !isVerified);
+    const q = search.trim().toLowerCase();
+    const clientName = c.clientId?.displayName || c.clientId?.legalName || c.client?.displayName || '';
     const matchesSearch =
       !q ||
       (c.receiptNumber || '').toLowerCase().includes(q) ||
-      (c.client?.displayName || '').toLowerCase().includes(q);
+      clientName.toLowerCase().includes(q) ||
+      (c.paymentMethod || '').toLowerCase().includes(q);
     return matchesStatus && matchesSearch;
   });
 
