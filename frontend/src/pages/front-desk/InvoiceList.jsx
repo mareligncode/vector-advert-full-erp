@@ -208,7 +208,7 @@ export default function InvoiceList() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90">
-          {['all', 'draft', 'issued', 'partially_paid', 'paid', 'overdue', 'cancelled'].map((st) => (
+          {['all', 'draft', 'issued', 'partially_paid', 'fully_paid', 'overdue', 'cancelled'].map((st) => (
             <button
               key={st}
               type="button"
