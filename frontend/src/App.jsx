@@ -54,6 +54,14 @@ import ClientList from './pages/front-desk/ClientList';
 import FollowUpList from './pages/front-desk/FollowUpList';
 import SiteSurveyList from './pages/front-desk/SiteSurveyList';
 import ClientOrderList from './pages/front-desk/ClientOrderList';
+import ProformaList from './pages/front-desk/ProformaList';
+import InvoiceList from './pages/front-desk/InvoiceList';
+import CreditList from './pages/front-desk/CreditList';
+import PaymentCollectionList from './pages/front-desk/PaymentCollectionList';
+import CustomerCareLayout from './pages/front-desk/CustomerCareLayout';
+import CustomerCareFeedback from './pages/front-desk/CustomerCareFeedback';
+import CustomerCareComplaint from './pages/front-desk/CustomerCareComplaint';
+import CustomerCareWarranty from './pages/front-desk/CustomerCareWarranty';
 
 // Store Subsystem Pages (Module 02)
 import StoreLayout from './pages/store/StoreLayout';
@@ -333,6 +341,15 @@ export default function App() {
                       <Route path="follow-ups" element={<FollowUpList />} />
                       <Route path="site-surveys" element={<SiteSurveyList />} />
                       <Route path="orders" element={<ClientOrderList />} />
+                      <Route path="proforma" element={<ProformaList />} />
+                      <Route path="invoice" element={<InvoiceList />} />
+                      <Route path="credit" element={<CreditList />} />
+                      <Route path="payment-collection" element={<PaymentCollectionList />} />
+                      <Route path="customer-care" element={<CustomerCareLayout />}>
+                        <Route index element={<CustomerCareFeedback />} />
+                        <Route path="complaint" element={<CustomerCareComplaint />} />
+                        <Route path="warranty" element={<CustomerCareWarranty />} />
+                      </Route>
                     </Route>
 
                     {/* Protected Store Subsystem Routes (Module 02) */}

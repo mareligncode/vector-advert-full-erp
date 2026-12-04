@@ -8,6 +8,11 @@ import {
   PhoneCall,
   Compass,
   ClipboardList,
+  FileText,
+  Receipt,
+  CreditCard,
+  Banknote,
+  Headphones,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -20,7 +25,12 @@ export const FRONTDESK_NAV_ITEMS = [
   { key: 'clients', to: '/front-desk/clients', label: 'Clients Directory', amLabel: 'የደንበኞች መዝገብ', icon: Building2 },
   { key: 'followUps', to: '/front-desk/follow-ups', label: 'Follow-Ups', amLabel: 'ክትትሎች', icon: PhoneCall },
   { key: 'siteSurveys', to: '/front-desk/site-surveys', label: 'Site Surveys', amLabel: 'የቦታ ጥናት (Survey)', icon: Compass },
-  { key: 'orders', to: '/front-desk/orders', label: 'Client Orders', amLabel: 'የደንበኛ ትዕዛዞች', icon: ClipboardList }
+  { key: 'orders', to: '/front-desk/orders', label: 'Client Orders', amLabel: 'የደንበኛ ትዕዛዞች', icon: ClipboardList },
+  { key: 'proforma', to: '/front-desk/proforma', label: 'Proforma', amLabel: 'ፕሮፎርማ', icon: FileText },
+  { key: 'invoice', to: '/front-desk/invoice', label: 'Invoice', amLabel: 'ደረሰኝ (Invoice)', icon: Receipt },
+  { key: 'credit', to: '/front-desk/credit', label: 'Credit', amLabel: 'ብድር (Credit)', icon: CreditCard },
+  { key: 'paymentCollection', to: '/front-desk/payment-collection', label: 'Payment Collection', amLabel: 'የክፍያ አሰባሰብ', icon: Banknote },
+  { key: 'customerCare', to: '/front-desk/customer-care', label: 'Customer Care', amLabel: 'የደንበኞች አገልግሎት', icon: Headphones }
 ];
 
 export default function FrontDeskLayout() {
