@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, Plus, Eye, X, Search, Truck, Ban } from 'lucide-react';
+import { Receipt, Plus, Eye, X, Search, Truck, Banknote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { invoiceService } from '../../services/billingCreditService';
+import { invoiceService, paymentCollectionService } from '../../services/billingCreditService';
 import { clientOrderService } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
@@ -22,6 +22,16 @@ export default function InvoiceList() {
   const [error, setError] = useState('');
 
   const [viewItem, setViewItem] = useState(null);
+  const [viewPayments, setViewPayments] = useState([]);
+  const [viewPaymentsLoading, setViewPaymentsLoading] = useState(false);
+
+  const [collectTarget, setCollectTarget] = useState(null);
+  const [payAmount, setPayAmount] = useState('');
+  const [payMethod, setPayMethod] = useState('bank_transfer_cbe');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+  const [paySubmitting, setPaySubmitting] = useState(false);
+  const [payError, setPayError] = useState('');
 
   const fetchAll = async () => {
     try {
@@ -85,6 +95,78 @@ export default function InvoiceList() {
       if (res.success) fetchAll();
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to cancel invoice');
+    }
+  };
+
+  const openViewModal = async (inv) => {
+    setViewItem(inv);
+    setViewPayments([]);
+    try {
+      setViewPaymentsLoading(true);
+      const res = await paymentCollectionService.getPaymentCollections({ invoiceId: inv._id, limit: 50 });
+      if (res?.success) {
+        setViewPayments(res.data || []);
+      }
+    } catch {
+      setViewPayments([]);
+    } finally {
+      setViewPaymentsLoading(false);
+    }
+  };
+
+  const openCollectModal = (inv) => {
+    const balance = Number(
+      inv.outstandingBalance ?? inv.balanceDue ?? inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0
+    );
+    setCollectTarget(inv);
+    setPayAmount(String(balance));
+    setPayMethod('bank_transfer_cbe');
+    setPayRef('');
+    setPayNotes('');
+    setPayError('');
+  };
+
+  const handleCollectPayment = async (e) => {
+    e.preventDefault();
+    if (!collectTarget) return;
+    try {
+      setPaySubmitting(true);
+      setPayError('');
+      const balance = Number(
+        collectTarget.outstandingBalance ?? collectTarget.balanceDue ?? collectTarget.pricingBreakdown?.grossTotalAmount ?? collectTarget.totalAmount ?? 0
+      );
+      const amt = Number(payAmount);
+      const isBankTransfer = ['bank_transfer_cbe', 'bank_transfer_awash', 'bank_transfer_other'].includes(payMethod);
+
+      const res = await paymentCollectionService.collectPayment({
+        clientOrderId: collectTarget.clientOrderId?._id || collectTarget.clientOrderId,
+        invoiceId: collectTarget._id,
+        amountPaidETB: amt,
+        receiptType: amt >= balance ? 'final_balance_settlement' : 'interim_progress_payment',
+        paymentMethod: payMethod,
+        ...(isBankTransfer
+          ? {
+              electronicTransfer: {
+                bankTransactionReference: payRef.trim() || `REF-${Date.now()}`,
+                bankName:
+                  payMethod === 'bank_transfer_cbe'
+                    ? 'Commercial Bank of Ethiopia (CBE)'
+                    : payMethod === 'bank_transfer_awash'
+                    ? 'Awash Bank'
+                    : 'Other Bank'
+              }
+            }
+          : {}),
+        notes: payNotes.trim() || undefined
+      });
+      if (res.success) {
+        setCollectTarget(null);
+        fetchAll();
+      }
+    } catch (err) {
+      setPayError(err.response?.data?.message || 'Failed to record payment');
+    } finally {
+      setPaySubmitting(false);
     }
   };
 
@@ -210,11 +292,22 @@ export default function InvoiceList() {
                   <td className="py-3.5 px-4 text-right space-x-1.5">
                     <button
                       type="button"
-                      onClick={() => setViewItem(inv)}
+                      onClick={() => openViewModal(inv)}
                       className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
+                    {Number(inv.outstandingBalance ?? inv.balanceDue ?? inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0) > 0 &&
+                      inv.status !== 'cancelled' && (
+                        <button
+                          type="button"
+                          onClick={() => openCollectModal(inv)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white font-bold cursor-pointer"
+                        >
+                          <Banknote className="w-3.5 h-3.5" />
+                          <span>Collect Payment</span>
+                        </button>
+                      )}
                     {inv.status === 'draft' && (
                       <button
                         type="button"
@@ -282,20 +375,211 @@ export default function InvoiceList() {
         </div>
       )}
 
-      {viewItem && (
+      {collectTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="font-black text-base">Collect Payment — {collectTarget.invoiceNumber}</h2>
+              <button type="button" onClick={() => setCollectTarget(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCollectPayment} className="p-6 space-y-4 text-xs">
+              {payError && <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 font-semibold">{payError}</div>}
+
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-800 flex justify-between items-center">
+                <span className="font-bold text-slate-500">
+                  {collectTarget.clientId?.displayName || collectTarget.buyerCredentials?.legalCompanyName || 'Client'}
+                </span>
+                <span className="font-mono font-black text-amber-600 dark:text-amber-400">
+                  Due: {Number(collectTarget.outstandingBalance ?? collectTarget.balanceDue ?? collectTarget.pricingBreakdown?.grossTotalAmount ?? 0).toLocaleString()} ETB
+                </span>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Amount Paid (ETB) *</label>
+                <input
+                  type="number"
+                  min="0.01"
+                  step="0.01"
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-mono font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Payment Method *</label>
+                <select
+                  value={payMethod}
+                  onChange={(e) => setPayMethod(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-bold"
+                >
+                  <option value="bank_transfer_cbe">Bank Transfer (CBE)</option>
+                  <option value="bank_transfer_awash">Bank Transfer (Awash)</option>
+                  <option value="bank_transfer_other">Bank Transfer (Other)</option>
+                  <option value="telebirr_merchant">Telebirr Merchant</option>
+                  <option value="cash_at_counter">Cash</option>
+                </select>
+              </div>
+
+              {payMethod !== 'cash_at_counter' && (
+                <div>
+                  <label className="block font-bold mb-1">Transaction / Receipt Reference</label>
+                  <input
+                    type="text"
+                    value={payRef}
+                    onChange={(e) => setPayRef(e.target.value)}
+                    placeholder="e.g. FT261204..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block font-bold mb-1">Notes</label>
+                <textarea
+                  rows={2}
+                  value={payNotes}
+                  onChange={(e) => setPayNotes(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onClick={() => setCollectTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" disabled={paySubmitting} className="px-5 py-2 rounded-xl bg-emerald-500 text-white font-black cursor-pointer disabled:opacity-50">
+                  {paySubmitting ? 'Saving...' : 'Record Payment'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {viewItem && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
               <h2 className="font-black text-base">{viewItem.invoiceNumber || 'Invoice Details'}</h2>
               <button type="button" onClick={() => setViewItem(null)} className="p-1 text-slate-400 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-3 text-xs">
-              <div><span className="font-bold text-slate-500">Client:</span> {viewItem.client?.displayName || 'N/A'}</div>
-              <div><span className="font-bold text-slate-500">Total Amount:</span> {Number(viewItem.totalAmount || 0).toLocaleString()} ETB</div>
-              <div><span className="font-bold text-slate-500">Balance Due:</span> {Number(viewItem.balanceDue ?? viewItem.totalAmount ?? 0).toLocaleString()} ETB</div>
-              <div><span className="font-bold text-slate-500">Status:</span> <StatusBadge status={viewItem.status} /></div>
+            <div className="p-6 space-y-4 text-xs overflow-y-auto flex-1">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <span className="font-bold text-slate-500 block">Client</span>
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {viewItem.clientId?.displayName || viewItem.buyerCredentials?.legalCompanyName || viewItem.client?.displayName || 'N/A'}
+                  </span>
+                </div>
+                <div>
+                  <span className="font-bold text-slate-500 block">Status</span>
+                  <StatusBadge status={viewItem.status} />
+                </div>
+                <div>
+                  <span className="font-bold text-slate-500 block">Total Paid</span>
+                  <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                    {Number(viewItem.totalPaidAmount || 0).toLocaleString()} ETB
+                  </span>
+                </div>
+                <div>
+                  <span className="font-bold text-slate-500 block">Balance Due</span>
+                  <span className="font-mono font-bold text-amber-600 dark:text-amber-400">
+                    {Number(viewItem.outstandingBalance ?? viewItem.balanceDue ?? viewItem.pricingBreakdown?.grossTotalAmount ?? 0).toLocaleString()} ETB
+                  </span>
+                </div>
+              </div>
+
+              {/* Line Items */}
+              {Array.isArray(viewItem.lineItems) && viewItem.lineItems.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="font-bold text-slate-500 uppercase text-[11px]">Line Items</div>
+                  <div className="divide-y divide-slate-200 dark:divide-slate-800 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden bg-slate-50 dark:bg-[#152238]/60">
+                    {viewItem.lineItems.map((it, idx) => (
+                      <div key={idx} className="px-3 py-2 flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-bold text-slate-900 dark:text-white">
+                            {idx + 1}. {it.description || 'Item'}
+                          </div>
+                          <div className="text-[11px] text-slate-500 font-mono">
+                            {Number(it.quantity || 1)} × {Number(it.unitPrice || 0).toLocaleString()} ETB
+                          </div>
+                        </div>
+                        <div className="font-mono font-bold text-slate-900 dark:text-white">
+                          {Number(it.totalPrice ?? (Number(it.quantity || 1) * Number(it.unitPrice || 0))).toLocaleString()} ETB
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Pricing Calculations */}
+              <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                <div className="font-bold text-slate-500 uppercase text-[11px] mb-1">Pricing Calculations</div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>Subtotal:</span>
+                  <span className="font-mono">{Number(viewItem.pricingBreakdown?.subtotal ?? 0).toLocaleString()} ETB</span>
+                </div>
+                {Number(viewItem.pricingBreakdown?.discountAmount || 0) > 0 && (
+                  <div className="flex justify-between text-rose-500">
+                    <span>Discount:</span>
+                    <span className="font-mono">-{Number(viewItem.pricingBreakdown.discountAmount).toLocaleString()} ETB</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>Taxable Amount:</span>
+                  <span className="font-mono">{Number(viewItem.pricingBreakdown?.taxableAmount ?? 0).toLocaleString()} ETB</span>
+                </div>
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>VAT ({viewItem.pricingBreakdown?.vatRate ?? 15}%):</span>
+                  <span className="font-mono">+{Number(viewItem.pricingBreakdown?.vatAmount ?? 0).toLocaleString()} ETB</span>
+                </div>
+                {viewItem.pricingBreakdown?.withholdingTaxApplicable && (
+                  <div className="flex justify-between text-indigo-400">
+                    <span>Withholding Tax ({viewItem.pricingBreakdown?.withholdingTaxRate ?? 2}%):</span>
+                    <span className="font-mono">-{Number(viewItem.pricingBreakdown?.withholdingTaxAmount ?? 0).toLocaleString()} ETB</span>
+                  </div>
+                )}
+                <div className="border-t border-slate-200 dark:border-slate-700 pt-2 flex justify-between font-black text-sm text-slate-900 dark:text-white">
+                  <span>Grand Total (Inc. VAT):</span>
+                  <span className="font-mono text-[#00ced1]">
+                    {Number(viewItem.pricingBreakdown?.grossTotalAmount ?? viewItem.totalAmount ?? 0).toLocaleString()} ETB
+                  </span>
+                </div>
+              </div>
+
+              {/* Payment Timeline */}
+              {(viewPaymentsLoading || viewPayments.length > 0) && (
+                <div className="space-y-2">
+                  <div className="font-bold text-slate-500 uppercase text-[11px]">Payment Timeline</div>
+                  {viewPaymentsLoading ? (
+                    <div className="text-[11px] text-slate-400">Loading payments...</div>
+                  ) : (
+                    <div className="space-y-2 border-l-2 border-emerald-500/40 pl-3 ml-1">
+                      {viewPayments.map((pay) => (
+                        <div key={pay._id} className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+                          <div>
+                            <div className="font-bold text-slate-900 dark:text-white">
+                              {pay.receiptNumber || 'Payment'} — {Number(pay.amountPaidETB || 0).toLocaleString()} ETB
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {(pay.paymentMethod || '').replace(/_/g, ' ')} • {new Date(pay.paymentDate || pay.createdAt).toLocaleDateString()}
+                            </div>
+                          </div>
+                          <StatusBadge status={pay.status || 'pending_verification'} />
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {viewItem.notes && <div><span className="font-bold text-slate-500">Notes:</span> {viewItem.notes}</div>}
               <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button type="button" onClick={() => setViewItem(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer">
