@@ -27,12 +27,12 @@ export default function InvoiceList() {
     try {
       setLoading(true);
       const [invRes, ordRes] = await Promise.allSettled([
-        invoiceService.getInvoices({ limit: 100 }),
+        invoiceService.getInvoices({ invoiceType: 'tax_invoice', limit: 100 }),
         clientOrderService.getClientOrders({ limit: 100 })
       ]);
       if (invRes.status === 'fulfilled' && invRes.value?.success) {
         const list = invRes.value.data || [];
-        setInvoices(list.filter((i) => i.documentType !== 'proforma'));
+        setInvoices(list.filter((i) => i.invoiceType === 'tax_invoice'));
       }
       if (ordRes.status === 'fulfilled' && ordRes.value?.success) {
         setOrders(ordRes.value.data || []);
@@ -54,7 +54,7 @@ export default function InvoiceList() {
       setError('');
       const res = await invoiceService.createInvoiceFromOrder({
         clientOrderId: selectedOrderId,
-        documentType: 'tax_invoice',
+        invoiceType: 'tax_invoice',
         notes: notes.trim() || undefined
       });
       if (res.success) {
@@ -175,13 +175,37 @@ export default function InvoiceList() {
               {filtered.map((inv) => (
                 <tr key={inv._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                   <td className="py-3.5 px-4 font-black text-[#00ced1]">{inv.invoiceNumber || inv._id?.slice(-6)}</td>
-                  <td className="py-3.5 px-4 font-bold">{inv.client?.displayName || 'Client'}</td>
-                  <td className="py-3.5 px-4 font-bold">{Number(inv.totalAmount || 0).toLocaleString()} ETB</td>
-                  <td className="py-3.5 px-4 font-semibold text-amber-600 dark:text-amber-400">
-                    {Number(inv.balanceDue ?? inv.totalAmount ?? 0).toLocaleString()} ETB
+                  <td className="py-3.5 px-4 font-bold">
+                    {inv.clientId?.displayName || inv.buyerCredentials?.legalCompanyName || inv.client?.displayName || 'Client'}
+                  </td>
+                  <td className="py-3.5 px-4 font-bold font-mono">
+                    {Number(inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0).toLocaleString()} ETB
+                  </td>
+                  <td className="py-3.5 px-4 font-semibold font-mono text-amber-600 dark:text-amber-400">
+                    {Number(inv.outstandingBalance ?? inv.balanceDue ?? inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0).toLocaleString()} ETB
                   </td>
                   <td className="py-3.5 px-4">
-                    <StatusBadge status={inv.status || 'draft'} />
+                    {(() => {
+                      const st = (inv.status || 'draft').toLowerCase();
+                      const styles = {
+                        issued: 'bg-sky-500/15 text-sky-600 dark:text-sky-400 border-sky-500/30',
+                        sent_to_client: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30',
+                        draft: 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30',
+                        fully_paid: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+                        credit_settled: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+                        paid: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30',
+                        partially_paid: 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30',
+                        overdue: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+                        cancelled: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30',
+                        bad_debt_write_off: 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                      };
+                      const cls = styles[st] || 'bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30';
+                      return (
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${cls}`}>
+                          {st.replace(/_/g, ' ')}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="py-3.5 px-4 text-right space-x-1.5">
                     <button
@@ -199,16 +223,6 @@ export default function InvoiceList() {
                       >
                         <Truck className="w-3.5 h-3.5" />
                         <span>Dispatch Credit</span>
-                      </button>
-                    )}
-                    {inv.status !== 'cancelled' && inv.status !== 'paid' && (
-                      <button
-                        type="button"
-                        onClick={() => handleCancel(inv._id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-500 font-bold cursor-pointer"
-                      >
-                        <Ban className="w-3.5 h-3.5" />
-                        <span>Cancel</span>
                       </button>
                     )}
                   </td>

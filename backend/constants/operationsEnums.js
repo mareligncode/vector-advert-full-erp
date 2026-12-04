@@ -299,6 +299,7 @@ export const INVOICE_STATUS_ENUM = [
   'partially_paid',
   'fully_paid',
   'credit_settled',
+  'converted',
   'cancelled',
   'bad_debt_write_off'
 ];
