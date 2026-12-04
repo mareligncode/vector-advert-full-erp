@@ -326,13 +326,6 @@ export default function Sidebar() {
                         </span>
                       )}
                     </div>
-                    <p
-                      className={`text-[10px] truncate leading-tight mt-0.5 ${
-                        isActive ? 'text-slate-900/80' : 'text-slate-500 dark:text-slate-400'
-                      }`}
-                    >
-                      {modFunc}
-                    </p>
                   </div>
                 )}
               </NavLink>
