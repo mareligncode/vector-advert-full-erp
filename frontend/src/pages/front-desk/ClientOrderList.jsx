@@ -114,14 +114,23 @@ export default function ClientOrderList() {
       if (lRes.status === 'fulfilled' && lRes.value?.success) setLeads(lRes.value.data || []);
       if (sRes.status === 'fulfilled' && sRes.value?.success) setSiteSurveys(sRes.value.data || []);
 
-      if (eRes.status === 'fulfilled' && eRes.value?.success) {
+      if (eRes.status === 'fulfilled' && eRes.value?.success && (eRes.value.data || []).length > 0) {
         const empList = eRes.value.data || [];
         setEmployees(empList);
-        if (empList.length > 0) {
-          const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
-          setSalesAccountManager(matched ? matched._id : empList[0]._id);
-          setDesignerId(empList[0]._id);
-        }
+        const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
+        setSalesAccountManager(matched ? matched._id : empList[0]._id);
+        setDesignerId(empList[0]._id);
+      } else if (user?._id) {
+        const fallbackUser = {
+          _id: user._id,
+          firstName: user.firstName || user.name || user.email || 'Current User',
+          lastName: user.lastName || '',
+          email: user.email,
+          employeeCode: user.role || 'USER'
+        };
+        setEmployees([fallbackUser]);
+        setSalesAccountManager(user._id);
+        setDesignerId(user._id);
       }
     } finally {
       setLoading(false);
@@ -614,7 +623,19 @@ export default function ClientOrderList() {
             </div>
 
             {/* Form Body */}
-            <form onSubmit={handleCreate} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                if (activeTab !== 'commercial') {
+                  e.preventDefault();
+                  const tabs = ['order', 'specs', 'install', 'commercial'];
+                  const idx = tabs.indexOf(activeTab);
+                  if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
+                  return;
+                }
+                handleCreate(e);
+              }}
+              className="flex-1 overflow-y-auto p-6 space-y-4 text-xs"
+            >
               {error && (
                 <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -738,11 +759,17 @@ export default function ClientOrderList() {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
                       >
                         <option value="">{isAmharic ? '-- ዳሰሳ አልተመረጠም (None) --' : '-- Link Site Survey --'}</option>
-                        {siteSurveys.map((s) => (
-                          <option key={s._id} value={s._id}>
-                            {s.surveyNumber} - {s.locationAddress?.specificSiteName || 'Site'} ({s.status})
-                          </option>
-                        ))}
+                        {siteSurveys.map((s) => {
+                          const siteName =
+                            [s.surveyTitle, s.targetEntity?.clientOrLeadName, s.siteAddress?.specificLocation || s.siteAddress?.subcity || s.siteAddress?.city]
+                              .filter(Boolean)
+                              .join(' - ') || 'Site';
+                          return (
+                            <option key={s._id} value={s._id}>
+                              {s.surveyNumber} - {siteName} ({s.status})
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   </div>
@@ -1104,6 +1131,7 @@ export default function ClientOrderList() {
 
                   {activeTab !== 'commercial' ? (
                     <button
+                      key="next-btn"
                       type="button"
                       onClick={() => {
                         const tabs = ['order', 'items', 'fulfillment', 'commercial'];
@@ -1116,6 +1144,7 @@ export default function ClientOrderList() {
                     </button>
                   ) : (
                     <button
+                      key="submit-btn"
                       type="submit"
                       disabled={submitting}
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
