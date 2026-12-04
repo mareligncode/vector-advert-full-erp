@@ -133,6 +133,59 @@
   --shadow-brand-glow: 0 0 30px rgba(0, 206, 209, 0.45);
 }
 
+/* ==========================================================================
+   PURE BLACK DARK MODE (Activated when user explicitly selects "Dark")
+   "System" keeps the navy-slate .dark theme above.
+   ========================================================================== */
+.dark.pure-black {
+  --bg-primary: #000000;
+  --bg-surface: #0a0a0a;
+  --bg-elevated: #141414;
+  --bg-subtle: #111111;
+
+  --border-subtle: #202024;
+  --border-medium: #2c2c32;
+}
+
+.dark.pure-black body {
+  background-color: #000000;
+}
+
+.dark.pure-black .dark\:bg-\[\#070b12\] {
+  background-color: #000000;
+}
+
+.dark.pure-black .dark\:bg-\[\#070b12\]\/90 {
+  background-color: rgba(0, 0, 0, 0.92);
+}
+
+.dark.pure-black .dark\:bg-\[\#0e1626\],
+.dark.pure-black .dark\:bg-\[\#0b1220\] {
+  background-color: #0a0a0a;
+}
+
+.dark.pure-black .dark\:bg-\[\#0e1626\]\/95,
+.dark.pure-black .dark\:bg-\[\#0e1626\]\/80 {
+  background-color: rgba(10, 10, 10, 0.95);
+}
+
+.dark.pure-black .dark\:bg-\[\#121c2e\],
+.dark.pure-black .dark\:bg-\[\#152238\] {
+  background-color: #141414;
+}
+
+.dark.pure-black .dark\:bg-slate-950 {
+  background-color: #000000;
+}
+
+.dark.pure-black .dark\:bg-slate-900 {
+  background-color: #0a0a0a;
+}
+
+.dark.pure-black .dark\:bg-slate-800 {
+  background-color: #161618;
+}
+
 @theme {
   --font-sans: 'Inter', 'Noto Sans Ethiopic', sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Noto Sans Ethiopic', sans-serif;

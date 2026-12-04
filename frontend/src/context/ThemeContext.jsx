@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 
-const ThemeContext = createContext();
+const ThemeContext =
+  globalThis.__VECTOR_THEME_CONTEXT__ ||
+  (globalThis.__VECTOR_THEME_CONTEXT__ = createContext());
 
 export const ThemeProvider = ({ children }) => {
   // mode: 'light' | 'dark' | 'system'
@@ -26,6 +28,12 @@ export const ThemeProvider = ({ children }) => {
         root.classList.add('dark');
       } else {
         root.classList.remove('dark');
+      }
+
+      if (themeMode === 'dark') {
+        root.classList.add('pure-black');
+      } else {
+        root.classList.remove('pure-black');
       }
     };
 
