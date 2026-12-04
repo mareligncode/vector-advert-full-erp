@@ -46,7 +46,7 @@ export const paymentCollectionService = {
     return res.data;
   },
   verifyPayment: async (id, data = {}) => {
-    const res = await api.post(`/billing-credit/payment-collections/${id}/verify`, data);
+    const res = await api.patch(`/billing-credit/payment-collections/${id}/verify`, data);
     return res.data;
   }
 };
