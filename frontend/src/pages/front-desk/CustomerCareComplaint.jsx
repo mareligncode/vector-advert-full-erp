@@ -17,7 +17,7 @@ export default function CustomerCareComplaint() {
   const [clientId, setClientId] = useState('');
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
-  const [severity, setSeverity] = useState('medium');
+  const [severity, setSeverity] = useState('medium_functional_glitch');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -48,9 +48,9 @@ export default function CustomerCareComplaint() {
       setSubmitting(true);
       setError('');
       const res = await complaintService.createComplaint({
-        client: clientId,
-        subject: subject.trim(),
-        description: description.trim(),
+        clientId,
+        complaintSubject: subject.trim(),
+        detailedDescription: description.trim(),
         severity
       });
       if (res.success) {
@@ -204,10 +204,10 @@ export default function CustomerCareComplaint() {
                   onChange={(e) => setSeverity(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                 >
-                  <option value="low">Low</option>
-                  <option value="medium">Medium</option>
-                  <option value="high">High</option>
-                  <option value="critical">Critical</option>
+                  <option value="low_minor_cosmetic">Low (Minor Cosmetic)</option>
+                  <option value="medium_functional_glitch">Medium (Functional Glitch)</option>
+                  <option value="high_safety_or_electrical">High (Safety / Electrical)</option>
+                  <option value="critical_brand_emergency">Critical (Brand Emergency)</option>
                 </select>
               </div>
               <div>

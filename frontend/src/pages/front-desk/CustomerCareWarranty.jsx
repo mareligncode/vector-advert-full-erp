@@ -3,6 +3,7 @@ import { ShieldCheck, Plus, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { warrantyService } from '../../services/postSalesService';
 import { clientService } from '../../services/frontDeskService';
+import { storeRequestService } from '../../services/storeRequestService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function CustomerCareWarranty() {
@@ -11,10 +12,13 @@ export default function CustomerCareWarranty() {
 
   const [claims, setClaims] = useState([]);
   const [clients, setClients] = useState([]);
+  const [jobOrders, setJobOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clientId, setClientId] = useState('');
+  const [jobOrderId, setJobOrderId] = useState('');
+  const [failedComponent, setFailedComponent] = useState('led_modules');
   const [issueDescription, setIssueDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
@@ -22,12 +26,14 @@ export default function CustomerCareWarranty() {
   const fetchAll = async () => {
     try {
       setLoading(true);
-      const [wRes, clRes] = await Promise.allSettled([
+      const [wRes, clRes, joRes] = await Promise.allSettled([
         warrantyService.getWarrantyClaims({ limit: 100 }),
-        clientService.getClients({ limit: 100 })
+        clientService.getClients({ limit: 100 }),
+        storeRequestService.getJobOrders({ limit: 100 })
       ]);
       if (wRes.status === 'fulfilled' && wRes.value?.success) setClaims(wRes.value.data || []);
       if (clRes.status === 'fulfilled' && clRes.value?.success) setClients(clRes.value.data || []);
+      if (joRes.status === 'fulfilled' && joRes.value?.success) setJobOrders(joRes.value.data || []);
     } finally {
       setLoading(false);
     }
@@ -43,12 +49,16 @@ export default function CustomerCareWarranty() {
       setSubmitting(true);
       setError('');
       const res = await warrantyService.createWarrantyClaim({
-        client: clientId,
-        issueDescription: issueDescription.trim()
+        clientId,
+        jobOrderId,
+        failedComponent,
+        defectDescription: issueDescription.trim()
       });
       if (res.success) {
         setIsModalOpen(false);
         setClientId('');
+        setJobOrderId('');
+        setFailedComponent('led_modules');
         setIssueDescription('');
         fetchAll();
       }
@@ -141,6 +151,37 @@ export default function CustomerCareWarranty() {
                       {c.displayName} ({c.clientNumber})
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Job Order *</label>
+                <select
+                  required
+                  value={jobOrderId}
+                  onChange={(e) => setJobOrderId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="">-- Select Job Order --</option>
+                  {jobOrders.map((jo) => (
+                    <option key={jo._id} value={jo._id}>
+                      {jo.jobOrderNumber} {jo.title ? `- ${jo.title}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Failed Component *</label>
+                <select
+                  value={failedComponent}
+                  onChange={(e) => setFailedComponent(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="led_modules">LED Modules</option>
+                  <option value="power_supply_transformer">Power Supply / Transformer</option>
+                  <option value="silicone_neon_flex">Silicone Neon Flex</option>
+                  <option value="acrylic_face_or_letter">Acrylic Face / Letter</option>
+                  <option value="structural_frame_or_bracket">Structural Frame / Bracket</option>
+                  <option value="wiring_connection">Wiring Connection</option>
                 </select>
               </div>
               <div>

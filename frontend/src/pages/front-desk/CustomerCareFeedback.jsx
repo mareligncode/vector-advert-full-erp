@@ -3,6 +3,7 @@ import { MessageSquare, Plus, Star, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { feedbackService } from '../../services/postSalesService';
 import { clientService } from '../../services/frontDeskService';
+import { storeRequestService } from '../../services/storeRequestService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function CustomerCareFeedback() {
@@ -11,10 +12,12 @@ export default function CustomerCareFeedback() {
 
   const [feedbacks, setFeedbacks] = useState([]);
   const [clients, setClients] = useState([]);
+  const [jobOrders, setJobOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [clientId, setClientId] = useState('');
+  const [jobOrderId, setJobOrderId] = useState('');
   const [rating, setRating] = useState(5);
   const [comments, setComments] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -23,12 +26,14 @@ export default function CustomerCareFeedback() {
   const fetchAll = async () => {
     try {
       setLoading(true);
-      const [fbRes, clRes] = await Promise.allSettled([
+      const [fbRes, clRes, joRes] = await Promise.allSettled([
         feedbackService.getFeedbacks({ limit: 100 }),
-        clientService.getClients({ limit: 100 })
+        clientService.getClients({ limit: 100 }),
+        storeRequestService.getJobOrders({ limit: 100 })
       ]);
       if (fbRes.status === 'fulfilled' && fbRes.value?.success) setFeedbacks(fbRes.value.data || []);
       if (clRes.status === 'fulfilled' && clRes.value?.success) setClients(clRes.value.data || []);
+      if (joRes.status === 'fulfilled' && joRes.value?.success) setJobOrders(joRes.value.data || []);
     } finally {
       setLoading(false);
     }
@@ -44,13 +49,15 @@ export default function CustomerCareFeedback() {
       setSubmitting(true);
       setError('');
       const res = await feedbackService.createFeedback({
-        client: clientId,
-        rating: Number(rating),
-        comments: comments.trim()
+        clientId,
+        jobOrderId,
+        ratings: { overallSatisfactionScore: Number(rating) },
+        clientComments: comments.trim()
       });
       if (res.success) {
         setIsModalOpen(false);
         setClientId('');
+        setJobOrderId('');
         setRating(5);
         setComments('');
         fetchAll();
@@ -147,6 +154,22 @@ export default function CustomerCareFeedback() {
                   {clients.map((c) => (
                     <option key={c._id} value={c._id}>
                       {c.displayName} ({c.clientNumber})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Job Order *</label>
+                <select
+                  required
+                  value={jobOrderId}
+                  onChange={(e) => setJobOrderId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="">-- Select Job Order --</option>
+                  {jobOrders.map((jo) => (
+                    <option key={jo._id} value={jo._id}>
+                      {jo.jobOrderNumber} {jo.title ? `- ${jo.title}` : ''}
                     </option>
                   ))}
                 </select>
