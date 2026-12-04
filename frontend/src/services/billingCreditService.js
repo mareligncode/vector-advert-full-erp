@@ -23,7 +23,7 @@ export const invoiceService = {
     return res.data;
   },
   dispatchOnCredit: async (id, data = {}) => {
-    const res = await api.post(`/billing-credit/invoices/${id}/dispatch-on-credit`, data);
+    const res = await api.post(`/billing-credit/invoices/${id}/dispatch-credit`, data);
     return res.data;
   },
   cancelInvoice: async (id, data = {}) => {

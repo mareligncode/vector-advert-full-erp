@@ -308,16 +308,18 @@ export default function InvoiceList() {
                           <span>Collect Payment</span>
                         </button>
                       )}
-                    {inv.status === 'draft' && (
-                      <button
-                        type="button"
-                        onClick={() => handleDispatchCredit(inv._id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold cursor-pointer"
-                      >
-                        <Truck className="w-3.5 h-3.5" />
-                        <span>Dispatch Credit</span>
-                      </button>
-                    )}
+                    {(inv.status === 'draft' || inv.status === 'issued') &&
+                      !inv.isCreditDispatched &&
+                      Number(inv.outstandingBalance ?? inv.balanceDue ?? inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => handleDispatchCredit(inv._id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-500 text-white font-bold cursor-pointer"
+                        >
+                          <Truck className="w-3.5 h-3.5" />
+                          <span>Dispatch Credit</span>
+                        </button>
+                      )}
                   </td>
                 </tr>
               ))}

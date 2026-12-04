@@ -2,13 +2,16 @@ import React, { useState, useEffect } from 'react';
 import { CreditCard, RefreshCw, Eye, X, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { customerCreditService } from '../../services/billingCreditService';
+import { clientService } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function CreditList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
 
+  const [activeTab, setActiveTab] = useState('aging'); // 'aging' | 'balances'
   const [agingList, setAgingList] = useState([]);
+  const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [evaluating, setEvaluating] = useState(false);
   const [search, setSearch] = useState('');
@@ -19,9 +22,15 @@ export default function CreditList() {
   const fetchReport = async () => {
     try {
       setLoading(true);
-      const res = await customerCreditService.getAgingReport();
-      if (res.success) {
-        setAgingList(res.data?.clients || res.data || []);
+      const [agingRes, clientsRes] = await Promise.allSettled([
+        customerCreditService.getAgingReport(),
+        clientService.getClients({ limit: 200 })
+      ]);
+      if (agingRes.status === 'fulfilled' && agingRes.value?.success) {
+        setAgingList(agingRes.value.data?.clients || agingRes.value.data || []);
+      }
+      if (clientsRes.status === 'fulfilled' && clientsRes.value?.success) {
+        setClients(clientsRes.value.data || []);
       }
     } finally {
       setLoading(false);
@@ -63,6 +72,13 @@ export default function CreditList() {
     return !q || name.includes(q);
   });
 
+  const filteredBalances = clients.filter((c) => {
+    const q = search.toLowerCase();
+    const name = (c.displayName || c.legalName || '').toLowerCase();
+    const used = Number(c.financialMetrics?.currentOutstandingBalance ?? c.creditTerms?.currentBalance ?? 0);
+    return (!q || name.includes(q)) && (c.creditTerms?.allowCredit || used > 0);
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -87,7 +103,32 @@ export default function CreditList() {
         </button>
       </div>
 
-      <div className="flex justify-end">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 text-xs">
+          <button
+            type="button"
+            onClick={() => setActiveTab('aging')}
+            className={`px-3.5 py-1.5 rounded-xl font-bold cursor-pointer ${
+              activeTab === 'aging'
+                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {isAmharic ? 'የብድር እድሜ ሪፖርት' : 'Credit Aging Report'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('balances')}
+            className={`px-3.5 py-1.5 rounded-xl font-bold cursor-pointer ${
+              activeTab === 'balances'
+                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+            }`}
+          >
+            {isAmharic ? 'የደንበኞች የብድር ቀሪ' : 'Client Credit Balances'} ({filteredBalances.length})
+          </button>
+        </div>
+
         <div className="relative">
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input
@@ -102,7 +143,61 @@ export default function CreditList() {
 
       <div className="rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-x-auto">
         {loading ? (
-          <div className="p-12 text-center text-xs text-slate-400">Loading credit aging report...</div>
+          <div className="p-12 text-center text-xs text-slate-400">Loading credit data...</div>
+        ) : activeTab === 'balances' ? (
+          filteredBalances.length === 0 ? (
+            <div className="p-12 text-center text-xs text-slate-400">No clients with credit terms found.</div>
+          ) : (
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 dark:bg-[#152238] border-b border-slate-200 dark:border-slate-800 text-[11px] uppercase font-black text-slate-500">
+                <tr>
+                  <th className="py-3.5 px-4">Client</th>
+                  <th className="py-3.5 px-4">Credit Limit (ETB)</th>
+                  <th className="py-3.5 px-4">Current Balance (ETB)</th>
+                  <th className="py-3.5 px-4">Available Credit (ETB)</th>
+                  <th className="py-3.5 px-4">Period</th>
+                  <th className="py-3.5 px-4">Status</th>
+                  <th className="py-3.5 px-4 text-right">Ledger</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {filteredBalances.map((c) => {
+                  const limit = Number(c.creditTerms?.creditLimit || 0);
+                  const used = Number(c.financialMetrics?.currentOutstandingBalance ?? c.creditTerms?.currentBalance ?? 0);
+                  const available = Math.max(0, limit - used);
+                  const onHold = Boolean(c.creditTerms?.isOnCreditHold);
+                  return (
+                    <tr key={c._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
+                      <td className="py-3.5 px-4 font-bold">{c.displayName || c.legalName || 'Client'}</td>
+                      <td className="py-3.5 px-4 font-mono font-bold">{limit.toLocaleString()} ETB</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-amber-600 dark:text-amber-400">{used.toLocaleString()} ETB</td>
+                      <td className="py-3.5 px-4 font-mono font-bold text-emerald-600 dark:text-emerald-400">{available.toLocaleString()} ETB</td>
+                      <td className="py-3.5 px-4 font-mono">{c.creditTerms?.creditPeriodDays || 30} days</td>
+                      <td className="py-3.5 px-4">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase border ${
+                          onHold
+                            ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30'
+                            : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                        }`}>
+                          {onHold ? 'On Hold' : 'Active'}
+                        </span>
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openLedger(c._id, c.displayName || c.legalName || 'Client')}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          <span>Ledger</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )
         ) : filtered.length === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400">No credit records found.</div>
         ) : (
