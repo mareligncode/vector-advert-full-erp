@@ -63,19 +63,52 @@ export default function ClientOrderList() {
   const [priority, setPriority] = useState('normal');
   const [estimatedCompletionDate, setEstimatedCompletionDate] = useState('');
 
-  // Tab 2: Signage Items & Manufacturing Specs
-  const [itemTitle, setItemTitle] = useState('');
-  const [detailedDescription, setDetailedDescription] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [widthCm, setWidthCm] = useState(150);
-  const [heightCm, setHeightCm] = useState(60);
-  const [depthReturnCm, setDepthReturnCm] = useState(10);
-  const [unitPrice, setUnitPrice] = useState(12000);
-  const [faceMaterial, setFaceMaterial] = useState('3mm Cast Acrylic (Translucent)');
-  const [returnSideMaterial, setReturnSideMaterial] = useState('Brushed Aluminum Profile 0.8mm');
-  const [backerMaterial, setBackerMaterial] = useState('10mm PVC Forex Sheet');
-  const [ledModuleSpecs, setLedModuleSpecs] = useState('12V High-Output Samsung LED 6500K IP68');
-  const [powerSupplySpecs, setPowerSupplySpecs] = useState('Mean Well 12V 300W IP67 Waterproof');
+  // Tab 2: Signage Items & Manufacturing Specs (multiple items with cost & price estimation)
+  const createEmptyItem = (category = '3d_channel_letters_acrylic') => ({
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    productCategory: category,
+    itemTitle: '',
+    detailedDescription: '',
+    quantity: 1,
+    widthCm: 150,
+    heightCm: 60,
+    depthReturnCm: 10,
+    unitCost: 8500,
+    markupPct: 40,
+    unitPrice: 11900,
+    faceMaterial: '3mm Cast Acrylic (Translucent)',
+    returnSideMaterial: 'Brushed Aluminum Profile 0.8mm',
+    backerMaterial: '10mm PVC Forex Sheet',
+    ledModuleSpecs: '12V High-Output Samsung LED 6500K IP68',
+    powerSupplySpecs: 'Mean Well 12V 300W IP67 Waterproof'
+  });
+
+  const [items, setItems] = useState(() => [createEmptyItem()]);
+
+  const handleAddItem = () => {
+    setItems((prev) => [...prev, createEmptyItem(orderType)]);
+  };
+
+  const handleRemoveItem = (id) => {
+    setItems((prev) => (prev.length > 1 ? prev.filter((it) => it.id !== id) : prev));
+  };
+
+  const handleUpdateItem = (id, field, value) => {
+    setItems((prev) =>
+      prev.map((it) => {
+        if (it.id !== id) return it;
+        const updated = { ...it, [field]: value };
+        if (field === 'unitCost' || field === 'markupPct') {
+          const cost = Math.max(0, Number(field === 'unitCost' ? value : updated.unitCost) || 0);
+          const markup = Math.max(0, Number(field === 'markupPct' ? value : updated.markupPct) || 0);
+          if (cost > 0) {
+            updated.unitPrice = Math.round(cost * (1 + markup / 100));
+          }
+        }
+        return updated;
+      })
+    );
+  };
 
   // Tab 3: Fulfillment & Installation
   const [fulfillmentMethod, setFulfillmentMethod] = useState('on_site_installation');
@@ -114,14 +147,23 @@ export default function ClientOrderList() {
       if (lRes.status === 'fulfilled' && lRes.value?.success) setLeads(lRes.value.data || []);
       if (sRes.status === 'fulfilled' && sRes.value?.success) setSiteSurveys(sRes.value.data || []);
 
-      if (eRes.status === 'fulfilled' && eRes.value?.success) {
+      if (eRes.status === 'fulfilled' && eRes.value?.success && (eRes.value.data || []).length > 0) {
         const empList = eRes.value.data || [];
         setEmployees(empList);
-        if (empList.length > 0) {
-          const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
-          setSalesAccountManager(matched ? matched._id : empList[0]._id);
-          setDesignerId(empList[0]._id);
-        }
+        const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
+        setSalesAccountManager(matched ? matched._id : empList[0]._id);
+        setDesignerId(empList[0]._id);
+      } else if (user?._id) {
+        const fallbackUser = {
+          _id: user._id,
+          firstName: user.firstName || user.name || user.email || 'Current User',
+          lastName: user.lastName || '',
+          email: user.email,
+          employeeCode: user.role || 'USER'
+        };
+        setEmployees([fallbackUser]);
+        setSalesAccountManager(user._id);
+        setDesignerId(user._id);
       }
     } finally {
       setLoading(false);
@@ -153,8 +195,19 @@ export default function ClientOrderList() {
     setSiteSurveyId(sId);
     const survey = siteSurveys.find((s) => s._id === sId);
     if (survey) {
-      if (survey.laserMeasurements?.width) setWidthCm(Math.round(survey.laserMeasurements.width * 100));
-      if (survey.laserMeasurements?.height) setHeightCm(Math.round(survey.laserMeasurements.height * 100));
+      if (survey.laserMeasurements?.width || survey.laserMeasurements?.height) {
+        setItems((prev) =>
+          prev.map((it, idx) =>
+            idx === 0
+              ? {
+                  ...it,
+                  widthCm: survey.laserMeasurements?.width ? Math.round(survey.laserMeasurements.width * 100) : it.widthCm,
+                  heightCm: survey.laserMeasurements?.height ? Math.round(survey.laserMeasurements.height * 100) : it.heightCm
+                }
+              : it
+          )
+        );
+      }
       if (survey.locationAddress?.specificSiteName) {
         setDeliveryAddress(survey.locationAddress.specificSiteName);
       }
@@ -166,9 +219,17 @@ export default function ClientOrderList() {
 
   // Dynamic Commercial Mathematics
   const commercialMath = useMemo(() => {
-    const qty = Math.max(1, Number(quantity) || 1);
-    const uPrice = Math.max(0, Number(unitPrice) || 0);
-    const itemsTotal = qty * uPrice;
+    const itemsTotal = items.reduce((sum, it) => {
+      const qty = Math.max(1, Number(it.quantity) || 1);
+      const uPrice = Math.max(0, Number(it.unitPrice) || 0);
+      return sum + qty * uPrice;
+    }, 0);
+
+    const totalCost = items.reduce((sum, it) => {
+      const qty = Math.max(1, Number(it.quantity) || 1);
+      const uCost = Math.max(0, Number(it.unitCost) || 0);
+      return sum + qty * uCost;
+    }, 0);
 
     const discount = Math.min(itemsTotal, Math.max(0, Number(discountAmount) || 0));
     const taxable = Math.max(0, itemsTotal - discount);
@@ -182,12 +243,23 @@ export default function ClientOrderList() {
     const depositPct = Math.max(0, Math.min(100, Number(advanceDepositRequiredPercentage) || 50));
     const depositReq = Math.round(grandTotal * (depositPct / 100) * 100) / 100;
 
-    const w = Number(widthCm) || 0;
-    const h = Number(heightCm) || 0;
-    const areaSqM = Math.round(((w * h * qty) / 10000) * 100) / 100;
+    const areaSqM = Math.round(
+      items.reduce((sum, it) => {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        const w = Number(it.widthCm) || 0;
+        const h = Number(it.heightCm) || 0;
+        return sum + (w * h * qty) / 10000;
+      }, 0) * 100
+    ) / 100;
+
+    const estimatedProfit = Math.round((taxable - totalCost) * 100) / 100;
+    const marginPct = taxable > 0 ? Math.round((estimatedProfit / taxable) * 1000) / 10 : 0;
 
     return {
       itemsTotal,
+      totalCost,
+      estimatedProfit,
+      marginPct,
       discount,
       taxable,
       vat,
@@ -197,14 +269,11 @@ export default function ClientOrderList() {
       areaSqM
     };
   }, [
-    quantity,
-    unitPrice,
+    items,
     discountAmount,
     vatRatePercentage,
     withholdingTaxApplicable,
-    advanceDepositRequiredPercentage,
-    widthCm,
-    heightCm
+    advanceDepositRequiredPercentage
   ]);
 
   const openCreateModal = () => {
@@ -219,18 +288,7 @@ export default function ClientOrderList() {
       new Date(Date.now() + 10 * 86400000).toISOString().split('T')[0]
     );
 
-    setItemTitle('');
-    setDetailedDescription('');
-    setQuantity(1);
-    setWidthCm(150);
-    setHeightCm(60);
-    setDepthReturnCm(10);
-    setUnitPrice(12000);
-    setFaceMaterial('3mm Cast Acrylic (Translucent)');
-    setReturnSideMaterial('Brushed Aluminum Profile 0.8mm');
-    setBackerMaterial('10mm PVC Forex Sheet');
-    setLedModuleSpecs('12V High-Output Samsung LED 6500K IP68');
-    setPowerSupplySpecs('Mean Well 12V 300W IP67 Waterproof');
+    setItems([createEmptyItem()]);
 
     setFulfillmentMethod('on_site_installation');
     setDeliveryAddress('');
@@ -273,9 +331,37 @@ export default function ClientOrderList() {
       setSubmitting(true);
       setError('');
 
-      const qty = Number(quantity) || 1;
-      const uPrice = Number(unitPrice) || 0;
-      const finalItemTitle = (itemTitle || projectTitle).trim();
+      const requestedItems = items.map((it, idx) => {
+        const qty = Math.max(1, Number(it.quantity) || 1);
+        const uPrice = Math.max(0, Number(it.unitPrice) || 0);
+        const w = Number(it.widthCm) || 10;
+        const h = Number(it.heightCm) || 10;
+        const itemAreaSqM = Math.round(((w * h * qty) / 10000) * 100) / 100;
+        const fallbackTitle = items.length > 1 ? `${projectTitle.trim()} - Item ${idx + 1}` : projectTitle.trim();
+        const finalItemTitle = (it.itemTitle || fallbackTitle).trim();
+
+        return {
+          productCategory: it.productCategory || orderType,
+          itemTitle: finalItemTitle,
+          detailedDescription: (it.detailedDescription || '').trim() || undefined,
+          quantity: qty,
+          dimensions: {
+            widthCm: w,
+            heightCm: h,
+            depthReturnCm: Number(it.depthReturnCm) || 0,
+            totalAreaSqM: itemAreaSqM
+          },
+          initialMaterialSpecifications: {
+            faceMaterial: (it.faceMaterial || '').trim() || undefined,
+            returnSideMaterial: (it.returnSideMaterial || '').trim() || undefined,
+            backerMaterial: (it.backerMaterial || '').trim() || undefined,
+            ledModuleSpecs: (it.ledModuleSpecs || '').trim() || undefined,
+            powerSupplySpecs: (it.powerSupplySpecs || '').trim() || undefined
+          },
+          unitPrice: uPrice,
+          totalPrice: qty * uPrice
+        };
+      });
 
       const payload = {
         clientId,
@@ -290,29 +376,7 @@ export default function ClientOrderList() {
         deliveryAddress: deliveryAddress.trim() || undefined,
         installationNotes: installationNotes.trim() || undefined,
 
-        requestedItems: [
-          {
-            productCategory: orderType,
-            itemTitle: finalItemTitle,
-            detailedDescription: detailedDescription.trim() || undefined,
-            quantity: qty,
-            dimensions: {
-              widthCm: Number(widthCm) || 10,
-              heightCm: Number(heightCm) || 10,
-              depthReturnCm: Number(depthReturnCm) || 0,
-              totalAreaSqM: commercialMath.areaSqM
-            },
-            initialMaterialSpecifications: {
-              faceMaterial: faceMaterial.trim() || undefined,
-              returnSideMaterial: returnSideMaterial.trim() || undefined,
-              backerMaterial: backerMaterial.trim() || undefined,
-              ledModuleSpecs: ledModuleSpecs.trim() || undefined,
-              powerSupplySpecs: powerSupplySpecs.trim() || undefined
-            },
-            unitPrice: uPrice,
-            totalPrice: qty * uPrice
-          }
-        ],
+        requestedItems,
 
         commercial: {
           subtotal: commercialMath.itemsTotal,
@@ -614,7 +678,19 @@ export default function ClientOrderList() {
             </div>
 
             {/* Form Body */}
-            <form onSubmit={handleCreate} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                if (activeTab !== 'commercial') {
+                  e.preventDefault();
+                  const tabs = ['order', 'items', 'fulfillment', 'commercial'];
+                  const idx = tabs.indexOf(activeTab);
+                  if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
+                  return;
+                }
+                handleCreate(e);
+              }}
+              className="flex-1 overflow-y-auto p-6 space-y-4 text-xs"
+            >
               {error && (
                 <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -738,11 +814,17 @@ export default function ClientOrderList() {
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
                       >
                         <option value="">{isAmharic ? '-- ዳሰሳ አልተመረጠም (None) --' : '-- Link Site Survey --'}</option>
-                        {siteSurveys.map((s) => (
-                          <option key={s._id} value={s._id}>
-                            {s.surveyNumber} - {s.locationAddress?.specificSiteName || 'Site'} ({s.status})
-                          </option>
-                        ))}
+                        {siteSurveys.map((s) => {
+                          const siteName =
+                            [s.surveyTitle, s.targetEntity?.clientOrLeadName, s.siteAddress?.specificLocation || s.siteAddress?.subcity || s.siteAddress?.city]
+                              .filter(Boolean)
+                              .join(' - ') || 'Site';
+                          return (
+                            <option key={s._id} value={s._id}>
+                              {s.surveyNumber} - {siteName} ({s.status})
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
                   </div>
@@ -752,149 +834,283 @@ export default function ClientOrderList() {
               {/* TAB 2: Signage Items & Materials */}
               {activeTab === 'items' && (
                 <div className="space-y-4 animate-in fade-in duration-150">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የእቃው ርዕስ (Item Title) *' : 'Signage Item Title *'}
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={itemTitle}
-                        onChange={(e) => setItemTitle(e.target.value)}
-                        placeholder="e.g. 3D Front & Halo Lit Acrylic Letters"
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'ብዛት (Quantity) *' : 'Quantity *'}
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        required
-                        value={quantity}
-                        onChange={(e) => setQuantity(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-bold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Dimensions Box */}
-                  <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
-                        <Ruler className="w-4 h-4 text-[#00ced1]" />
-                        {isAmharic ? 'የምርት ልኬቶች (Dimensions in Centimeters)' : 'Dimensions in Centimeters (cm)'}
+                  {/* Multi-item Header & Summary Bar */}
+                  <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 dark:bg-[#152238]/80 border border-slate-200 dark:border-slate-800">
+                    <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                      <span className="font-bold text-slate-900 dark:text-white">
+                        {items.length} {items.length === 1 ? (isAmharic ? 'ምርት' : 'Sign Item') : (isAmharic ? 'ምርቶች' : 'Sign Items')}
                       </span>
-                      <span className="text-[11px] font-mono text-[#00ced1] font-bold">
-                        Area: {commercialMath.areaSqM} m²
+                      <span className="text-slate-400">•</span>
+                      <span className="font-mono text-[#00ced1] font-bold">
+                        {isAmharic ? 'ጠቅላላ ስፋት' : 'Total Area'}: {commercialMath.areaSqM} m²
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <span className="font-mono text-slate-600 dark:text-slate-300">
+                        {isAmharic ? 'ግምታዊ ወጪ' : 'Est. Cost'}: {commercialMath.totalCost.toLocaleString()} ETB
+                      </span>
+                      <span className="text-slate-400">•</span>
+                      <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400">
+                        {isAmharic ? 'ጠቅላላ ዋጋ' : 'Est. Price'}: {commercialMath.itemsTotal.toLocaleString()} ETB
                       </span>
                     </div>
-
-                    <div className="grid grid-cols-3 gap-3">
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ስፋት (Width cm)' : 'Width (cm) *'}</label>
-                        <input
-                          type="number"
-                          min="1"
-                          required
-                          value={widthCm}
-                          onChange={(e) => setWidthCm(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ቁመት (Height cm)' : 'Height (cm) *'}</label>
-                        <input
-                          type="number"
-                          min="1"
-                          required
-                          value={heightCm}
-                          onChange={(e) => setHeightCm(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ጥልቀት (Depth cm)' : 'Return Depth (cm)'}</label>
-                        <input
-                          type="number"
-                          min="0"
-                          value={depthReturnCm}
-                          onChange={(e) => setDepthReturnCm(e.target.value)}
-                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
-                        />
-                      </div>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={handleAddItem}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00ced1] hover:bg-[#00b8bb] text-slate-950 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isAmharic ? 'ተጨማሪ ምርት ጨምር' : 'Add Sign Item'}</span>
+                    </button>
                   </div>
 
-                  {/* Materials & Components */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የፊት ቁሳቁስ' : 'Face Material'}</label>
-                      <input
-                        type="text"
-                        value={faceMaterial}
-                        onChange={(e) => setFaceMaterial(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የጎን ቁሳቁስ (Returns)' : 'Side Returns Material'}</label>
-                      <input
-                        type="text"
-                        value={returnSideMaterial}
-                        onChange={(e) => setReturnSideMaterial(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የጀርባ ሰሌዳ (Backer)' : 'Backer Material'}</label>
-                      <input
-                        type="text"
-                        value={backerMaterial}
-                        onChange={(e) => setBackerMaterial(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
-                      />
-                    </div>
-                  </div>
+                  {/* Items List */}
+                  <div className="space-y-4">
+                    {items.map((item, idx) => {
+                      const qty = Math.max(1, Number(item.quantity) || 1);
+                      const w = Number(item.widthCm) || 0;
+                      const h = Number(item.heightCm) || 0;
+                      const itemAreaSqM = Math.round(((w * h * qty) / 10000) * 100) / 100;
+                      const lineCost = qty * (Math.max(0, Number(item.unitCost) || 0));
+                      const linePrice = qty * (Math.max(0, Number(item.unitPrice) || 0));
+                      const lineProfit = linePrice - lineCost;
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የመብራት ዝርዝር (LED Specs)' : 'LED Module Specifications'}</label>
-                      <input
-                        type="text"
-                        value={ledModuleSpecs}
-                        onChange={(e) => setLedModuleSpecs(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
-                      />
-                    </div>
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የሃይል አቅርቦት (Power Supply)' : 'Power Supply / Transformer'}</label>
-                      <input
-                        type="text"
-                        value={powerSupplySpecs}
-                        onChange={(e) => setPowerSupplySpecs(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
-                      />
-                    </div>
-                  </div>
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626]/60 space-y-4"
+                        >
+                          {/* Item Card Header */}
+                          <div className="flex items-center justify-between gap-2 pb-2 border-b border-slate-100 dark:border-slate-800">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-lg bg-[#00ced1]/15 text-[#00ced1] font-mono font-bold text-[11px]">
+                                #{idx + 1}
+                              </span>
+                              <span className="font-bold text-slate-900 dark:text-white text-xs truncate max-w-[240px]">
+                                {item.itemTitle.trim() || (isAmharic ? `ምርት ${idx + 1}` : `Sign Item ${idx + 1}`)}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3">
+                              <span className="text-[11px] font-mono font-bold text-slate-600 dark:text-slate-300">
+                                {linePrice.toLocaleString()} ETB
+                              </span>
+                              {items.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveItem(item.id)}
+                                  className="px-2 py-1 rounded-lg text-[11px] font-bold text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                                >
+                                  {isAmharic ? 'አስወግድ' : 'Remove'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
 
-                  <div>
-                    <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                      {isAmharic ? 'ዝርዝር የምርት መግለጫ (Detailed Description)' : 'Detailed Manufacturing Instructions'}
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={detailedDescription}
-                      onChange={(e) => setDetailedDescription(e.target.value)}
-                      placeholder="CNC router cut profile, bevelled edges, IP68 sealed module wire loops, drain holes..."
-                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden focus:ring-2 focus:ring-[#00ced1] resize-none"
-                    />
+                          {/* Title & Quantity */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="sm:col-span-2">
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                                {isAmharic ? 'የእቃው ርዕስ (Item Title) *' : 'Signage Item Title *'}
+                              </label>
+                              <input
+                                type="text"
+                                required
+                                value={item.itemTitle}
+                                onChange={(e) => handleUpdateItem(item.id, 'itemTitle', e.target.value)}
+                                placeholder="e.g. 3D Front & Halo Lit Acrylic Letters"
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
+                              />
+                            </div>
+
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                                {isAmharic ? 'ብዛት (Quantity) *' : 'Quantity *'}
+                              </label>
+                              <input
+                                type="number"
+                                min="1"
+                                required
+                                value={item.quantity}
+                                onChange={(e) => handleUpdateItem(item.id, 'quantity', e.target.value)}
+                                className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-bold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
+                              />
+                            </div>
+                          </div>
+
+                          {/* Dimensions Box */}
+                          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200/80 dark:border-slate-800 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                                <Ruler className="w-4 h-4 text-[#00ced1]" />
+                                {isAmharic ? 'የምርት ልኬቶች (Dimensions in cm)' : 'Dimensions in Centimeters (cm)'}
+                              </span>
+                              <span className="text-[11px] font-mono text-[#00ced1] font-bold">
+                                Area: {itemAreaSqM} m²
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ስፋት (Width cm)' : 'Width (cm) *'}</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={item.widthCm}
+                                  onChange={(e) => handleUpdateItem(item.id, 'widthCm', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ቁመት (Height cm)' : 'Height (cm) *'}</label>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  required
+                                  value={item.heightCm}
+                                  onChange={(e) => handleUpdateItem(item.id, 'heightCm', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ጥልቀት (Depth cm)' : 'Return Depth (cm)'}</label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={item.depthReturnCm}
+                                  onChange={(e) => handleUpdateItem(item.id, 'depthReturnCm', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Cost & Price Estimation Box */}
+                          <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
+                                <Banknote className="w-4 h-4 text-emerald-500" />
+                                {isAmharic ? 'የወጪ እና የዋጋ ግምት (Cost & Price Estimation)' : 'Cost & Price Estimation (ETB)'}
+                              </span>
+                              <div className="flex items-center gap-3 text-[11px] font-mono">
+                                <span className="text-slate-500">Cost: {lineCost.toLocaleString()}</span>
+                                <span className={lineProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400 font-bold' : 'text-rose-500 font-bold'}>
+                                  Profit: {lineProfit.toLocaleString()} ETB
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                              <div>
+                                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                                  {isAmharic ? 'ግምታዊ የአንዱ ወጪ (Unit Cost)' : 'Est. Unit Cost (ETB)'}
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={item.unitCost}
+                                  onChange={(e) => handleUpdateItem(item.id, 'unitCost', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                                  {isAmharic ? 'ትርፍ % (Markup %)' : 'Markup (%)'}
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  value={item.markupPct}
+                                  onChange={(e) => handleUpdateItem(item.id, 'markupPct', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] font-mono outline-hidden"
+                                />
+                              </div>
+
+                              <div>
+                                <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                                  {isAmharic ? 'የአንዱ መሸጫ ዋጋ (Unit Price) *' : 'Unit Selling Price (ETB) *'}
+                                </label>
+                                <input
+                                  type="number"
+                                  min="0"
+                                  required
+                                  value={item.unitPrice}
+                                  onChange={(e) => handleUpdateItem(item.id, 'unitPrice', e.target.value)}
+                                  className="w-full px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-white dark:bg-[#0e1626] font-mono font-bold text-emerald-600 dark:text-emerald-400 outline-hidden focus:ring-2 focus:ring-emerald-500"
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Materials & Components */}
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የፊት ቁሳቁስ' : 'Face Material'}</label>
+                              <input
+                                type="text"
+                                value={item.faceMaterial}
+                                onChange={(e) => handleUpdateItem(item.id, 'faceMaterial', e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የጎን ቁሳቁስ (Returns)' : 'Side Returns Material'}</label>
+                              <input
+                                type="text"
+                                value={item.returnSideMaterial}
+                                onChange={(e) => handleUpdateItem(item.id, 'returnSideMaterial', e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የጀርባ ሰሌዳ (Backer)' : 'Backer Material'}</label>
+                              <input
+                                type="text"
+                                value={item.backerMaterial}
+                                onChange={(e) => handleUpdateItem(item.id, 'backerMaterial', e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የመብራት ዝርዝር (LED Specs)' : 'LED Module Specifications'}</label>
+                              <input
+                                type="text"
+                                value={item.ledModuleSpecs}
+                                onChange={(e) => handleUpdateItem(item.id, 'ledModuleSpecs', e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">{isAmharic ? 'የሃይል አቅርቦት (Power Supply)' : 'Power Supply / Transformer'}</label>
+                              <input
+                                type="text"
+                                value={item.powerSupplySpecs}
+                                onChange={(e) => handleUpdateItem(item.id, 'powerSupplySpecs', e.target.value)}
+                                className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                              {isAmharic ? 'ዝርዝር የምርት መግለጫ (Detailed Description)' : 'Detailed Manufacturing Instructions'}
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={item.detailedDescription}
+                              onChange={(e) => handleUpdateItem(item.id, 'detailedDescription', e.target.value)}
+                              placeholder="CNC router cut profile, bevelled edges, IP68 sealed module wire loops, drain holes..."
+                              className="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] outline-hidden focus:ring-2 focus:ring-[#00ced1] resize-none"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -949,18 +1165,20 @@ export default function ClientOrderList() {
               {activeTab === 'commercial' && (
                 <div className="space-y-4 animate-in fade-in duration-150">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የአንዱ ዋጋ (Unit Price ETB) *' : 'Unit Price (ETB) *'}
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        required
-                        value={unitPrice}
-                        onChange={(e) => setUnitPrice(e.target.value)}
-                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-mono font-bold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
-                      />
+                    <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200 dark:border-slate-800 space-y-1">
+                      <div className="text-[11px] font-bold text-slate-500 uppercase">
+                        {isAmharic ? 'የምርቶች ወጪ እና ትርፍ ግምት' : 'Cost & Margin Estimate'} ({items.length} {items.length === 1 ? 'item' : 'items'})
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-600 dark:text-slate-300">Est. Total Cost:</span>
+                        <span className="font-mono font-bold">{commercialMath.totalCost.toLocaleString()} ETB</span>
+                      </div>
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="text-slate-600 dark:text-slate-300">Est. Gross Profit:</span>
+                        <span className={`font-mono font-bold ${commercialMath.estimatedProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'}`}>
+                          {commercialMath.estimatedProfit.toLocaleString()} ETB ({commercialMath.marginPct}%)
+                        </span>
+                      </div>
                     </div>
 
                     <div>
@@ -1006,19 +1224,21 @@ export default function ClientOrderList() {
                       />
                     </div>
 
-                    <div>
-                      <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የቅድመ ክፍያ %' : 'Advance Deposit (%)'}
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        max="100"
-                        value={advanceDepositRequiredPercentage}
-                        onChange={(e) => setAdvanceDepositRequiredPercentage(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-mono font-bold outline-hidden"
-                      />
-                    </div>
+                    {paymentTermsType === 'cash_advance_deposit' && (
+                      <div>
+                        <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
+                          {isAmharic ? 'የቅድመ ክፍያ %' : 'Advance Deposit (%)'}
+                        </label>
+                        <input
+                          type="number"
+                          min="0"
+                          max="100"
+                          value={advanceDepositRequiredPercentage}
+                          onChange={(e) => setAdvanceDepositRequiredPercentage(e.target.value)}
+                          className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-mono font-bold outline-hidden"
+                        />
+                      </div>
+                    )}
                   </div>
 
                   <div className="pt-1">
@@ -1069,10 +1289,12 @@ export default function ClientOrderList() {
                       <span className="text-[#00ced1] font-mono">{commercialMath.grandTotal.toLocaleString()} ETB</span>
                     </div>
 
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex justify-between font-black text-xs text-emerald-600 dark:text-emerald-400">
-                      <span>{isAmharic ? `የሚጠበቅ ቅድመ ክፍያ (${advanceDepositRequiredPercentage}%):` : `Required Advance Deposit (${advanceDepositRequiredPercentage}%):`}</span>
-                      <span className="font-mono">{commercialMath.depositReq.toLocaleString()} ETB</span>
-                    </div>
+                    {paymentTermsType === 'cash_advance_deposit' && (
+                      <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex justify-between font-black text-xs text-emerald-600 dark:text-emerald-400">
+                        <span>{isAmharic ? `የሚጠበቅ ቅድመ ክፍያ (${advanceDepositRequiredPercentage}%):` : `Required Advance Deposit (${advanceDepositRequiredPercentage}%):`}</span>
+                        <span className="font-mono">{commercialMath.depositReq.toLocaleString()} ETB</span>
+                      </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1104,6 +1326,7 @@ export default function ClientOrderList() {
 
                   {activeTab !== 'commercial' ? (
                     <button
+                      key="next-btn"
                       type="button"
                       onClick={() => {
                         const tabs = ['order', 'items', 'fulfillment', 'commercial'];
@@ -1116,6 +1339,7 @@ export default function ClientOrderList() {
                     </button>
                   ) : (
                     <button
+                      key="submit-btn"
                       type="submit"
                       disabled={submitting}
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"

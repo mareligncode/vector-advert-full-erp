@@ -132,6 +132,110 @@ export async function generateInvoiceFromOrder(orderId, invoiceType = 'proforma'
   return await invoice.save();
 }
 
+export async function createManualInvoice(payload, userId) {
+  const {
+    clientId,
+    invoiceType = 'proforma',
+    lineItems = [],
+    discountAmount = 0,
+    vatRate = 15,
+    withholdingTaxApplicable = false,
+    advanceDepositRequiredPercentage = 50,
+    paymentTermType = 'immediate_due_on_receipt',
+    validityDays = 15,
+    notes
+  } = payload;
+
+  const client = await Client.findById(clientId);
+  if (!client) {
+    const err = new Error('Client not found');
+    err.statusCode = 404;
+    throw err;
+  }
+
+  if (!Array.isArray(lineItems) || lineItems.length === 0) {
+    const err = new Error('At least one line item is required');
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const normalizedItems = lineItems.map((item) => {
+    const qty = Math.max(1, Number(item.quantity) || 1);
+    const uPrice = Math.max(0, Number(item.unitPrice) || 0);
+    return {
+      description: String(item.description || 'Signage Item').trim(),
+      quantity: qty,
+      unitPrice: uPrice,
+      totalPrice: Math.round(qty * uPrice * 100) / 100
+    };
+  });
+
+  const subtotal = normalizedItems.reduce((sum, it) => sum + it.totalPrice, 0);
+  const discount = Math.min(subtotal, Math.max(0, Number(discountAmount) || 0));
+  const taxableAmount = Math.max(0, subtotal - discount);
+  const effectiveVatRate = Math.max(0, Number(vatRate) || 0);
+  const vatAmount = Math.round(taxableAmount * (effectiveVatRate / 100) * 100) / 100;
+  const withholdingTaxRate = withholdingTaxApplicable ? 2 : 0;
+  const withholdingTaxAmount = withholdingTaxApplicable
+    ? Math.round(taxableAmount * 0.02 * 100) / 100
+    : 0;
+  const grossTotalAmount = Math.round((taxableAmount + vatAmount) * 100) / 100;
+  const depositPct = Math.max(0, Math.min(100, Number(advanceDepositRequiredPercentage) || 0));
+  const advanceDepositAmountRequired = Math.round(grossTotalAmount * (depositPct / 100) * 100) / 100;
+
+  const prefix = invoiceType === 'tax_invoice' ? 'INV' : 'PI';
+  const invoiceNumber = `${prefix}-${Date.now().toString().slice(-6)}-${Math.floor(100 + Math.random() * 900)}`;
+
+  const issueDate = new Date();
+  const dueDate = new Date(issueDate.getTime() + (Number(validityDays) || 15) * 24 * 60 * 60 * 1000);
+
+  const billingAddress = [
+    client.address?.officeNumber ? `Office ${client.address.officeNumber}` : null,
+    client.address?.subcity ? `Subcity ${client.address.subcity}` : null,
+    client.address?.city || 'Addis Ababa'
+  ].filter(Boolean).join(', ') || 'Addis Ababa, Ethiopia';
+
+  const invoice = new Invoice({
+    invoiceNumber,
+    invoiceType,
+    clientId: client._id,
+    status: 'issued',
+    buyerCredentials: {
+      legalCompanyName: client.legalName || client.displayName,
+      tin: client.businessCompliance?.tin || '',
+      vatRegistrationNumber: client.businessCompliance?.vatRegistrationNumber || '',
+      billingAddress
+    },
+    issueDate,
+    validityDays: Number(validityDays) || 15,
+    paymentTermType,
+    dueDate,
+    lineItems: normalizedItems,
+    pricingBreakdown: {
+      subtotal,
+      discountAmount: discount,
+      taxableAmount,
+      vatRate: effectiveVatRate,
+      vatAmount,
+      withholdingTaxApplicable: Boolean(withholdingTaxApplicable),
+      withholdingTaxRate,
+      withholdingTaxAmount,
+      grossTotalAmount,
+      advanceDepositRequiredPercentage: depositPct,
+      advanceDepositAmountRequired
+    },
+    totalPaidAmount: 0,
+    withholdingTaxVoucherAmount: 0,
+    outstandingBalance: grossTotalAmount,
+    isCreditDispatched: false,
+    notes: notes ? String(notes).trim() : undefined,
+    issuedBy: userId
+  });
+
+  await invoice.save();
+  return invoice;
+}
+
 export async function getInvoices(filters = {}, pagination = {}) {
   const query = {};
 
@@ -205,41 +309,66 @@ export async function getInvoiceById(invoiceId) {
 }
 
 export async function convertProformaToTaxInvoice(invoiceId, fiscalData = {}, userId) {
-  const invoice = await Invoice.findById(invoiceId);
-  if (!invoice) {
+  const proforma = await Invoice.findById(invoiceId);
+  if (!proforma) {
     const error = new Error('Invoice not found');
     error.statusCode = 404;
     throw error;
   }
 
-  if (invoice.invoiceType !== 'proforma') {
-    const error = new Error(`Invoice is already of type '${invoice.invoiceType}', only 'proforma' can be converted`);
+  if (proforma.invoiceType !== 'proforma') {
+    const error = new Error(`Invoice is already of type '${proforma.invoiceType}', only 'proforma' can be converted`);
     error.statusCode = 400;
     throw error;
   }
 
-  if (invoice.status === 'cancelled') {
+  if (proforma.status === 'cancelled') {
     const error = new Error('Cannot convert a cancelled proforma invoice');
+    error.statusCode = 400;
+    throw error;
+  }
+
+  if (proforma.status === 'converted') {
+    const error = new Error('Proforma invoice has already been converted to a tax invoice');
     error.statusCode = 400;
     throw error;
   }
 
   const taxInvoiceNumber = await generateCode('INV', Invoice, 'invoiceNumber');
 
-  invoice.proformaReferenceCode = invoice.invoiceNumber;
-  invoice.invoiceNumber = taxInvoiceNumber;
-  invoice.invoiceType = 'tax_invoice';
-  invoice.issueDate = new Date();
-  invoice.approvedByFinance = userId;
+  proforma.status = 'converted';
+  await proforma.save();
 
-  if (fiscalData.fiscalReceiptReference) {
-    invoice.fiscalReceiptReference = fiscalData.fiscalReceiptReference;
-  }
-  if (fiscalData.bankRemittanceAccounts && Array.isArray(fiscalData.bankRemittanceAccounts)) {
-    invoice.bankRemittanceAccounts = fiscalData.bankRemittanceAccounts;
-  }
+  const taxInvoice = new Invoice({
+    invoiceNumber: taxInvoiceNumber,
+    invoiceType: 'tax_invoice',
+    proformaReferenceCode: proforma.invoiceNumber,
+    clientOrderId: proforma.clientOrderId || null,
+    jobOrderId: proforma.jobOrderId || null,
+    clientId: proforma.clientId,
+    status: 'issued',
+    buyerCredentials: proforma.buyerCredentials,
+    issueDate: new Date(),
+    validityDays: proforma.validityDays,
+    paymentTermType: proforma.paymentTermType,
+    dueDate: proforma.dueDate,
+    lineItems: proforma.lineItems,
+    pricingBreakdown: proforma.pricingBreakdown,
+    totalPaidAmount: 0,
+    withholdingTaxVoucherAmount: 0,
+    outstandingBalance: proforma.pricingBreakdown?.grossTotalAmount ?? proforma.outstandingBalance ?? 0,
+    isCreditDispatched: false,
+    fiscalReceiptReference: fiscalData.fiscalReceiptReference || null,
+    bankRemittanceAccounts:
+      fiscalData.bankRemittanceAccounts && Array.isArray(fiscalData.bankRemittanceAccounts)
+        ? fiscalData.bankRemittanceAccounts
+        : proforma.bankRemittanceAccounts,
+    notes: proforma.notes,
+    issuedBy: userId,
+    approvedByFinance: userId
+  });
 
-  return await invoice.save();
+  return await taxInvoice.save();
 }
 
 export async function cancelInvoice(invoiceId, reason, userId) {

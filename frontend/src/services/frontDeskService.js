@@ -123,9 +123,9 @@ export const COMPANY_SCALE_OPTIONS = [
 ];
 
 export const QUALIFICATION_RATINGS = [
-  { value: 'hot', label: 'Hot 🔥 (አስቸኳይ/ከፍተኛ)', color: 'text-rose-500 bg-rose-500/10' },
-  { value: 'warm', label: 'Warm ☀️ (መካከለኛ ፍላጎት)', color: 'text-amber-500 bg-amber-500/10' },
-  { value: 'cold', label: 'Cold ❄️ (ዝቅተኛ/ረጅም ጊዜ)', color: 'text-sky-500 bg-sky-500/10' }
+  { value: 'hot', label: 'Hot', color: 'text-rose-500 bg-rose-500/10' },
+  { value: 'warm', label: 'Warm', color: 'text-amber-500 bg-amber-500/10' },
+  { value: 'cold', label: 'Cold', color: 'text-sky-500 bg-sky-500/10' }
 ];
 
 export const leadService = {

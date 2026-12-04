@@ -674,7 +674,19 @@ export default function ClientList() {
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                if (activeTab !== 'compliance') {
+                  e.preventDefault();
+                  const tabs = ['general', 'contacts', 'address', 'compliance'];
+                  const idx = tabs.indexOf(activeTab);
+                  if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
+                  return;
+                }
+                handleSave(e);
+              }}
+              className="flex-1 overflow-y-auto p-6 space-y-4 text-xs"
+            >
               {error && (
                 <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -1361,6 +1373,7 @@ export default function ClientList() {
 
                   {activeTab !== 'compliance' ? (
                     <button
+                      key="next-btn"
                       type="button"
                       onClick={() => {
                         const tabs = ['general', 'contacts', 'address', 'compliance'];
@@ -1373,6 +1386,7 @@ export default function ClientList() {
                     </button>
                   ) : (
                     <button
+                      key="submit-btn"
                       type="submit"
                       disabled={submitting}
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"

@@ -340,7 +340,17 @@ export async function updateClient(clientId, updateData, userId) {
 
   delete updateData.clientCode;
   delete updateData.createdBy;
-  delete updateData.creditTerms; // Credit terms must be updated via updateClientCreditTerms
+
+  if (updateData.creditTerms) {
+    client.creditTerms = {
+      ...(client.creditTerms?.toObject ? client.creditTerms.toObject() : client.creditTerms || {}),
+      allowCredit: Boolean(updateData.creditTerms.allowCredit),
+      creditLimit: updateData.creditTerms.allowCredit ? Number(updateData.creditTerms.creditLimit) || 0 : 0,
+      creditPeriodDays: updateData.creditTerms.allowCredit ? Number(updateData.creditTerms.creditPeriodDays) || 30 : 0,
+      gracePeriodDays: updateData.creditTerms.allowCredit ? Number(updateData.creditTerms.gracePeriodDays) || 5 : 5
+    };
+    delete updateData.creditTerms;
+  }
 
   // Check TIN uniqueness if changing
   if (updateData?.businessCompliance?.tin && updateData.businessCompliance.tin !== client.businessCompliance?.tin) {

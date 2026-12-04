@@ -25,6 +25,19 @@ export async function createInvoiceFromOrder(req, res, next) {
   }
 }
 
+export async function createManualInvoice(req, res, next) {
+  try {
+    const invoice = await billingCreditService.createManualInvoice(req.body, req.user?._id);
+    res.status(201).json({
+      success: true,
+      message: `${invoice.invoiceType === 'tax_invoice' ? 'Commercial Tax' : 'Proforma'} Invoice created successfully`,
+      data: invoice
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function getInvoices(req, res, next) {
   try {
     const result = await billingCreditService.getInvoices(req.query, req.query);

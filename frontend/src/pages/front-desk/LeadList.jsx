@@ -55,6 +55,8 @@ export default function LeadList() {
 
   // Modal & Tab state
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [convertModalLead, setConvertModalLead] = useState(null);
+  const [converting, setConverting] = useState(false);
   const [editingLead, setEditingLead] = useState(null);
   const [activeTab, setActiveTab] = useState('info'); // 'info' | 'contact' | 'location' | 'interests'
 
@@ -297,26 +299,26 @@ export default function LeadList() {
     }
   };
 
-  const handleConvertToClient = async (lead) => {
-    if (
-      !window.confirm(
-        isAmharic
-          ? `${lead.name} ን ወደ ቋሚ ደንበኛ (Client) መቀየር ይፈልጋሉ?`
-          : `Convert lead "${lead.name}" into an official Client profile?`
-      )
-    ) {
-      return;
-    }
+  const handleConvertToClient = (lead) => {
+    setConvertModalLead(lead);
+  };
+
+  const confirmConvertToClient = async () => {
+    if (!convertModalLead) return;
+    setConverting(true);
     try {
-      const res = await leadService.convertToClient(lead._id, {
-        displayName: lead.companyName || lead.name,
-        legalName: lead.companyName || lead.name
+      const res = await leadService.convertToClient(convertModalLead._id, {
+        displayName: convertModalLead.companyName || convertModalLead.name,
+        legalName: convertModalLead.companyName || convertModalLead.name
       });
       if (res.success) {
+        setConvertModalLead(null);
         fetchInitialData();
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to convert lead');
+    } finally {
+      setConverting(false);
     }
   };
 
@@ -390,7 +392,7 @@ export default function LeadList() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold text-slate-700 dark:text-slate-300"
         >
-          <option value="all">{isAmharic ? 'ሁሉም ሁኔታዎች (All Status)' : 'All Statuses'}</option>
+          <option value="all">{isAmharic ? 'ሁሉም ሁኔታዎች' : 'All Statuses'}</option>
           {LEAD_STATUSES.map((s) => (
             <option key={s} value={s}>
               {s.replace(/_/g, ' ').toUpperCase()}
@@ -403,10 +405,10 @@ export default function LeadList() {
           onChange={(e) => setRatingFilter(e.target.value)}
           className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold text-slate-700 dark:text-slate-300"
         >
-          <option value="all">{isAmharic ? 'ሁሉም ደረጃ (All Ratings)' : 'All Qualification Ratings'}</option>
-          <option value="hot">🔥 Hot (ከፍተኛ ፍላጎት)</option>
-          <option value="warm">☀️ Warm (መካከለኛ)</option>
-          <option value="cold">❄️ Cold (ዝቅተኛ)</option>
+          <option value="all">{isAmharic ? 'ሁሉም ደረጃዎች' : 'All Qualification Ratings'}</option>
+          <option value="hot">{isAmharic ? 'ከፍተኛ ፍላጎት' : 'Hot'}</option>
+          <option value="warm">{isAmharic ? 'መካከለኛ' : 'Warm'}</option>
+          <option value="cold">{isAmharic ? 'ዝቅተኛ' : 'Cold'}</option>
         </select>
       </div>
 
@@ -495,12 +497,12 @@ export default function LeadList() {
                       </div>
                       {firstInt?.illuminationType && (
                         <div className="text-[10px] text-slate-400 capitalize">
-                          💡 {firstInt.illuminationType.replace(/_/g, ' ')}
+                          {firstInt.illuminationType.replace(/_/g, ' ')}
                         </div>
                       )}
                       {dimStr && (
                         <div className="text-[10px] text-[#00ced1] font-mono mt-0.5">
-                          📐 {dimStr}
+                          {dimStr}
                         </div>
                       )}
                     </td>
@@ -680,7 +682,19 @@ export default function LeadList() {
             </div>
 
             {/* Modal Body Form */}
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
+            <form
+              onSubmit={(e) => {
+                if (activeTab !== 'interests') {
+                  e.preventDefault();
+                  const tabs = ['info', 'contact', 'location', 'interests'];
+                  const idx = tabs.indexOf(activeTab);
+                  if (idx < tabs.length - 1) setActiveTab(tabs[idx + 1]);
+                  return;
+                }
+                handleSave(e);
+              }}
+              className="flex-1 overflow-y-auto p-6 space-y-4 text-xs"
+            >
               {error && (
                 <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 shrink-0" />
@@ -708,7 +722,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የድርጅት ስም (Company Name)' : 'Company / Brand Name'}
+                        {isAmharic ? 'የድርጅት ስም' : 'Company / Brand Name'}
                       </label>
                       <input
                         type="text"
@@ -723,7 +737,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የጥያቄው ምንጭ (Lead Source) *' : 'Lead Source *'}
+                        {isAmharic ? 'የጥያቄው ምንጭ *' : 'Lead Source *'}
                       </label>
                       <select
                         value={source}
@@ -740,7 +754,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የአሁን ሁኔታ (Status) *' : 'Current Status *'}
+                        {isAmharic ? 'የአሁን ሁኔታ *' : 'Current Status *'}
                       </label>
                       <select
                         value={status}
@@ -759,7 +773,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የደንበኛ ፍላጎት ደረጃ (Rating)' : 'Qualification Rating'}
+                        {isAmharic ? 'የደንበኛ ፍላጎት ደረጃ' : 'Qualification Rating'}
                       </label>
                       <div className="grid grid-cols-3 gap-2">
                         {QUALIFICATION_RATINGS.map((r) => (
@@ -781,14 +795,14 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የተመደበለት ሰራተኛ (Account Rep)' : 'Assigned Sales / Account Rep'}
+                        {isAmharic ? 'የተመደበለት ሰራተኛ' : 'Assigned Sales / Account Rep'}
                       </label>
                       <select
                         value={assignedTo}
                         onChange={(e) => setAssignedTo(e.target.value)}
                         className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
                       >
-                        <option value="">{isAmharic ? '-- አልተመደበም (Unassigned) --' : '-- Select Employee --'}</option>
+                        <option value="">{isAmharic ? '-- አልተመደበም --' : '-- Select Employee --'}</option>
                         {employees.map((emp) => (
                           <option key={emp._id} value={emp._id}>
                             {emp.firstName} {emp.lastName} ({emp.employeeCode} - {emp.role?.toUpperCase()})
@@ -806,7 +820,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የተጠሪ ስም (Contact Person) *' : 'Contact Person Full Name *'}
+                        {isAmharic ? 'የተጠሪ ስም *' : 'Contact Person Full Name *'}
                       </label>
                       <input
                         type="text"
@@ -820,7 +834,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የስራ ሃላፊነት (Job Title)' : 'Job Title / Position'}
+                        {isAmharic ? 'የስራ ሃላፊነት' : 'Job Title / Position'}
                       </label>
                       <input
                         type="text"
@@ -835,7 +849,7 @@ export default function LeadList() {
                   <div className="p-3 rounded-2xl bg-slate-50 dark:bg-[#152238]/60 border border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
                     <div>
                       <span className="font-black text-slate-900 dark:text-white block">
-                        {isAmharic ? 'ዋና ውሳኔ ሰጪ ነው? (Key Decision Maker)' : 'Primary Decision Maker?'}
+                        {isAmharic ? 'ዋና ውሳኔ ሰጪ ነው?' : 'Primary Decision Maker?'}
                       </span>
                       <span className="text-[11px] text-slate-400">
                         {isAmharic ? 'ይህ ግለሰብ በግዢው እና በዲዛይኑ ላይ በቀጥታ ይወስናል' : 'Authorizes quotation approvals, design sign-offs, and procurement'}
@@ -930,7 +944,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'ከተማ (City)' : 'City'}
+                        {isAmharic ? 'ከተማ' : 'City'}
                       </label>
                       <input
                         type="text"
@@ -942,7 +956,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'ክፍለ ከተማ (Subcity)' : 'Subcity (ክፍለ ከተማ)'}
+                        {isAmharic ? 'ክፍለ ከተማ' : 'Subcity'}
                       </label>
                       <select
                         value={subcity}
@@ -959,7 +973,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'ወረዳ (Woreda)' : 'Woreda'}
+                        {isAmharic ? 'ወረዳ' : 'Woreda'}
                       </label>
                       <input
                         type="text"
@@ -973,7 +987,7 @@ export default function LeadList() {
 
                   <div>
                     <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                      {isAmharic ? 'ዝርዝር ቦታ / ምልክት (Specific Landmark)' : 'Specific Location / Landmark'}
+                      {isAmharic ? 'ዝርዝር ቦታ / ምልክት' : 'Specific Location / Landmark'}
                     </label>
                     <input
                       type="text"
@@ -988,7 +1002,7 @@ export default function LeadList() {
                     <div className="space-y-0.5">
                       <span className="font-black text-amber-600 dark:text-amber-400 flex items-center gap-1.5 text-xs">
                         <Compass className="w-4 h-4" />
-                        {isAmharic ? 'የቦታ ዳሰሳ እና ልኬት ያስፈልገዋል? (Site Survey Required)' : 'Site Survey & Dimension Measurement Required?'}
+                        {isAmharic ? 'የቦታ ዳሰሳ እና ልኬት ያስፈልገዋል?' : 'Site Survey & Dimension Measurement Required?'}
                       </span>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
                         {isAmharic
@@ -1015,7 +1029,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የምርት አይነት (Product Category) *' : 'Signage / Fabrication Category *'}
+                        {isAmharic ? 'የምርት አይነት *' : 'Signage / Fabrication Category *'}
                       </label>
                       <select
                         value={productCategory}
@@ -1032,7 +1046,7 @@ export default function LeadList() {
 
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የብርሃን አሰራር (Illumination Type)' : 'Illumination Method'}
+                        {isAmharic ? 'የብርሃን አሰራር' : 'Illumination Method'}
                       </label>
                       <select
                         value={illuminationType}
@@ -1053,7 +1067,7 @@ export default function LeadList() {
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5 text-xs">
                         <Ruler className="w-4 h-4 text-[#00ced1]" />
-                        {isAmharic ? 'የተገመተ ልኬት (Estimated Dimensions)' : 'Estimated Sign Dimensions'}
+                        {isAmharic ? 'የተገመተ ልኬት' : 'Estimated Sign Dimensions'}
                       </span>
                       <select
                         value={dimUnit}
@@ -1068,7 +1082,7 @@ export default function LeadList() {
 
                     <div className="grid grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ስፋት (Width)' : 'Width'}</label>
+                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ስፋት' : 'Width'}</label>
                         <input
                           type="number"
                           step="0.01"
@@ -1080,7 +1094,7 @@ export default function LeadList() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ቁመት (Height)' : 'Height'}</label>
+                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ቁመት' : 'Height'}</label>
                         <input
                           type="number"
                           step="0.01"
@@ -1092,7 +1106,7 @@ export default function LeadList() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ጥልቀት (Depth)' : 'Depth / Thickness'}</label>
+                        <label className="block text-[11px] font-medium text-slate-500 mb-1">{isAmharic ? 'ጥልቀት' : 'Depth / Thickness'}</label>
                         <input
                           type="number"
                           step="0.01"
@@ -1108,7 +1122,7 @@ export default function LeadList() {
 
                   <div>
                     <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                      {isAmharic ? 'የስፔስፊኬሽን እና የቁሳቁስ ማስታወሻ (Specifications Summary)' : 'Specifications & Material Preferences'}
+                      {isAmharic ? 'የስፔስፊኬሽን እና የቁሳቁስ ማስታወሻ' : 'Specifications & Material Preferences'}
                     </label>
                     <textarea
                       rows={2}
@@ -1123,7 +1137,7 @@ export default function LeadList() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                     <div>
                       <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
-                        {isAmharic ? 'የተገመተ ዋጋ (Estimated Budget ETB)' : 'Estimated Budget (ETB)'}
+                        {isAmharic ? 'የተገመተ ዋጋ (ETB)' : 'Estimated Budget (ETB)'}
                       </label>
                       <div className="relative">
                         <Banknote className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -1146,7 +1160,7 @@ export default function LeadList() {
                           onChange={(e) => setIsFlexibleBudget(e.target.checked)}
                           className="w-4 h-4 rounded-sm accent-[#00ced1]"
                         />
-                        <span>{isAmharic ? 'ተለዋዋጭ በጀት ነው (Flexible Budget)' : 'Flexible / Negotiable Budget'}</span>
+                        <span>{isAmharic ? 'ተለዋዋጭ በጀት ነው' : 'Flexible / Negotiable Budget'}</span>
                       </label>
                     </div>
                   </div>
@@ -1180,6 +1194,7 @@ export default function LeadList() {
 
                   {activeTab !== 'interests' ? (
                     <button
+                      key="next-btn"
                       type="button"
                       onClick={() => {
                         const tabs = ['info', 'contact', 'location', 'interests'];
@@ -1192,6 +1207,7 @@ export default function LeadList() {
                     </button>
                   ) : (
                     <button
+                      key="submit-btn"
                       type="submit"
                       disabled={submitting}
                       className="inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
@@ -1209,6 +1225,70 @@ export default function LeadList() {
                 </div>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Convert Lead to Client Confirmation Modal */}
+      {convertModalLead && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-[#00ced1]" />
+                <span>{isAmharic ? 'ወደ ደንበኛ መቀየር' : 'Convert Lead to Client'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => !converting && setConvertModalLead(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3 text-sm text-slate-600 dark:text-slate-300">
+              <p>
+                {isAmharic
+                  ? `"${convertModalLead.name}" ን ወደ ቋሚ ደንበኛ መቀየር ይፈልጋሉ?`
+                  : `Convert lead "${convertModalLead.name}" into an official Client profile?`}
+              </p>
+              {convertModalLead.companyName && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {isAmharic ? 'ድርጅት፡ ' : 'Company: '}
+                  <span className="font-semibold text-slate-700 dark:text-slate-200">
+                    {convertModalLead.companyName}
+                  </span>
+                </p>
+              )}
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 bg-slate-50/50 dark:bg-[#152238]/30">
+              <button
+                type="button"
+                disabled={converting}
+                onClick={() => setConvertModalLead(null)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 cursor-pointer disabled:opacity-50"
+              >
+                {isAmharic ? 'ሰርዝ' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={converting}
+                onClick={confirmConvertToClient}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-md shadow-[#00ced1]/20 cursor-pointer disabled:opacity-50"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>
+                  {converting
+                    ? isAmharic
+                      ? 'እየተቀየረ ነው...'
+                      : 'Converting...'
+                    : isAmharic
+                    ? 'ወደ ደንበኛ ቀይር'
+                    : 'Convert to Client'}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       )}

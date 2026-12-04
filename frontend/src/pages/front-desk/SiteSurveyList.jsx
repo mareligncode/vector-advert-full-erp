@@ -7,7 +7,8 @@ import {
   CheckCircle2,
   X,
   AlertCircle,
-  ShieldCheck
+  ShieldCheck,
+  Eye
 } from 'lucide-react';
 import {
   siteSurveyService,
@@ -40,6 +41,7 @@ export default function SiteSurveyList() {
 
   // Schedule Modal
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [viewSurvey, setViewSurvey] = useState(null);
   const [entityType, setEntityType] = useState('Lead');
   const [entityId, setEntityId] = useState('');
   const [surveyTitle, setSurveyTitle] = useState('');
@@ -58,7 +60,8 @@ export default function SiteSurveyList() {
   const [widthMeters, setWidthMeters] = useState('');
   const [heightMeters, setHeightMeters] = useState('');
   const [groundHeight, setGroundHeight] = useState('');
-  const [wallSurfaceType, setWallSurfaceType] = useState('concrete');
+  const [wallSurfaceType, setWallSurfaceType] = useState('reinforced_concrete');
+  const [accessEquipmentRequired, setAccessEquipmentRequired] = useState('standard_ladder');
   const [findingsNotes, setFindingsNotes] = useState('');
 
   const fetchAll = async () => {
@@ -73,7 +76,19 @@ export default function SiteSurveyList() {
       if (sRes.status === 'fulfilled' && sRes.value?.success) setSurveys(sRes.value.data || []);
       if (lRes.status === 'fulfilled' && lRes.value?.success) setLeads(lRes.value.data || []);
       if (cRes.status === 'fulfilled' && cRes.value?.success) setClients(cRes.value.data || []);
-      if (eRes.status === 'fulfilled' && eRes.value?.success) setEmployees(eRes.value.data || []);
+      if (eRes.status === 'fulfilled' && eRes.value?.success && (eRes.value.data || []).length > 0) {
+        setEmployees(eRes.value.data || []);
+      } else if (user?._id) {
+        setEmployees([
+          {
+            _id: user._id,
+            firstName: user.firstName || user.name || user.email || 'Current User',
+            lastName: user.lastName || '',
+            email: user.email,
+            employeeCode: user.role || 'USER'
+          }
+        ]);
+      }
     } finally {
       setLoading(false);
     }
@@ -128,6 +143,7 @@ export default function SiteSurveyList() {
           installationHeightFromGround: Number(groundHeight) || 0
         },
         wallSurfaceType,
+        accessEquipmentRequired,
         technicalFindings: findingsNotes
       });
       if (res.success) {
@@ -220,6 +236,14 @@ export default function SiteSurveyList() {
                     <StatusBadge status={s.status} />
                   </td>
                   <td className="py-3.5 px-4 text-right space-x-1">
+                    <button
+                      type="button"
+                      onClick={() => setViewSurvey(s)}
+                      title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
+                      className="inline-flex items-center justify-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                    </button>
                     {s.status === 'scheduled' && (
                       <button
                         type="button"
@@ -432,18 +456,36 @@ export default function SiteSurveyList() {
               <div>
                 <label className="block font-bold mb-1">Wall Surface Type *</label>
                 <select
+                  required
                   value={wallSurfaceType}
                   onChange={(e) => setWallSurfaceType(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                 >
-                  <option value="concrete">Concrete</option>
+                  <option value="reinforced_concrete">Reinforced Concrete</option>
+                  <option value="hollow_concrete_block_hcb">Hollow Concrete Block (HCB)</option>
                   <option value="brick_masonry">Brick Masonry</option>
-                  <option value="steel_structure">Steel Structure</option>
                   <option value="glass_curtain_wall">Glass Curtain Wall</option>
-                  <option value="alucobond_acp">Alucobond (ACP)</option>
-                  <option value="corrugated_sheet_metal">Corrugated Sheet Metal</option>
-                  <option value="timber_wood">Timber Wood</option>
-                  <option value="plasterboard_gypsum">Plasterboard Gypsum</option>
+                  <option value="acp_aluminum_composite_cladding">ACP / Aluminum Composite Cladding</option>
+                  <option value="steel_i_beam_truss">Steel I-Beam / Truss</option>
+                  <option value="gypsum_drywall">Gypsum Drywall</option>
+                  <option value="wood_composite">Wood Composite</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">Access Equipment Required *</label>
+                <select
+                  required
+                  value={accessEquipmentRequired}
+                  onChange={(e) => setAccessEquipmentRequired(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                >
+                  <option value="ground_level">Ground Level</option>
+                  <option value="standard_ladder">Standard Ladder</option>
+                  <option value="scaffolding_tower">Scaffolding Tower</option>
+                  <option value="boom_lift_cherry_picker">Boom Lift / Cherry Picker</option>
+                  <option value="mobile_crane">Mobile Crane</option>
+                  <option value="rope_access_abseiling">Rope Access / Abseiling</option>
                 </select>
               </div>
 
@@ -472,6 +514,101 @@ export default function SiteSurveyList() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* View Site Survey Details Modal */}
+      {viewSurvey && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#152238]/50">
+              <h2 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <Eye className="w-4 h-4 text-[#00ced1]" />
+                <span>{viewSurvey.surveyNumber || 'Site Survey Details'}</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setViewSurvey(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <span className="block text-[11px] text-slate-500 font-bold">Status</span>
+                  <div className="mt-1">
+                    <StatusBadge status={viewSurvey.status} />
+                  </div>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500 font-bold">Target</span>
+                  <p className="font-bold text-slate-800 dark:text-slate-100 mt-1">
+                    {viewSurvey.targetEntity?.entityType}: {viewSurvey.targetEntity?.clientOrLeadName || 'Record'}
+                  </p>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500 font-bold">Scheduled Date</span>
+                  <p className="font-semibold text-slate-700 dark:text-slate-200 mt-1">
+                    {viewSurvey.scheduledDate ? new Date(viewSurvey.scheduledDate).toLocaleString() : 'N/A'}
+                  </p>
+                </div>
+                <div>
+                  <span className="block text-[11px] text-slate-500 font-bold">Location</span>
+                  <p className="font-semibold text-slate-700 dark:text-slate-200 mt-1">
+                    {[viewSurvey.siteAddress?.subcity, viewSurvey.siteAddress?.city, viewSurvey.siteAddress?.landmark].filter(Boolean).join(', ') || 'N/A'}
+                  </p>
+                </div>
+                {viewSurvey.wallSurfaceType && (
+                  <div>
+                    <span className="block text-[11px] text-slate-500 font-bold">Wall Surface Type</span>
+                    <p className="font-semibold text-slate-700 dark:text-slate-200 mt-1 capitalize">
+                      {viewSurvey.wallSurfaceType.replace(/_/g, ' ')}
+                    </p>
+                  </div>
+                )}
+                {viewSurvey.accessEquipmentRequired && (
+                  <div>
+                    <span className="block text-[11px] text-slate-500 font-bold">Access Equipment</span>
+                    <p className="font-semibold text-slate-700 dark:text-slate-200 mt-1 capitalize">
+                      {viewSurvey.accessEquipmentRequired.replace(/_/g, ' ')}
+                    </p>
+                  </div>
+                )}
+                {viewSurvey.measurements?.facadeWidthMeters && (
+                  <div>
+                    <span className="block text-[11px] text-slate-500 font-bold">Measured Dimensions</span>
+                    <p className="font-semibold text-slate-700 dark:text-slate-200 mt-1">
+                      {viewSurvey.measurements.facadeWidthMeters}m × {viewSurvey.measurements.facadeHeightMeters}m
+                      {viewSurvey.measurements.installationHeightFromGround != null && (
+                        <span> (Elevation: {viewSurvey.measurements.installationHeightFromGround}m)</span>
+                      )}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              {viewSurvey.findingsNotes && (
+                <div>
+                  <span className="block text-[11px] text-slate-500 font-bold mb-1">Technical Findings</span>
+                  <p className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] text-slate-700 dark:text-slate-200 whitespace-pre-wrap">
+                    {viewSurvey.findingsNotes}
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setViewSurvey(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

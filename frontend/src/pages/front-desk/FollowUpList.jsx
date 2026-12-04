@@ -31,7 +31,13 @@ export default function FollowUpList() {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isLogModalOpen, setIsLogModalOpen] = useState(false);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [nextActionPlan, setNextActionPlan] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [completeModalFollowUp, setCompleteModalFollowUp] = useState(null);
+  const [completionSummary, setCompletionSummary] = useState('');
+  const [completing, setCompleting] = useState(false);
   const [entityType, setEntityType] = useState('Lead');
   const [entityId, setEntityId] = useState('');
   const [conductedBy, setConductedBy] = useState('');
@@ -56,14 +62,22 @@ export default function FollowUpList() {
       if (fRes.status === 'fulfilled' && fRes.value?.success) setFollowUps(fRes.value.data || []);
       if (lRes.status === 'fulfilled' && lRes.value?.success) setLeads(lRes.value.data || []);
       if (cRes.status === 'fulfilled' && cRes.value?.success) setClients(cRes.value.data || []);
-      if (eRes.status === 'fulfilled' && eRes.value?.success) {
+      if (eRes.status === 'fulfilled' && eRes.value?.success && (eRes.value.data || []).length > 0) {
         const empList = eRes.value.data || [];
         setEmployees(empList);
         // Auto-select logged in user employee or first employee
-        if (empList.length > 0) {
-          const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
-          setConductedBy(matched ? matched._id : empList[0]._id);
-        }
+        const matched = empList.find((em) => em.user === user?._id || em.email === user?.email);
+        setConductedBy(matched ? matched._id : empList[0]._id);
+      } else if (user?._id) {
+        const fallbackUser = {
+          _id: user._id,
+          firstName: user.firstName || user.name || user.email || 'Current User',
+          lastName: user.lastName || '',
+          email: user.email,
+          employeeCode: user.role || 'USER'
+        };
+        setEmployees([fallbackUser]);
+        setConductedBy(user._id);
       }
     } finally {
       setLoading(false);
@@ -74,7 +88,7 @@ export default function FollowUpList() {
     fetchAll();
   }, []);
 
-  const handleCreate = async (e) => {
+  const handleLogSubmit = async (e) => {
     e.preventDefault();
     try {
       setSubmitting(true);
@@ -87,17 +101,11 @@ export default function FollowUpList() {
           clientSentiment,
           conductedBy: conductedBy || undefined
         },
-        hasScheduledTask,
-        task: hasScheduledTask
-          ? {
-              actionType,
-              scheduledDateTime: scheduledDateTime || new Date().toISOString()
-            }
-          : undefined
+        hasScheduledTask: false
       };
       const res = await followUpService.recordFollowUp(payload);
       if (res.success) {
-        setIsModalOpen(false);
+        setIsLogModalOpen(false);
         setSummary('');
         fetchAll();
       }
@@ -112,12 +120,61 @@ export default function FollowUpList() {
     }
   };
 
-  const handleComplete = async (id) => {
+  const handleScheduleSubmit = async (e) => {
+    e.preventDefault();
     try {
-      const res = await followUpService.completeFollowUp(id, { completionNotes: 'Completed via Front Desk' });
-      if (res.success) fetchAll();
+      setSubmitting(true);
+      setError('');
+      const planText = nextActionPlan.trim();
+      const payload = {
+        targetEntity: { entityType, entityId },
+        interaction: {
+          channel,
+          summary: planText || `Scheduled ${actionType.replace(/_/g, ' ')}`,
+          clientSentiment,
+          conductedBy: conductedBy || undefined
+        },
+        hasScheduledTask: true,
+        task: {
+          actionType,
+          scheduledDateTime: scheduledDateTime || new Date().toISOString(),
+          notes: planText || undefined
+        }
+      };
+      const res = await followUpService.recordFollowUp(payload);
+      if (res.success) {
+        setIsScheduleModalOpen(false);
+        setNextActionPlan('');
+        fetchAll();
+      }
+    } catch (err) {
+      const errMsg =
+        err.response?.data?.errors?.join(', ') ||
+        err.response?.data?.message ||
+        'Failed to schedule follow-up';
+      setError(errMsg);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const confirmComplete = async (e) => {
+    e.preventDefault();
+    if (!completeModalFollowUp) return;
+    try {
+      setCompleting(true);
+      const res = await followUpService.completeFollowUp(completeModalFollowUp._id, {
+        completionNotes: completionSummary.trim()
+      });
+      if (res.success) {
+        setCompleteModalFollowUp(null);
+        setCompletionSummary('');
+        fetchAll();
+      }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to complete task');
+    } finally {
+      setCompleting(false);
     }
   };
 
@@ -138,14 +195,54 @@ export default function FollowUpList() {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setIsModalOpen(true)}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>{isAmharic ? 'ክትትል መዝግብ' : 'Log Follow-Up'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              setIsScheduleModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-[#00ced1] text-[#00ced1] hover:bg-[#00ced1]/10 font-black text-xs cursor-pointer transition-colors"
+          >
+            <Calendar className="w-4 h-4" />
+            <span>{isAmharic ? 'ክትትል መርሐግብር' : 'Schedule Follow-Up'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setError('');
+              setIsLogModalOpen(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-black text-xs shadow-lg shadow-[#00ced1]/20 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>{isAmharic ? 'ክትትል መዝግብ' : 'Log Follow-Up'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Tab-style Status Filter */}
+      <div className="flex items-center gap-1.5 p-1.5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 w-fit overflow-x-auto max-w-full">
+        {[
+          { key: 'all', label: isAmharic ? 'ሁሉም' : 'All' },
+          { key: 'pending', label: isAmharic ? 'በመጠባበቅ ላይ' : 'Pending' },
+          { key: 'scheduled', label: isAmharic ? 'የተያዘለት' : 'Scheduled' },
+          { key: 'completed', label: isAmharic ? 'የተጠናቀቀ' : 'Completed' },
+          { key: 'overdue', label: isAmharic ? 'ጊዜው ያለፈበት' : 'Overdue' }
+        ].map((tab) => (
+          <button
+            key={tab.key}
+            type="button"
+            onClick={() => setStatusFilter(tab.key)}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
+              statusFilter === tab.key
+                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       <div className="rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-x-auto">
@@ -165,7 +262,13 @@ export default function FollowUpList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {followUps.map((f) => (
+              {followUps
+                .filter((f) => {
+                  if (statusFilter === 'all') return true;
+                  const taskStatus = f.hasScheduledTask ? (f.task?.status || 'scheduled') : 'completed';
+                  return taskStatus === statusFilter;
+                })
+                .map((f) => (
                 <tr key={f._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                   <td className="py-3.5 px-4">
                     <div className="font-black text-[#00ced1]">{f.followUpCode}</div>
@@ -206,7 +309,10 @@ export default function FollowUpList() {
                     {f.hasScheduledTask && f.task?.status !== 'completed' && (
                       <button
                         type="button"
-                        onClick={() => handleComplete(f._id)}
+                        onClick={() => {
+                          setCompleteModalFollowUp(f);
+                          setCompletionSummary('');
+                        }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 font-bold cursor-pointer"
                       >
                         <CheckCircle2 className="w-3.5 h-3.5" />
@@ -221,17 +327,17 @@ export default function FollowUpList() {
         )}
       </div>
 
-      {isModalOpen && (
+      {isLogModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
             <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#152238]/50">
               <h2 className="font-black text-base text-slate-900 dark:text-white">Log Follow-Up Interaction</h2>
-              <button type="button" onClick={() => setIsModalOpen(false)} className="p-1 text-slate-400 cursor-pointer">
+              <button type="button" onClick={() => setIsLogModalOpen(false)} className="p-1 text-slate-400 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreate} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleLogSubmit} className="p-6 space-y-4 text-xs">
               {error && (
                 <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 flex items-center gap-2">
                   <AlertCircle className="w-4 h-4" />
@@ -330,7 +436,7 @@ export default function FollowUpList() {
               <div>
                 <label className="block font-bold mb-1">Interaction Summary *</label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   required
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
@@ -338,48 +444,10 @@ export default function FollowUpList() {
                 />
               </div>
 
-              <label className="inline-flex items-center gap-2 font-bold cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={hasScheduledTask}
-                  onChange={(e) => setHasScheduledTask(e.target.checked)}
-                  className="accent-[#00ced1]"
-                />
-                <span>Schedule Next Action Task</span>
-              </label>
-
-              {hasScheduledTask && (
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block font-bold mb-1">Action Type</label>
-                    <select
-                      value={actionType}
-                      onChange={(e) => setActionType(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
-                    >
-                      {FOLLOWUP_ACTIONS.map((a) => (
-                        <option key={a} value={a}>
-                          {a.replace(/_/g, ' ').toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="block font-bold mb-1">Follow-Up Date</label>
-                    <input
-                      type="datetime-local"
-                      value={scheduledDateTime}
-                      onChange={(e) => setScheduledDateTime(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
-                    />
-                  </div>
-                </div>
-              )}
-
               <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setIsModalOpen(false)}
+                  onClick={() => setIsLogModalOpen(false)}
                   className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer"
                 >
                   Cancel
@@ -390,6 +458,224 @@ export default function FollowUpList() {
                   className="px-5 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-black cursor-pointer"
                 >
                   {submitting ? '...' : 'Save Interaction'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* Schedule Follow-Up Modal */}
+      {isScheduleModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50/50 dark:bg-[#152238]/50">
+              <h2 className="font-black text-base text-slate-900 dark:text-white flex items-center gap-2">
+                <Calendar className="w-4 h-4 text-[#00ced1]" />
+                <span>{isAmharic ? 'ክትትል መርሐግብር' : 'Schedule Follow-Up'}</span>
+              </h2>
+              <button type="button" onClick={() => setIsScheduleModalOpen(false)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleScheduleSubmit} className="p-6 space-y-4 text-xs">
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4" />
+                  <span>{error}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Target Type</label>
+                  <select
+                    value={entityType}
+                    onChange={(e) => {
+                      setEntityType(e.target.value);
+                      setEntityId('');
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  >
+                    <option value="Lead">Lead</option>
+                    <option value="Client">Client</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Target Account *</label>
+                  <select
+                    required
+                    value={entityId}
+                    onChange={(e) => setEntityId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  >
+                    <option value="">-- Select --</option>
+                    {entityType === 'Lead'
+                      ? leads.map((l) => (
+                          <option key={l._id} value={l._id}>
+                            {l.name} ({l.leadNumber})
+                          </option>
+                        ))
+                      : clients.map((c) => (
+                          <option key={c._id} value={c._id}>
+                            {c.displayName} ({c.clientNumber})
+                          </option>
+                        ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Action Type *</label>
+                  <select
+                    value={actionType}
+                    onChange={(e) => setActionType(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  >
+                    {FOLLOWUP_ACTIONS.map((a) => (
+                      <option key={a} value={a}>
+                        {a.replace(/_/g, ' ').toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">Follow-Up Date *</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={scheduledDateTime}
+                    onChange={(e) => setScheduledDateTime(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">Channel</label>
+                  <select
+                    value={channel}
+                    onChange={(e) => setChannel(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  >
+                    {FOLLOWUP_CHANNELS.map((c) => (
+                      <option key={c} value={c}>
+                        {c.replace(/_/g, ' ').toUpperCase()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">
+                    {isAmharic ? 'ያከናወነው ባለሙያ *' : 'Assigned / Conducted By *'}
+                  </label>
+                  <select
+                    required
+                    value={conductedBy}
+                    onChange={(e) => setConductedBy(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  >
+                    <option value="">{isAmharic ? '-- ሠራተኛ ይምረጡ --' : '-- Select Employee --'}</option>
+                    {employees.map((emp) => {
+                      const empName = emp.name
+                        ? `${emp.name.first || ''} ${emp.name.last || ''}`.trim()
+                        : (emp.firstName ? `${emp.firstName} ${emp.lastName || ''}`.trim() : emp.email);
+                      return (
+                        <option key={emp._id} value={emp._id}>
+                          {empName || 'Staff'} ({emp.employeeNumber || emp.employeeCode || 'EMP'})
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-bold mb-1">
+                  {isAmharic ? 'የቀጣይ እርምጃ እቅድ *' : 'Next Action Plan *'}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={nextActionPlan}
+                  onChange={(e) => setNextActionPlan(e.target.value)}
+                  placeholder={isAmharic ? 'ለቀጣዩ ክትትል የታቀደውን እርምጃ ይጻፉ...' : 'Describe the planned next action...'}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsScheduleModalOpen(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="px-5 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-black cursor-pointer disabled:opacity-50"
+                >
+                  {submitting ? 'Scheduling...' : 'Schedule Follow-Up'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Complete Follow-Up Modal */}
+      {completeModalFollowUp && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                <span>{isAmharic ? 'ክትትልን አጠናቅቅ' : 'Complete Follow-Up'}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => !completing && setCompleteModalFollowUp(null)}
+                className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={confirmComplete} className="p-6 space-y-4 text-xs">
+              <div>
+                <label className="block font-bold mb-1.5 text-slate-700 dark:text-slate-200">
+                  {isAmharic ? 'የውይይት ማጠቃለያ *' : 'Interaction Summary *'}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={completionSummary}
+                  onChange={(e) => setCompletionSummary(e.target.value)}
+                  placeholder={isAmharic ? 'የክትትሉን ውጤት ይጻፉ...' : 'Enter the outcome / interaction summary...'}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={completing}
+                  onClick={() => setCompleteModalFollowUp(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={completing}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black cursor-pointer disabled:opacity-50"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{completing ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (isAmharic ? 'አጠናቅቅ' : 'Complete')}</span>
                 </button>
               </div>
             </form>

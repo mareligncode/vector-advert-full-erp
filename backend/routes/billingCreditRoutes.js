@@ -15,7 +15,8 @@ export const invoiceRoutes = express.Router();
 
 invoiceRoutes
   .route('/')
-  .get(protect, billingCreditController.getInvoices);
+  .get(protect, billingCreditController.getInvoices)
+  .post(protect, billingCreditController.createManualInvoice);
 
 invoiceRoutes.post(
   '/from-order/:orderId',
@@ -37,6 +38,7 @@ invoiceRoutes.post(
     ROLES.COO,
     ROLES.CAO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER,
     ROLES.DEPARTMENT_HEAD
   ),
@@ -52,6 +54,7 @@ invoiceRoutes.post(
     ROLES.COO,
     ROLES.CAO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER
   ),
   checkCreditHold,
@@ -66,6 +69,7 @@ invoiceRoutes.post(
     ROLES.CEO,
     ROLES.COO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER
   ),
   billingCreditController.cancelInvoiceHandler
@@ -108,6 +112,7 @@ paymentCollectionRoutes.patch(
     ROLES.CEO,
     ROLES.COO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER
   ),
   billingCreditController.verifyPayment
@@ -127,6 +132,7 @@ customerCreditRoutes.get(
     ROLES.COO,
     ROLES.CAO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER,
     ROLES.DEPARTMENT_HEAD
   ),
@@ -141,6 +147,7 @@ customerCreditRoutes.post(
     ROLES.CEO,
     ROLES.COO,
     ROLES.FINANCE,
+    ROLES.FRONTDESK,
     ROLES.MANAGER
   ),
   billingCreditController.triggerAgingEvaluation
