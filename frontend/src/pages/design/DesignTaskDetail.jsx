@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ArrowLeft,
   Palette,
@@ -36,6 +37,7 @@ import StatusBadge from '../../components/hr/StatusBadge';
 import FileUploadField from './components/FileUploadField';
 
 export default function DesignTaskDetail() {
+  const { t } = useTranslation();
   const { id } = useParams();
 
   const [task, setTask] = useState(null);
@@ -352,7 +354,7 @@ export default function DesignTaskDetail() {
             className="inline-flex items-center gap-1 text-xs font-bold text-slate-500 hover:text-[#00ced1] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Design Queue</span>
+            <span>{t('design.backToQueue')}</span>
           </Link>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="px-2.5 py-1 rounded-lg bg-[#00ced1]/15 text-[#00ced1] text-xs font-black">
@@ -417,7 +419,7 @@ export default function DesignTaskDetail() {
             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
           >
             <Save className="w-3.5 h-3.5" />
-            <span>{savingStatus ? 'Saving...' : 'Update'}</span>
+            <span>{savingStatus ? t('design.saving') : t('design.update')}</span>
           </button>
 
           <button
@@ -683,7 +685,7 @@ export default function DesignTaskDetail() {
                       }`}
                     >
                       <Sun className="w-3.5 h-3.5" />
-                      <span>Daylight</span>
+                      <span>{t('design.daylight')}</span>
                     </button>
                     <button
                       type="button"
@@ -695,7 +697,7 @@ export default function DesignTaskDetail() {
                       }`}
                     >
                       <Moon className="w-3.5 h-3.5" />
-                      <span>Nighttime</span>
+                      <span>{t('design.nighttime')}</span>
                     </button>
                     <button
                       type="button"
@@ -706,7 +708,7 @@ export default function DesignTaskDetail() {
                           : 'text-slate-500'
                       }`}
                     >
-                      <span>Split</span>
+                      <span>{t('design.split')}</span>
                     </button>
                   </div>
                 </div>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   ShieldCheck,
   Lock,
@@ -15,6 +16,7 @@ import { designService, resolveDesignFileUrl } from '../../services/designServic
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function ProductionHandoffList() {
+  const { t } = useTranslation();
   const [handoffRows, setHandoffRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -96,10 +98,10 @@ export default function ProductionHandoffList() {
         <div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-[#00ced1]" />
-            <span>Production Handoff & CNC Export</span>
+            <span>{t('design.handoffTitle')}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Client-approved proofs ready to lock for shop-floor production, with CNC vector paths & financial clearance status.
+            {t('design.handoffSubtitle')}
           </p>
         </div>
 
@@ -117,7 +119,7 @@ export default function ProductionHandoffList() {
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('design.refresh')}</span>
           </button>
         </div>
       </div>
@@ -251,7 +253,7 @@ export default function ProductionHandoffList() {
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-xs cursor-pointer disabled:opacity-60"
                     >
                       <Lock className="w-3.5 h-3.5" />
-                      <span>{lockingId === proof._id ? 'Locking...' : 'Lock for Production'}</span>
+                      <span>{lockingId === proof._id ? t('design.locking') : t('design.lockForProduction')}</span>
                     </button>
                   )}
                 </div>

@@ -20,7 +20,7 @@ export const DESIGN_NAV_ITEMS = [
 ];
 
 export default function DesignLayout() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const location = useLocation();
@@ -104,7 +104,7 @@ export default function DesignLayout() {
                     }
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isAmharic ? item.amLabel : item.label}</span>
+                    <span>{t(`design.nav.${item.key}`, isAmharic ? item.amLabel : item.label)}</span>
                   </NavLink>
                 );
               })}

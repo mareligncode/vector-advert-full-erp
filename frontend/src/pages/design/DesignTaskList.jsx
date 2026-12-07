@@ -27,7 +27,7 @@ import StatusBadge from '../../components/hr/StatusBadge';
 import FileUploadField from './components/FileUploadField';
 
 export default function DesignTaskList() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -220,12 +220,10 @@ export default function DesignTaskList() {
         <div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Palette className="w-5 h-5 text-[#00ced1]" />
-            <span>{isAmharic ? 'የዲዛይን ተግባራት እና ብሪፎች' : 'Design Tasks & Briefs'}</span>
+            <span>{t('design.tasksTitle')}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {isAmharic
-              ? 'ሁሉንም የዲዛይን ስራዎች፣ የብራንድ ፋይሎች እና የማስረከቢያ ቀናት ያስተዳድሩ'
-              : 'Assign client orders to designers, track brief deliverables, and open task workspaces.'}
+            {t('design.tasksSubtitle')}
           </p>
         </div>
 
@@ -237,7 +235,7 @@ export default function DesignTaskList() {
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>Refresh</span>
+            <span>{t('design.refresh')}</span>
           </button>
           <button
             type="button"
@@ -248,7 +246,7 @@ export default function DesignTaskList() {
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-sm cursor-pointer transition-all"
           >
             <Plus className="w-4 h-4" />
-            <span>{isAmharic ? 'አዲስ ዲዛይን መድብ' : 'Assign Design Task'}</span>
+            <span>{t('design.assignTask')}</span>
           </button>
         </div>
       </div>
@@ -261,7 +259,7 @@ export default function DesignTaskList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by task code, brief title, order #, or client..."
+            placeholder={t('design.searchTasks')}
             className="w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-xs font-medium outline-hidden focus:ring-2 focus:ring-[#00ced1]"
           />
         </div>
@@ -271,7 +269,7 @@ export default function DesignTaskList() {
           onChange={(e) => setStatusFilter(e.target.value)}
           className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-xs font-semibold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
         >
-          <option value="all">All Statuses</option>
+          <option value="all">{t('design.allStatuses')}</option>
           {DESIGN_TASK_STATUSES.map((s) => (
             <option key={s.value} value={s.value}>
               {isAmharic ? s.amLabel : s.label}
@@ -284,7 +282,7 @@ export default function DesignTaskList() {
           onChange={(e) => setDesignerFilter(e.target.value)}
           className="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-xs font-semibold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
         >
-          <option value="all">All Designers</option>
+          <option value="all">{t('design.allDesigners')}</option>
           {employees.map((emp) => (
             <option key={emp._id} value={emp._id}>
               {emp.firstName} {emp.lastName}
@@ -425,7 +423,7 @@ export default function DesignTaskList() {
                           to={`/design/tasks/${task._id}`}
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00ced1]/15 hover:bg-[#00ced1] text-[#00ced1] hover:text-slate-950 font-black text-[11px] transition-all"
                         >
-                          <span>Open Studio</span>
+                          <span>{t('design.openStudio')}</span>
                           <ArrowRight className="w-3.5 h-3.5" />
                         </Link>
                       </td>

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Layers,
   Search,
@@ -21,6 +22,7 @@ import {
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function DesignProofGallery() {
+  const { t } = useTranslation();
   const [proofItems, setProofItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -89,10 +91,10 @@ export default function DesignProofGallery() {
         <div>
           <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Layers className="w-5 h-5 text-[#00ced1]" />
-            <span>Proofs & Mockups Gallery</span>
+            <span>{t('design.proofsTitle')}</span>
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Browse all 3D daylight/nighttime renders, version history, and client sign-offs across studio tasks.
+            {t('design.proofsSubtitle')}
           </p>
         </div>
 
@@ -103,7 +105,7 @@ export default function DesignProofGallery() {
           className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800/70 cursor-pointer self-start sm:self-auto"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Refresh</span>
+          <span>{t('design.refresh')}</span>
         </button>
       </div>
 
@@ -140,7 +142,7 @@ export default function DesignProofGallery() {
             onChange={(e) => setOnlyCurrent(e.target.checked)}
             className="accent-[#00ced1] w-4 h-4 rounded"
           />
-          <span>Current Versions Only</span>
+          <span>{t('design.currentOnly')}</span>
         </label>
       </div>
 

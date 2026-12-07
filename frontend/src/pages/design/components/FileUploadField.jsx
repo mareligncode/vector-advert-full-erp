@@ -1,4 +1,5 @@
 import React, { useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Upload, Link2, CheckCircle2, Loader2, ExternalLink, X } from 'lucide-react';
 import { designService, resolveDesignFileUrl } from '../../../services/designService';
 
@@ -10,6 +11,7 @@ export default function FileUploadField({
   accept = 'image/*,.pdf,.svg,.ai,.eps,.dxf,.cdr',
   placeholder = 'https://... or upload a file'
 }) {
+  const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const fileInputRef = useRef(null);
@@ -50,7 +52,7 @@ export default function FileUploadField({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00ced1] hover:underline"
           >
-            <span>Preview</span>
+            <span>{t('design.preview')}</span>
             <ExternalLink className="w-3 h-3" />
           </a>
         )}
@@ -99,7 +101,7 @@ export default function FileUploadField({
           ) : (
             <Upload className="w-3.5 h-3.5 text-[#00ced1]" />
           )}
-          <span>{uploading ? 'Uploading...' : 'Upload'}</span>
+          <span>{uploading ? t('design.uploading') : t('design.upload')}</span>
         </button>
       </div>
 

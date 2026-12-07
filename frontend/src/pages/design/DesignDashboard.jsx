@@ -20,7 +20,7 @@ import { clientOrderService } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function DesignDashboard() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const navigate = useNavigate();
 
@@ -99,15 +99,13 @@ export default function DesignDashboard() {
         <div>
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00ced1]/10 text-[#00ced1] text-[11px] font-black uppercase tracking-wider mb-2">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>{isAmharic ? 'ሞጁል 05 • የዲዛይን ስቱዲዮ' : 'Module 05 • Design Studio'}</span>
+            <span>{t('design.badge')}</span>
           </div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-            {isAmharic ? 'የዲዛይን እና ፕሩፍ አስተዳደር' : 'Design Briefs, Proofs & Approvals'}
+            {t('design.title')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            {isAmharic
-              ? '3D ሞክአፖች፣ የደንበኛ ማጽደቂያ ፕሩፎች፣ CNC ፋይሎች እና የምርት ርክክብ'
-              : 'Manage 3D daylight/nighttime mockups, client proof sign-offs, engineering specs, and CNC production handoffs.'}
+            {t('design.subtitle')}
           </p>
         </div>
 
@@ -119,14 +117,14 @@ export default function DesignDashboard() {
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-            <span>{isAmharic ? 'አድስ' : 'Refresh'}</span>
+            <span>{t('design.refresh')}</span>
           </button>
           <Link
             to="/design/tasks"
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-xs font-black shadow-sm transition-all"
           >
             <Palette className="w-3.5 h-3.5" />
-            <span>{isAmharic ? 'የዲዛይን ተግባራት' : 'Open Design Queue'}</span>
+            <span>{t('design.openQueue')}</span>
           </Link>
         </div>
       </div>
@@ -142,57 +140,57 @@ export default function DesignDashboard() {
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Total Briefs</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.totalBriefs')}</span>
             <Palette className="w-4 h-4 text-[#00ced1]" />
           </div>
           <p className="text-2xl font-black text-slate-900 dark:text-white">{stats.total}</p>
-          <p className="text-[11px] text-slate-400 mt-1">{stats.active} active in studio</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('design.kpi.activeInStudio', { count: stats.active })}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Client Review</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.clientReview')}</span>
             <Layers className="w-4 h-4 text-cyan-500" />
           </div>
           <p className="text-2xl font-black text-cyan-600 dark:text-cyan-400">{stats.awaitingClient}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Proofs awaiting sign-off</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('design.kpi.awaitingSignoff')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Revisions</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.revisions')}</span>
             <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
           <p className="text-2xl font-black text-amber-600 dark:text-amber-400">{stats.revisions}</p>
-          <p className="text-[11px] text-slate-400 mt-1">{stats.totalRevisions} total proof versions</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('design.kpi.totalVersions', { count: stats.totalRevisions })}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Approved</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.approved')}</span>
             <CheckCircle2 className="w-4 h-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">{stats.approved}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Ready to lock for shop-floor</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('design.kpi.readyToLock')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Locked / Exported</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.lockedExported')}</span>
             <ShieldCheck className="w-4 h-4 text-teal-500" />
           </div>
           <p className="text-2xl font-black text-teal-600 dark:text-teal-400">{stats.exported}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Handed off to production</p>
+          <p className="text-[11px] text-slate-400 mt-1">{t('design.kpi.handedOff')}</p>
         </div>
 
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider">Hours / Overdue</span>
+            <span className="text-[11px] font-bold uppercase tracking-wider">{t('design.kpi.hoursOverdue')}</span>
             <Clock className="w-4 h-4 text-rose-500" />
           </div>
           <p className="text-2xl font-black text-slate-900 dark:text-white">{stats.totalHours.toFixed(1)}h</p>
           <p className={`text-[11px] mt-1 font-semibold ${stats.overdue > 0 ? 'text-rose-500' : 'text-slate-400'}`}>
-            {stats.overdue} overdue tasks
+            {t('design.kpi.overdueCount', { count: stats.overdue })}
           </p>
         </div>
       </div>
@@ -201,10 +199,10 @@ export default function DesignDashboard() {
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/90 shadow-xs">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-sm font-black text-slate-900 dark:text-white">
-            {isAmharic ? 'የዲዛይን የስራ ሂደት' : 'Studio Workflow Pipeline'}
+            {t('design.pipeline')}
           </h2>
           <Link to="/design/tasks" className="text-xs font-bold text-[#00ced1] hover:underline inline-flex items-center gap-1">
-            <span>View all tasks</span>
+            <span>{t('design.viewAllTasks')}</span>
             <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
