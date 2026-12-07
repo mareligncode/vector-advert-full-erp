@@ -34,6 +34,7 @@ import {
 import { employeeService } from '../../services/hrService';
 import { useAuth } from '../../context/AuthContext';
 import StatusBadge from '../../components/hr/StatusBadge';
+import OrderDesignReviewModal from './OrderDesignReviewModal';
 
 export default function ClientOrderList() {
   const { i18n } = useTranslation();
@@ -127,6 +128,7 @@ export default function ClientOrderList() {
 
   // Assign Design Modal
   const [assignTarget, setAssignTarget] = useState(null);
+  const [reviewDesignOrder, setReviewDesignOrder] = useState(null);
   const [briefTitle, setBriefTitle] = useState('');
   const [designerId, setDesignerId] = useState('');
   const [designBrief, setDesignBrief] = useState('');
@@ -575,14 +577,25 @@ export default function ClientOrderList() {
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setAssignTarget(o)}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00ced1]/10 hover:bg-[#00ced1]/20 text-[#00ced1] font-black cursor-pointer transition-colors"
-                      >
-                        <Palette className="w-3.5 h-3.5" />
-                        <span>{isAmharic ? 'ወደ ዲዛይን' : 'Send to Design'}</span>
-                      </button>
+                      {o.designTask?.hasDesignTask ? (
+                        <button
+                          type="button"
+                          onClick={() => setReviewDesignOrder(o)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black cursor-pointer transition-colors"
+                        >
+                          <Palette className="w-3.5 h-3.5" />
+                          <span>{isAmharic ? 'ዲዛይን እና ፕሩፍ' : 'Check Design & Proofs'}</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setAssignTarget(o)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00ced1]/10 hover:bg-[#00ced1]/20 text-[#00ced1] font-black cursor-pointer transition-colors"
+                        >
+                          <Palette className="w-3.5 h-3.5" />
+                          <span>{isAmharic ? 'ወደ ዲዛይን' : 'Send to Design'}</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 );
@@ -1434,6 +1447,13 @@ export default function ClientOrderList() {
             </form>
           </div>
         </div>
+      )}
+      {reviewDesignOrder && (
+        <OrderDesignReviewModal
+          order={reviewDesignOrder}
+          onClose={() => setReviewDesignOrder(null)}
+          onUpdated={fetchAll}
+        />
       )}
     </div>
   );
