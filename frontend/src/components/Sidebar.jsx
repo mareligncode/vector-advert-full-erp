@@ -96,7 +96,7 @@ export const ERP_MODULES = [
     func: 'Press scheduling & maintenance',
     path: '/machine',
     icon: Printer,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.machine
   },
   {
@@ -106,7 +106,7 @@ export const ERP_MODULES = [
     func: 'Lamination, binding & QC',
     path: '/finishing',
     icon: Scissors,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.finishing
   },
   {

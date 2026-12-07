@@ -77,6 +77,20 @@ import StockOperations from './pages/store/StockOperations';
 import WarehouseList from './pages/store/WarehouseList';
 import StoreSettings from './pages/store/StoreSettings';
 
+// Machine Subsystem Pages (Module 07)
+import MachineLayout from './pages/machine/MachineLayout';
+import MachineDashboard from './pages/machine/MachineDashboard';
+import JobOrderList from './pages/machine/JobOrderList';
+import ProductionWorkStatus from './pages/machine/ProductionWorkStatus';
+import MachineList from './pages/machine/MachineList';
+import MachineMaintenance from './pages/machine/MachineMaintenance';
+
+// Finishing Subsystem Pages (Module 08)
+import FinishingLayout from './pages/finishing/FinishingLayout';
+import FinishingDashboard from './pages/finishing/FinishingDashboard';
+import QualityCheckingList from './pages/finishing/QualityCheckingList';
+import DeliveryInstallationList from './pages/finishing/DeliveryInstallationList';
+
 // Purchaser Subsystem Pages (Module 03)
 import PurchaserLayout from './pages/purchaser/PurchaserLayout';
 import PurchaserDashboard from './pages/purchaser/PurchaserDashboard';
@@ -444,6 +458,36 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
+                    </Route>
+
+                    {/* Protected Machine & Production Subsystem Routes (Module 07) */}
+                    <Route
+                      path="/machine"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.machine}>
+                          <MachineLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<MachineDashboard />} />
+                      <Route path="job-orders" element={<JobOrderList />} />
+                      <Route path="production-status" element={<ProductionWorkStatus />} />
+                      <Route path="machines" element={<MachineList />} />
+                      <Route path="maintenance" element={<MachineMaintenance />} />
+                    </Route>
+
+                    {/* Protected Finishing Subsystem Routes (Module 08) */}
+                    <Route
+                      path="/finishing"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.finishing}>
+                          <FinishingLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<FinishingDashboard />} />
+                      <Route path="quality-checking" element={<QualityCheckingList />} />
+                      <Route path="delivery-installation" element={<DeliveryInstallationList />} />
                     </Route>
 
                     {/* Protected Purchaser Subsystem Routes (Module 03) */}
