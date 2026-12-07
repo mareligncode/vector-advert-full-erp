@@ -253,7 +253,7 @@ export default function SiteSurveyList() {
                         Log Measurements
                       </button>
                     )}
-                    {s.status === 'completed' && !s.approvedAt && canApproveSurvey && (
+                    {s.status === 'completed' && !s.approvalDate && !s.approvedBySupervisor && canApproveSurvey && (
                       <button
                         type="button"
                         onClick={() => handleApprove(s._id)}
@@ -262,6 +262,12 @@ export default function SiteSurveyList() {
                         <ShieldCheck className="w-3.5 h-3.5" />
                         <span>Approve</span>
                       </button>
+                    )}
+                    {(s.approvalDate || s.approvedBySupervisor) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[11px] font-bold">
+                        <ShieldCheck className="w-3 h-3" />
+                        Approved
+                      </span>
                     )}
                   </td>
                 </tr>

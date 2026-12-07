@@ -164,7 +164,12 @@ export default function InvoiceList() {
         fetchAll();
       }
     } catch (err) {
-      setPayError(err.response?.data?.message || 'Failed to record payment');
+      const apiErrors = err.response?.data?.errors;
+      setPayError(
+        (Array.isArray(apiErrors) && apiErrors.length > 0 ? apiErrors.join(', ') : null) ||
+          err.response?.data?.message ||
+          'Failed to record payment'
+      );
     } finally {
       setPaySubmitting(false);
     }
