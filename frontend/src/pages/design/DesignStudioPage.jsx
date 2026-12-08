@@ -54,6 +54,7 @@ export default function DesignStudioPage() {
   // Send to Production state
   const [machines, setMachines] = useState([]);
   const [jobOrder, setJobOrder] = useState(null);
+  const [productionRequests, setProductionRequests] = useState([]);
   const [machineAssignments, setMachineAssignments] = useState([]);
   const [finishingChecklist, setFinishingChecklist] = useState([]);
   const [checklistInput, setChecklistInput] = useState('');
@@ -107,6 +108,31 @@ export default function DesignStudioPage() {
             (j.orderId?._id || j.orderId) === orderIdStr
         ) || null;
       setJobOrder(matchedJob);
+      if (matchedJob?._id) {
+        const prRes = await machineService
+          .getProductionRequests({ jobOrderId: matchedJob._id, limit: 20 })
+          .catch(() => ({ data: [] }));
+        const prList = Array.isArray(prRes?.data)
+          ? prRes.data
+          : Array.isArray(prRes)
+            ? prRes
+            : [];
+        const matchedPrs = prList.filter(
+          (pr) => (pr.jobOrderId?._id || pr.jobOrderId) === matchedJob._id
+        );
+        setProductionRequests(matchedPrs);
+        if (matchedPrs.length > 0) {
+          const pr = matchedPrs[0];
+          if (Array.isArray(pr.finishingChecklist)) {
+            setFinishingChecklist(pr.finishingChecklist);
+          }
+          if (Array.isArray(pr.machineAssignments) && pr.machineAssignments.length > 0) {
+            setMachineAssignments(pr.machineAssignments);
+          }
+        }
+      } else {
+        setProductionRequests([]);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load design studio');
     } finally {
@@ -804,8 +830,9 @@ export default function DesignStudioPage() {
         )}
 
         {activeTab === 'production' && (() => {
-          const isProductionLocked = Boolean(task.sentToProductionAt);
+          const isProductionLocked = productionRequests.length > 0;
           const isProductionDisabled = isProductionLocked || !jobOrder;
+          const sentAt = productionRequests[0]?.sentToProductionAt || productionRequests[0]?.createdAt;
           return (
           <form onSubmit={handleSendToProduction} className="space-y-5">
             {productionMsg && (
@@ -834,9 +861,9 @@ export default function DesignStudioPage() {
                   </div>
                 )}
               </div>
-              {task.sentToProductionAt && (
+              {sentAt && (
                 <div className="text-[11px] text-emerald-500 font-bold">
-                  Last sent: {new Date(task.sentToProductionAt).toLocaleString()}
+                  Last sent: {new Date(sentAt).toLocaleString()}
                 </div>
               )}
             </div>
@@ -914,12 +941,13 @@ export default function DesignStudioPage() {
                         </label>
                         <input
                           type="text"
+                          disabled={isProductionDisabled}
                           value={a.measurement}
                           onChange={(e) =>
                             updateAssignmentField(a.machineId, 'measurement', e.target.value)
                           }
                           placeholder="e.g., 240cm x 120cm"
-                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1] disabled:opacity-60"
                         />
                       </div>
                       <div>
@@ -928,12 +956,13 @@ export default function DesignStudioPage() {
                         </label>
                         <input
                           type="text"
+                          disabled={isProductionDisabled}
                           value={a.coloring}
                           onChange={(e) =>
                             updateAssignmentField(a.machineId, 'coloring', e.target.value)
                           }
                           placeholder="e.g., CMYK / Pantone 185C"
-                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1] disabled:opacity-60"
                         />
                       </div>
                       <div>
@@ -942,12 +971,13 @@ export default function DesignStudioPage() {
                         </label>
                         <input
                           type="text"
+                          disabled={isProductionDisabled}
                           value={a.materials}
                           onChange={(e) =>
                             updateAssignmentField(a.machineId, 'materials', e.target.value)
                           }
                           placeholder="e.g., 3mm Acrylic + Alucobond"
-                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1] disabled:opacity-60"
                         />
                       </div>
                     </div>
@@ -958,12 +988,13 @@ export default function DesignStudioPage() {
                       </label>
                       <textarea
                         rows={2}
+                        disabled={isProductionDisabled}
                         value={a.specification}
                         onChange={(e) =>
                           updateAssignmentField(a.machineId, 'specification', e.target.value)
                         }
                         placeholder="Machine cutting, printing, or finishing specifications..."
-                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1] disabled:opacity-60"
                       />
                     </div>
                   </div>

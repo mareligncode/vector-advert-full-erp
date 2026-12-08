@@ -55,19 +55,6 @@ const designTaskSchema = new mongoose.Schema(
         createdAt: { type: Date, default: Date.now }
       }
     ],
-    productionAssignments: [
-      {
-        machineId: { type: mongoose.Schema.Types.ObjectId, ref: 'Machine' },
-        machineName: { type: String, trim: true },
-        assignedFileUrl: { type: String, trim: true },
-        measurement: { type: String, trim: true },
-        coloring: { type: String, trim: true },
-        materials: { type: String, trim: true },
-        specification: { type: String, trim: true }
-      }
-    ],
-    finishingChecklist: [{ type: String, trim: true }],
-    sentToProductionAt: { type: Date },
     clientBrandAssets: {
       brandLogoVectorUrl: { type: String, trim: true },
       brandFonts: [{ type: String, trim: true }],
