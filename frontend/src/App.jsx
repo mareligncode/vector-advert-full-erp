@@ -103,14 +103,6 @@ import SupplierCreditList from './pages/purchaser/SupplierCreditList';
 import CreditManagementList from './pages/purchaser/CreditManagementList';
 import TransportCostList from './pages/purchaser/TransportCostList';
 
-// Design Subsystem Pages (Module 05)
-import DesignLayout from './pages/design/DesignLayout';
-import DesignDashboard from './pages/design/DesignDashboard';
-import DesignTaskList from './pages/design/DesignTaskList';
-import DesignTaskDetail from './pages/design/DesignTaskDetail';
-import DesignProofGallery from './pages/design/DesignProofGallery';
-import ProductionHandoffList from './pages/design/ProductionHandoffList';
-
 import SettingsPage from './pages/SettingsPage';
 
 function StoreIndexRoute() {
@@ -510,22 +502,6 @@ export default function App() {
                       <Route path="transport-costs" element={<TransportCostList />} />
                     </Route>
 
-                    {/* Protected Design Subsystem Routes (Module 05) */}
-                    <Route
-                      path="/design"
-                      element={
-                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.design}>
-                          <DesignLayout />
-                        </ProtectedRoute>
-                      }
-                    >
-                      <Route index element={<DesignDashboard />} />
-                      <Route path="tasks" element={<DesignTaskList />} />
-                      <Route path="tasks/:id" element={<DesignTaskDetail />} />
-                      <Route path="proofs" element={<DesignProofGallery />} />
-                      <Route path="handoff" element={<ProductionHandoffList />} />
-                    </Route>
-
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -543,7 +519,6 @@ export default function App() {
                         m.path !== '/front-desk' &&
                         m.path !== '/store' &&
                         m.path !== '/purchaser' &&
-                        m.path !== '/design' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>

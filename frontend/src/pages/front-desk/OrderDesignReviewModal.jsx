@@ -22,7 +22,7 @@ import {
   resolveDesignFileUrl
 } from '../../services/designService';
 import StatusBadge from '../../components/hr/StatusBadge';
-import FileUploadField from '../design/components/FileUploadField';
+import FileUploadField from '../../components/common/FileUploadField';
 
 export default function OrderDesignReviewModal({ order, onClose, onUpdated }) {
   const [task, setTask] = useState(null);

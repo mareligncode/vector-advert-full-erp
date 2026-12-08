@@ -584,7 +584,7 @@ export default function ClientOrderList() {
                           className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 font-black cursor-pointer transition-colors"
                         >
                           <Palette className="w-3.5 h-3.5" />
-                          <span>{isAmharic ? 'ዲዛይን እና ፕሩፍ' : 'Check Design & Proofs'}</span>
+                          <span>{isAmharic ? 'ዲዛይን' : 'Design'}</span>
                         </button>
                       ) : (
                         <button

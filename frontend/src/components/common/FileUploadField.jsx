@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Upload, Link2, CheckCircle2, Loader2, ExternalLink, X } from 'lucide-react';
-import { designService, resolveDesignFileUrl } from '../../../services/designService';
+import { designService, resolveDesignFileUrl } from '../../services/designService';
 
 export default function FileUploadField({
   label,

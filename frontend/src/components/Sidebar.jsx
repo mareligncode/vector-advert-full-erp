@@ -76,7 +76,7 @@ export const ERP_MODULES = [
     func: 'Briefs, proofs & approvals',
     path: '/design',
     icon: Palette,
-    status: 'active',
+    status: 'development',
     allowedRoles: MODULE_ALLOWED_ROLES.design
   },
   {
