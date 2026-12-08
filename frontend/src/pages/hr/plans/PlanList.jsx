@@ -286,6 +286,20 @@ export default function PlanList({ defaultDepartment = '', lockDepartment = fals
     }
   };
 
+  const handleDeletePlan = async (plan) => {
+    const msg = isAmharic
+      ? `"${plan.name}" እቅድን በቋሚነት መሰረዝ ይፈልጋሉ?`
+      : `Are you sure you want to permanently delete "${plan.name}"?`;
+    if (!window.confirm(msg)) return;
+    try {
+      await planService.deletePlan(plan._id);
+      if (selectedPlan?._id === plan._id) setSelectedPlan(null);
+      await fetchPlans();
+    } catch (err) {
+      alert(err.response?.data?.message || 'Failed to delete plan');
+    }
+  };
+
   const handleUpdateProgress = async (planId, newProgress) => {
     try {
       const res = await planService.updatePlan(planId, {
@@ -490,6 +504,16 @@ export default function PlanList({ defaultDepartment = '', lockDepartment = fals
                       >
                         <Paperclip className="w-4 h-4" />
                       </button>
+                      {isExecutive && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePlan(p)}
+                          title={isAmharic ? 'እቅድ ሰርዝ' : 'Delete Plan'}
+                          className="p-1.5 text-slate-400 hover:text-rose-500 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setSelectedPlan(p)}

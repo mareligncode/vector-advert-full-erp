@@ -745,6 +745,11 @@ export const planService = {
   updateTask: async (id, taskId, taskData) => {
     const res = await api.patch(`/plans/${id}/tasks/${taskId}`, taskData);
     return res.data;
+  },
+
+  deletePlan: async (id) => {
+    const res = await api.delete(`/plans/${id}`);
+    return res.data;
   }
 };
 
