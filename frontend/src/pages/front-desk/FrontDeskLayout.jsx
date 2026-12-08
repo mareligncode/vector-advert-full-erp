@@ -13,6 +13,7 @@ import {
   CreditCard,
   Banknote,
   Headphones,
+  FileSpreadsheet,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -30,7 +31,8 @@ export const FRONTDESK_NAV_ITEMS = [
   { key: 'invoice', to: '/front-desk/invoice', label: 'Invoice', amLabel: 'ደረሰኝ (Invoice)', icon: Receipt },
   { key: 'credit', to: '/front-desk/credit', label: 'Credit', amLabel: 'ብድር (Credit)', icon: CreditCard },
   { key: 'paymentCollection', to: '/front-desk/payment-collection', label: 'Payment Collection', amLabel: 'የክፍያ አሰባሰብ', icon: Banknote },
-  { key: 'customerCare', to: '/front-desk/customer-care', label: 'Customer Care', amLabel: 'የደንበኞች አገልግሎት', icon: Headphones }
+  { key: 'customerCare', to: '/front-desk/customer-care', label: 'Customer Care', amLabel: 'የደንበኞች አገልግሎት', icon: Headphones },
+  { key: 'plans', to: '/front-desk/plans', label: 'Plans', amLabel: 'እቅዶች', icon: FileSpreadsheet }
 ];
 
 export default function FrontDeskLayout() {

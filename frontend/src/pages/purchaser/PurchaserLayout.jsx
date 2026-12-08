@@ -12,6 +12,7 @@ import {
   Users2,
   CreditCard,
   Navigation,
+  FileSpreadsheet,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -27,7 +28,8 @@ export const PURCHASER_NAV_ITEMS = [
   { key: 'auctions', to: '/purchaser/auctions', label: 'Auctions & Tenders', amLabel: 'ጨረታዎችና ጨረታ ግዥ', icon: Gavel },
   { key: 'suppliers', to: '/purchaser/suppliers', label: 'Suppliers & Credits', amLabel: 'አቅራቢዎችና የብድር ሂሳብ', icon: Users2 },
   { key: 'creditManagement', to: '/purchaser/credit-management', label: 'Credit Management', amLabel: 'የብድር አስተዳደር', icon: CreditCard },
-  { key: 'transportCosts', to: '/purchaser/transport-costs', label: 'Transport Costs', amLabel: 'የትራንስፖርት ወጪ', icon: Navigation }
+  { key: 'transportCosts', to: '/purchaser/transport-costs', label: 'Transport Costs', amLabel: 'የትራንስፖርት ወጪ', icon: Navigation },
+  { key: 'plans', to: '/purchaser/plans', label: 'Plans', amLabel: 'እቅዶች', icon: FileSpreadsheet }
 ];
 
 export default function PurchaserLayout() {

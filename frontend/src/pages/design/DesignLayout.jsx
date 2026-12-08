@@ -1,7 +1,15 @@
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LayoutDashboard, Palette, FolderOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import {
+  LayoutDashboard,
+  Palette,
+  Layers,
+  ShieldCheck,
+  FileSpreadsheet,
+  ChevronLeft,
+  ChevronRight
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole } from '../../utils/rbac';
 

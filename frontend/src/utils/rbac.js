@@ -275,6 +275,7 @@ export const canAccessModule = (user, moduleKey) => {
 };
 
 export const DEPARTMENTS = [
+  'Global (Entire ERP)',
   'Executive Leadership',
   'Human Resources',
   'Finance & Accounting',
