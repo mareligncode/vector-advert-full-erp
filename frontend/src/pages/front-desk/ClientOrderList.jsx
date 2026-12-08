@@ -35,6 +35,7 @@ import { employeeService } from '../../services/hrService';
 import { useAuth } from '../../context/AuthContext';
 import StatusBadge from '../../components/hr/StatusBadge';
 import OrderDesignReviewModal from './OrderDesignReviewModal';
+import OrderJobOrderModal from './OrderJobOrderModal';
 
 export default function ClientOrderList() {
   const { i18n } = useTranslation();
@@ -129,6 +130,7 @@ export default function ClientOrderList() {
   // Assign Design Modal
   const [assignTarget, setAssignTarget] = useState(null);
   const [reviewDesignOrder, setReviewDesignOrder] = useState(null);
+  const [jobOrderTarget, setJobOrderTarget] = useState(null);
   const [briefTitle, setBriefTitle] = useState('');
   const [designerId, setDesignerId] = useState('');
   const [designBrief, setDesignBrief] = useState('');
@@ -577,6 +579,7 @@ export default function ClientOrderList() {
                     </td>
 
                     <td className="py-3.5 px-4 text-right">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                       {o.designTask?.hasDesignTask ? (
                         <button
                           type="button"
@@ -596,6 +599,15 @@ export default function ClientOrderList() {
                           <span>{isAmharic ? 'ወደ ዲዛይን' : 'Send to Design'}</span>
                         </button>
                       )}
+                        <button
+                          type="button"
+                          onClick={() => setJobOrderTarget(o)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-600 dark:text-indigo-400 font-black cursor-pointer transition-colors"
+                        >
+                          <ClipboardList className="w-3.5 h-3.5" />
+                          <span>{isAmharic ? 'የስራ ትዕዛዝ' : 'Job Order'}</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -1452,6 +1464,13 @@ export default function ClientOrderList() {
         <OrderDesignReviewModal
           order={reviewDesignOrder}
           onClose={() => setReviewDesignOrder(null)}
+          onUpdated={fetchAll}
+        />
+      )}
+      {jobOrderTarget && (
+        <OrderJobOrderModal
+          order={jobOrderTarget}
+          onClose={() => setJobOrderTarget(null)}
           onUpdated={fetchAll}
         />
       )}
