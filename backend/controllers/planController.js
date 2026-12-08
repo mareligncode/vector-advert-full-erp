@@ -1,5 +1,42 @@
 import Plan from '../models/Plan.js';
-import { HR_ADMIN_ROLES, MANAGEMENT_ROLES, EXECUTIVE_ROLES } from '../constants/roles.js';
+import Employee from '../models/Employee.js';
+import { ROLES, EXECUTIVE_ROLES } from '../constants/roles.js';
+
+const GLOBAL_PLAN_DEPARTMENTS = ['Global (Entire ERP)', 'Executive Leadership'];
+
+const ROLE_TO_DEPARTMENT = {
+  [ROLES.FRONTDESK]: 'Front Desk & Customer Support',
+  [ROLES.DESIGNER]: 'Creative & Design',
+  [ROLES.STOREKEEPER]: 'Purchasing & Logistics',
+  [ROLES.PURCHASING]: 'Purchasing & Logistics',
+  [ROLES.FINANCE]: 'Finance & Accounting',
+  [ROLES.HR_MANAGER]: 'Human Resources',
+  [ROLES.HR_OFFICER]: 'Human Resources'
+};
+
+async function resolveUserPlanScope(user) {
+  const userRoles = (Array.isArray(user?.roles) ? user.roles : user?.role ? [user.role] : [])
+    .map((r) => String(r).toLowerCase().trim());
+
+  const isExecutive = userRoles.some((r) => EXECUTIVE_ROLES.includes(r));
+  if (isExecutive) {
+    return { isExecutive: true, departments: [] };
+  }
+
+  const deptSet = new Set();
+  for (const r of userRoles) {
+    if (ROLE_TO_DEPARTMENT[r]) deptSet.add(ROLE_TO_DEPARTMENT[r]);
+  }
+
+  if (user?._id) {
+    const emp = await Employee.findOne({ user: user._id }).select('department').lean();
+    if (emp?.department) {
+      deptSet.add(emp.department);
+    }
+  }
+
+  return { isExecutive: false, departments: Array.from(deptSet) };
+}
 
 /**
  * @desc    Create a new plan
@@ -42,6 +79,14 @@ export const createPlan = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'name, type, and department are required'
+      });
+    }
+
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive && !scope.departments.includes(department)) {
+      return res.status(403).json({
+        success: false,
+        message: 'You can only create plans for your own department'
       });
     }
 
@@ -108,7 +153,25 @@ export const getPlans = async (req, res) => {
     const { department, type, status, parentPlan, leader, page = 1, limit = 20 } = req.query;
     const filter = {};
 
-    if (department) filter.department = department;
+    const scope = await resolveUserPlanScope(req.user);
+    if (scope.isExecutive) {
+      if (department) filter.department = department;
+    } else {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (department) {
+        if (!visibleDepartments.includes(department)) {
+          return res.status(200).json({
+            success: true,
+            data: [],
+            pagination: { total: 0, page: Number(page), pages: 0 }
+          });
+        }
+        filter.department = department;
+      } else {
+        filter.department = { $in: visibleDepartments };
+      }
+    }
+
     if (type) filter.type = type;
     if (status) filter.status = status;
     if (parentPlan) filter.parentPlan = parentPlan;
@@ -167,6 +230,17 @@ export const getPlanById = async (req, res) => {
       });
     }
 
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
+    }
+
     res.status(200).json({
       success: true,
       data: plan
@@ -192,6 +266,17 @@ export const updatePlan = async (req, res) => {
         success: false,
         message: 'Plan not found'
       });
+    }
+
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
     }
 
     const fields = [
@@ -282,6 +367,17 @@ export const updatePlanApproval = async (req, res) => {
       });
     }
 
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
+    }
+
     plan.status = status;
     if (status === 'approved') {
       plan.approvedBy = req.user._id;
@@ -332,6 +428,17 @@ export const addTask = async (req, res) => {
       });
     }
 
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
+    }
+
     plan.tasks.push({
       title,
       description,
@@ -376,6 +483,17 @@ export const updateTask = async (req, res) => {
         success: false,
         message: 'Plan not found'
       });
+    }
+
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
     }
 
     const task = plan.tasks.id(req.params.taskId);
@@ -436,6 +554,17 @@ export const addDocument = async (req, res) => {
       });
     }
 
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
+    }
+
     plan.documents.push({
       title,
       type,
@@ -472,6 +601,17 @@ export const deletePlan = async (req, res) => {
         success: false,
         message: 'Plan not found'
       });
+    }
+
+    const scope = await resolveUserPlanScope(req.user);
+    if (!scope.isExecutive) {
+      const visibleDepartments = Array.from(new Set([...scope.departments, ...GLOBAL_PLAN_DEPARTMENTS]));
+      if (!visibleDepartments.includes(plan.department)) {
+        return res.status(403).json({
+          success: false,
+          message: 'You do not have permission to view this department plan'
+        });
+      }
     }
 
     await plan.deleteOne();

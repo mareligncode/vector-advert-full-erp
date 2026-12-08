@@ -22,17 +22,59 @@ import { planService, employeeService, evidenceService } from '../../../services
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import { useAuth } from '../../../context/AuthContext';
-import { MANAGEMENT_ROLES, EXECUTIVE_ROLES, DEPARTMENTS, hasAnyRole } from '../../../utils/rbac';
+import {
+  MANAGEMENT_ROLES,
+  EXECUTIVE_ROLES,
+  DEPARTMENTS,
+  ROLES,
+  hasAnyRole
+} from '../../../utils/rbac';
 
-export default function PlanList() {
+const PLAN_AUTHOR_ROLES = [
+  ...MANAGEMENT_ROLES,
+  ROLES.FRONTDESK,
+  ROLES.DESIGNER,
+  ROLES.STOREKEEPER,
+  ROLES.PURCHASING,
+  ROLES.FINANCE,
+  ROLES.EMPLOYEE
+];
+
+const GLOBAL_PLAN_DEPARTMENTS = ['Global (Entire ERP)', 'Executive Leadership'];
+
+const ROLE_TO_DEPARTMENT = {
+  [ROLES.FRONTDESK]: 'Front Desk & Customer Support',
+  [ROLES.DESIGNER]: 'Creative & Design',
+  [ROLES.STOREKEEPER]: 'Purchasing & Logistics',
+  [ROLES.PURCHASING]: 'Purchasing & Logistics',
+  [ROLES.FINANCE]: 'Finance & Accounting',
+  [ROLES.HR_MANAGER]: 'Human Resources',
+  'hrofficer': 'Human Resources'
+};
+
+export default function PlanList({ defaultDepartment = '', lockDepartment = false }) {
   const { t, i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
 
-  const isManagement = hasAnyRole(user, MANAGEMENT_ROLES);
+  const isManagement = hasAnyRole(user, PLAN_AUTHOR_ROLES);
   const isExecutive = hasAnyRole(user, EXECUTIVE_ROLES);
 
+  const userRoles = (Array.isArray(user?.roles) ? user.roles : user?.role ? [user.role] : [])
+    .map((r) => String(r).toLowerCase().trim());
+  const inferredUserDept = userRoles.map((r) => ROLE_TO_DEPARTMENT[r]).find(Boolean) || user?.department || '';
+  const visibleDepartments = isExecutive
+    ? DEPARTMENTS
+    : Array.from(new Set([...GLOBAL_PLAN_DEPARTMENTS, ...(inferredUserDept ? [inferredUserDept] : [])]));
+  const creatableDepartments = isExecutive
+    ? DEPARTMENTS
+    : inferredUserDept
+    ? [inferredUserDept]
+    : DEPARTMENTS.filter((d) => !GLOBAL_PLAN_DEPARTMENTS.includes(d));
+
   const [plans, setPlans] = useState([]);
+  const [parentPlanOptions, setParentPlanOptions] = useState([]);
+  const [departmentFilter, setDepartmentFilter] = useState(defaultDepartment || 'all');
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -46,7 +88,9 @@ export default function PlanList() {
   const [name, setName] = useState('');
   const [type, setType] = useState('daily'); // Division: Daily, Weekly, Monthly, Quarterly, Half Yearly, Yearly
   const [periodLabel, setPeriodLabel] = useState('');
-  const [department, setDepartment] = useState(DEPARTMENTS[0]);
+  const [department, setDepartment] = useState(
+    defaultDepartment || inferredUserDept || (isExecutive ? DEPARTMENTS[0] : creatableDepartments[0] || DEPARTMENTS[2])
+  );
   const [parentPlan, setParentPlan] = useState('');
   const [leader, setLeader] = useState('');
   const [startDate, setStartDate] = useState('');
@@ -90,8 +134,23 @@ export default function PlanList() {
   const fetchPlans = async () => {
     try {
       setLoading(true);
-      const res = await planService.getPlans({ limit: 100 });
+      const activeDept = lockDepartment ? defaultDepartment : departmentFilter;
+      const params = { limit: 100 };
+      if (activeDept && activeDept !== 'all') {
+        params.department = activeDept;
+      }
+      const [res, allRes] = await Promise.all([
+        planService.getPlans(params),
+        activeDept && activeDept !== 'all'
+          ? planService.getPlans({ limit: 100 })
+          : Promise.resolve(null)
+      ]);
       if (res.success) setPlans(res.data || []);
+      if (allRes?.success) {
+        setParentPlanOptions(allRes.data || []);
+      } else if (res.success) {
+        setParentPlanOptions(res.data || []);
+      }
 
       if (isManagement && employees.length === 0) {
         const empRes = await employeeService.getEmployees({ limit: 200, status: 'active' });
@@ -105,8 +164,15 @@ export default function PlanList() {
   };
 
   useEffect(() => {
+    if (defaultDepartment) {
+      setDepartment(defaultDepartment);
+      setDepartmentFilter(defaultDepartment);
+    }
+  }, [defaultDepartment]);
+
+  useEffect(() => {
     fetchPlans();
-  }, []);
+  }, [departmentFilter, defaultDepartment, lockDepartment]);
 
   const toggleTeamMember = (id) => {
     setSelectedTeamIds((prev) =>
@@ -296,23 +362,52 @@ export default function PlanList() {
         <div>
           <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <FileSpreadsheet className="w-6 h-6 text-[#00ced1]" />
-            <span>{t('hrPages.plans.title')}</span>
+            <span>
+              {lockDepartment && defaultDepartment
+                ? `${defaultDepartment} — ${t('hrPages.plans.title')}`
+                : t('hrPages.plans.title')}
+            </span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
             {t('hrPages.plans.subtitle')}
           </p>
         </div>
 
-        {isManagement && (
-          <button
-            type="button"
-            onClick={() => setIsCreateOpen(true)}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-white text-xs font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer self-start sm:self-auto"
-          >
-            <Plus className="w-4 h-4" />
-            <span>{isAmharic ? 'አዲስ እቅድ ፍጠር' : 'Create New Plan'}</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          {!lockDepartment && (
+            <select
+              value={departmentFilter}
+              onChange={(e) => setDepartmentFilter(e.target.value)}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0e1626] text-xs font-bold outline-hidden focus:ring-2 focus:ring-[#00ced1]"
+            >
+              <option value="all">
+                {isExecutive
+                  ? isAmharic
+                    ? 'ሁሉም ዲፓርትመንቶች'
+                    : 'All Departments (Entire ERP)'
+                  : isAmharic
+                  ? 'የእኔ እና ዓለም አቀፍ እቅዶች'
+                  : 'My Department & Global Plans'}
+              </option>
+              {visibleDepartments.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
+            </select>
+          )}
+
+          {isManagement && (
+            <button
+              type="button"
+              onClick={() => setIsCreateOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-white text-xs font-black shadow-lg shadow-[#00ced1]/20 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isAmharic ? 'አዲስ እቅድ ፍጠር' : 'Create New Plan'}</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Plans Grid */}
@@ -354,6 +449,12 @@ export default function PlanList() {
                       <span>•</span>
                       <span className="uppercase text-[10px] font-black text-amber-500">{p.priority}</span>
                     </div>
+                    {p.parentPlan?.name && (
+                      <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-indigo-500/10 text-indigo-500 dark:text-indigo-300 text-[10px] font-bold">
+                        <span>Parent: {p.parentPlan.name}</span>
+                        {p.parentPlan.department ? <span>({p.parentPlan.department})</span> : null}
+                      </div>
+                    )}
                     {p.keyGoal && (
                       <p className="text-xs text-slate-600 dark:text-slate-300 line-clamp-2">{p.keyGoal}</p>
                     )}
@@ -533,10 +634,11 @@ export default function PlanList() {
                     <label className="block font-bold mb-1">{isAmharic ? 'ዲፓርትመንት *' : 'Department *'}</label>
                     <select
                       value={department}
+                      disabled={lockDepartment}
                       onChange={(e) => setDepartment(e.target.value)}
-                      className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                      className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] disabled:opacity-70"
                     >
-                      {DEPARTMENTS.map((d) => (
+                      {(lockDepartment ? DEPARTMENTS : creatableDepartments).map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -559,16 +661,18 @@ export default function PlanList() {
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold mb-1">{isAmharic ? 'ዋና እቅድ' : 'Parent Plan'}</label>
+                    <label className="block font-bold mb-1">
+                      {isAmharic ? 'ዋና እቅድ (ከፍተኛ አመራር)' : 'Parent Plan (Executive / Master)'}
+                    </label>
                     <select
                       value={parentPlan}
                       onChange={(e) => setParentPlan(e.target.value)}
                       className="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                     >
                       <option value="">-- {isAmharic ? 'የለም' : 'None'} --</option>
-                      {plans.map((pl) => (
+                      {parentPlanOptions.map((pl) => (
                         <option key={pl._id} value={pl._id}>
-                          {pl.name}
+                          {pl.name} ({pl.department} • {pl.type})
                         </option>
                       ))}
                     </select>

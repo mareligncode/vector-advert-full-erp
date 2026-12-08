@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ShoppingCart,
+  FileSpreadsheet,
   Settings
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -31,6 +32,7 @@ export const STORE_NAV_ITEMS = [
   { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'warehouses', to: '/store/warehouses', label: 'Warehouses', amLabel: 'መጋዘኖችና መደርደሪያ', icon: Warehouse, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'plans', to: '/store/plans', label: 'Plans', amLabel: 'እቅዶች', icon: FileSpreadsheet, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'settings', to: '/store/settings', label: 'Setting', amLabel: 'ቅንብሮች (Setting)', icon: Settings, allowedRoles: STORE_ADMIN_ROLES }
 ];
 

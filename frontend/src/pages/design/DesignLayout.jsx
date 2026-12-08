@@ -6,6 +6,7 @@ import {
   Palette,
   Layers,
   ShieldCheck,
+  FileSpreadsheet,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -16,7 +17,8 @@ export const DESIGN_NAV_ITEMS = [
   { key: 'overview', to: '/design', end: true, label: 'Studio Overview', amLabel: 'የዲዛይን ስቱዲዮ እይታ', icon: LayoutDashboard },
   { key: 'tasks', to: '/design/tasks', label: 'Design Tasks & Briefs', amLabel: 'የዲዛይን ተግባራት', icon: Palette },
   { key: 'proofs', to: '/design/proofs', label: 'Proofs & Mockups', amLabel: 'ፕሩፎች እና ሞክአፖች', icon: Layers },
-  { key: 'handoff', to: '/design/handoff', label: 'Production Handoff', amLabel: 'ለምርት ማስረከቢያ', icon: ShieldCheck }
+  { key: 'handoff', to: '/design/handoff', label: 'Production Handoff', amLabel: 'ለምርት ማስረከቢያ', icon: ShieldCheck },
+  { key: 'plans', to: '/design/plans', label: 'Plans', amLabel: 'እቅዶች', icon: FileSpreadsheet }
 ];
 
 export default function DesignLayout() {

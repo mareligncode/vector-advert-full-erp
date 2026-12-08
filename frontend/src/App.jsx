@@ -297,6 +297,18 @@ export default function App() {
                       }
                     />
 
+                    {/* Enterprise-Wide Plans Route (Entire ERP) */}
+                    <Route
+                      path="/plans"
+                      element={
+                        <ProtectedRoute>
+                          <div className="flex-1 w-full h-full min-h-0 overflow-y-auto px-3 sm:px-6 lg:px-8 py-5">
+                            <PlanList />
+                          </div>
+                        </ProtectedRoute>
+                      }
+                    />
+
                     {/* Protected HR Subsystem Routes (Module 01) */}
                     <Route
                       path="/hr"
@@ -373,6 +385,10 @@ export default function App() {
                         <Route path="complaint" element={<CustomerCareComplaint />} />
                         <Route path="warranty" element={<CustomerCareWarranty />} />
                       </Route>
+                      <Route
+                        path="plans"
+                        element={<PlanList defaultDepartment="Front Desk & Customer Support" lockDepartment />}
+                      />
                     </Route>
 
                     {/* Protected Store Subsystem Routes (Module 02) */}
@@ -458,6 +474,14 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
+                      <Route
+                        path="plans"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <PlanList defaultDepartment="Purchasing & Logistics" lockDepartment />
+                          </ProtectedRoute>
+                        }
+                      />
                     </Route>
 
                     {/* Protected Machine & Production Subsystem Routes (Module 07) */}
@@ -508,6 +532,10 @@ export default function App() {
                       <Route path="suppliers" element={<SupplierCreditList />} />
                       <Route path="credit-management" element={<CreditManagementList />} />
                       <Route path="transport-costs" element={<TransportCostList />} />
+                      <Route
+                        path="plans"
+                        element={<PlanList defaultDepartment="Purchasing & Logistics" lockDepartment />}
+                      />
                     </Route>
 
                     {/* Protected Design Subsystem Routes (Module 05) */}
@@ -524,6 +552,10 @@ export default function App() {
                       <Route path="tasks/:id" element={<DesignTaskDetail />} />
                       <Route path="proofs" element={<DesignProofGallery />} />
                       <Route path="handoff" element={<ProductionHandoffList />} />
+                      <Route
+                        path="plans"
+                        element={<PlanList defaultDepartment="Creative & Design" lockDepartment />}
+                      />
                     </Route>
 
                     {/* Global Settings Route (All Actors) */}
