@@ -26,15 +26,15 @@ export const MACHINE_STATUSES = [
 ];
 
 export const MACHINE_TYPES = [
-  'large_format_printer',
-  'cnc_router',
-  'laser_cutter',
+  'cnc_router_heavy',
+  'co2_laser_cutter',
+  'fiber_laser_metal_cutter',
+  'channel_letter_auto_bender',
+  'fiber_laser_spot_welder',
   'uv_flatbed_printer',
-  'vinyl_plotter',
-  'laminator',
-  'welding_machine',
-  'channel_letter_bender',
-  'other'
+  'eco_solvent_roll_printer',
+  'roll_laminator_cold_hot',
+  'acrylic_strip_heat_bender'
 ];
 
 export const MAINTENANCE_TYPES = [

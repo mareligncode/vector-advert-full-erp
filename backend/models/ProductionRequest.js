@@ -382,6 +382,19 @@ const productionRequestSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    finishingChecklist: [{ type: String, trim: true }],
+    machineAssignments: [
+      {
+        machineId: { type: mongoose.Schema.Types.ObjectId, ref: 'ProductionMachine' },
+        machineName: { type: String, trim: true },
+        assignedFileUrl: { type: String, trim: true },
+        measurement: { type: String, trim: true },
+        coloring: { type: String, trim: true },
+        materials: { type: String, trim: true },
+        specification: { type: String, trim: true }
+      }
+    ],
+    sentToProductionAt: { type: Date },
     actualCompletedDate: {
       type: Date
     }

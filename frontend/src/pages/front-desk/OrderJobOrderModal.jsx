@@ -5,6 +5,7 @@ import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function OrderJobOrderModal({ order, onClose, onUpdated }) {
   const [jobOrder, setJobOrder] = useState(null);
+  const [productionRequests, setProductionRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [banner, setBanner] = useState(null);
@@ -31,6 +32,21 @@ export default function OrderJobOrderModal({ order, onClose, onUpdated }) {
             (j.orderId?._id || j.orderId) === order._id
         ) || null;
       setJobOrder(match);
+      if (match?._id) {
+        const prRes = await machineService
+          .getProductionRequests({ jobOrderId: match._id, limit: 50 })
+          .catch(() => ({ data: [] }));
+        const prList = Array.isArray(prRes?.data) ? prRes.data : Array.isArray(prRes) ? prRes : [];
+        setProductionRequests(
+          prList.filter(
+            (pr) =>
+              (pr.jobOrderId?._id || pr.jobOrderId) === match._id ||
+              (pr.clientOrderId?._id || pr.clientOrderId) === order._id
+          )
+        );
+      } else {
+        setProductionRequests([]);
+      }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load job order');
     } finally {
@@ -219,6 +235,37 @@ export default function OrderJobOrderModal({ order, onClose, onUpdated }) {
                   </p>
                 </div>
               )}
+
+              <div className="pt-3 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                <div className="text-[10px] font-bold uppercase text-slate-400">
+                  Associated Production Jobs ({productionRequests.length})
+                </div>
+                {productionRequests.length === 0 ? (
+                  <p className="text-slate-400">No production jobs created for this job order yet.</p>
+                ) : (
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {productionRequests.map((pr) => (
+                      <div
+                        key={pr._id}
+                        className="p-2.5 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-800 space-y-1"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-black text-[#00ced1]">
+                            {pr.requestCode || 'PR'}
+                            {pr.machineId?.machineName || pr.machineId?.name
+                              ? ` — ${pr.machineId.machineName || pr.machineId.name}`
+                              : ''}
+                          </span>
+                          <StatusBadge status={pr.status} />
+                        </div>
+                        {pr.notes && (
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">{pr.notes}</p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>

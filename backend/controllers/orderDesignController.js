@@ -269,3 +269,142 @@ export async function lockProofForProduction(req, res, next) {
     next(error);
   }
 }
+
+export async function addDesignChatMessage(req, res, next) {
+  try {
+    const { text } = req.body;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ success: false, message: 'Message text is required' });
+    }
+    const { default: DesignTask } = await import('../models/DesignTask.js');
+    const task = await DesignTask.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Design task not found' });
+    }
+    const senderName =
+      `${req.user?.firstName || ''} ${req.user?.lastName || ''}`.trim() ||
+      req.user?.email ||
+      'User';
+    task.chatMessages = task.chatMessages || [];
+    task.chatMessages.push({
+      senderName,
+      senderRole: req.user?.role || '',
+      text: text.trim(),
+      createdAt: new Date()
+    });
+    await task.save();
+    res.status(201).json({
+      success: true,
+      data: task.chatMessages
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function sendDesignToProduction(req, res, next) {
+  try {
+    const { jobOrderId, assignments = [], finishingChecklist = [] } = req.body;
+    const { default: DesignTask } = await import('../models/DesignTask.js');
+    const { default: ProductionRequest } = await import('../models/ProductionRequest.js');
+    const { default: JobOrder } = await import('../models/JobOrder.js');
+    const { default: ProductionMachine } = await import('../models/ProductionMachine.js');
+    const { default: DesignProof } = await import('../models/DesignProof.js');
+
+    const task = await DesignTask.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Design task not found' });
+    }
+    const job = jobOrderId
+      ? await JobOrder.findById(jobOrderId)
+      : await JobOrder.findOne({ clientOrderId: task.orderId });
+    if (!job) {
+      return res.status(400).json({
+        success: false,
+        message: 'A Job Order must be created for this order before sending to production'
+      });
+    }
+    const alreadySent = await ProductionRequest.exists({ jobOrderId: job._id });
+    if (alreadySent) {
+      return res.status(400).json({ success: false, message: 'Already sent to production' });
+    }
+
+    if (Array.isArray(assignments) && assignments.length > 0) {
+      const latestProof = await DesignProof.findOne({ designTaskId: task._id }).sort({
+        createdAt: -1
+      });
+      const fallbackEmployeeId =
+        job.assignedSupervisor || task.assignedDesigner || req.user?.employeeId || req.user?._id;
+      const machineDocs = await ProductionMachine.find({
+        _id: { $in: assignments.map((a) => a.machineId).filter(Boolean) }
+      }).lean();
+      const machineMap = new Map(machineDocs.map((m) => [String(m._id), m]));
+
+      const first = assignments[0];
+      const firstMachine = machineMap.get(String(first.machineId));
+      const machineAssignments = assignments.map((a) => {
+        const m = machineMap.get(String(a.machineId));
+        return {
+          machineId: a.machineId,
+          machineName: a.machineName || m?.machineName || 'Machine',
+          assignedFileUrl: a.assignedFileUrl || '',
+          measurement: a.measurement || '',
+          coloring: a.coloring || '',
+          materials: a.materials || '',
+          specification: a.specification || ''
+        };
+      });
+
+      await ProductionRequest.create({
+        productionRequestCode: `PR-${Date.now()}`,
+        jobOrderId: job._id,
+        jobOrderNumber: job.jobOrderCode || job.jobCode || String(job._id),
+        clientOrderId: task.orderId,
+        designProofId: latestProof?._id || task._id,
+        requestTitle: task.briefTitle,
+        submittedDimensions: {
+          finishedDimensions: {
+            widthCm: 100,
+            heightCm: 100,
+            totalFabricatedAreaSqM: 1
+          },
+          quantityUnits: 1
+        },
+        machineSelection: {
+          machineId: first.machineId,
+          machineType: firstMachine?.machineType || 'eco_solvent_roll_printer',
+          assignedOperator: fallbackEmployeeId,
+          toolpathCutFileUrl: first.assignedFileUrl || 'pending'
+        },
+        machineAssignments,
+        workshopSupervisor: fallbackEmployeeId,
+        submittedBy: req.user?._id,
+        scheduledTargetDate: job.targetCompletionDate || task.targetCompletionDate || new Date(),
+        finishingChecklist: Array.isArray(finishingChecklist) ? finishingChecklist : [],
+        sentToProductionAt: new Date(),
+        notes: assignments
+          .map((a) =>
+            [
+              a.machineName ? `[${a.machineName}]` : '',
+              a.measurement ? `Measurement: ${a.measurement}` : '',
+              a.coloring ? `Coloring: ${a.coloring}` : '',
+              a.materials ? `Materials: ${a.materials}` : '',
+              a.specification ? `Spec: ${a.specification}` : ''
+            ]
+              .filter(Boolean)
+              .join(' | ')
+          )
+          .filter(Boolean)
+          .join('\n')
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: task,
+      message: 'Design & machine specifications sent to production.'
+    });
+  } catch (error) {
+    next(error);
+  }
+}

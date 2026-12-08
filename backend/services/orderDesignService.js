@@ -318,7 +318,10 @@ export async function getDesignTasks(filters = {}, pagination = {}) {
 
 export async function getDesignTaskById(taskId) {
   const task = await DesignTask.findById(taskId)
-    .populate('orderId')
+    .populate({
+      path: 'orderId',
+      populate: { path: 'siteSurveyId' }
+    })
     .populate('clientId', 'clientCode displayName legalName primaryPhone')
     .populate('assignedDesigner', 'firstName lastName email role employeeCode department')
     .populate('artDirector', 'firstName lastName email role employeeCode');
@@ -470,12 +473,15 @@ export async function processClientProofReview(proofId, reviewData, userId) {
       }
     });
   } else {
-    proof.clientFeedback = {
+    const feedbackEntry = {
       reviewedAt: new Date(),
       reviewedByClientContactName: reviewData.reviewedByClientContactName,
       revisionCategory: reviewData.revisionCategory || 'dimension_scaling',
       feedbackNotes: reviewData.feedbackNotes
     };
+    proof.clientFeedback = feedbackEntry;
+    proof.feedbackHistory = proof.feedbackHistory || [];
+    proof.feedbackHistory.push(feedbackEntry);
     proof.status = 'revision_requested';
 
     await DesignTask.findByIdAndUpdate(proof.designTaskId, {

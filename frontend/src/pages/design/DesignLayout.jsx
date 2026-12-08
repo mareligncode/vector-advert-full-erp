@@ -14,15 +14,13 @@ import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole } from '../../utils/rbac';
 
 export const DESIGN_NAV_ITEMS = [
-  { key: 'overview', to: '/design', end: true, label: 'Studio Overview', amLabel: 'የዲዛይን ስቱዲዮ እይታ', icon: LayoutDashboard },
-  { key: 'tasks', to: '/design/tasks', label: 'Design Tasks & Briefs', amLabel: 'የዲዛይን ተግባራት', icon: Palette },
-  { key: 'proofs', to: '/design/proofs', label: 'Proofs & Mockups', amLabel: 'ፕሩፎች እና ሞክአፖች', icon: Layers },
-  { key: 'handoff', to: '/design/handoff', label: 'Production Handoff', amLabel: 'ለምርት ማስረከቢያ', icon: ShieldCheck },
-  { key: 'plans', to: '/design/plans', label: 'Plans', amLabel: 'እቅዶች', icon: FileSpreadsheet }
+  { key: 'overview', to: '/design', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard },
+  { key: 'tasks', to: '/design/tasks', label: 'Design Tasks', amLabel: 'የዲዛይን ስራዎች', icon: Palette },
+  { key: 'library', to: '/design/library', label: 'Design Library', amLabel: 'የዲዛይን ቤተ-መጻሕፍት', icon: FolderOpen }
 ];
 
 export default function DesignLayout() {
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const location = useLocation();
@@ -58,77 +56,71 @@ export default function DesignLayout() {
     if (!el) return;
     const activeEl = el.querySelector('a[aria-current="page"]');
     if (activeEl) {
-      activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+      activeEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     }
-    checkScroll();
-  }, [location.pathname, checkScroll]);
+  }, [location.pathname]);
 
-  const scrollByAmount = (dir) => {
-    scrollContainerRef.current?.scrollBy({ left: dir === 'left' ? -240 : 240, behavior: 'smooth' });
+  const scrollBy = (direction) => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction * 200, behavior: 'smooth' });
   };
 
   return (
-    <div className="flex-1 w-full h-full min-h-0 flex flex-col overflow-hidden bg-slate-50 dark:bg-[#070b12] text-slate-800 dark:text-slate-100 transition-colors duration-200">
-      {/* Design Studio Top Tab Bar */}
-      <div className="shrink-0 w-full border-b border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0e1626]/95 backdrop-blur-md z-20 relative">
-        <div className="w-full relative flex items-center">
+    <div className="h-full overflow-y-auto bg-[#f8fafc] dark:bg-[#080f1e] text-slate-900 dark:text-slate-100 transition-colors duration-300">
+      <div className="sticky top-0 z-20 bg-white/95 dark:bg-[#0e1626]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/80 shadow-xs">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative flex items-center">
           {canScrollLeft && (
-            <div className="absolute left-0 inset-y-0 z-10 flex items-center pl-2 pr-6 bg-gradient-to-r from-white via-white/95 to-transparent dark:from-[#0e1626] dark:via-[#0e1626]/95 pointer-events-none">
-              <button
-                type="button"
-                onClick={() => scrollByAmount('left')}
-                className="pointer-events-auto p-1.5 rounded-xl bg-white dark:bg-[#152238] border border-slate-200 dark:border-slate-700 shadow-md cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4 text-[#00ced1]" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => scrollBy(-1)}
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white shadow-sm mr-1 shrink-0 cursor-pointer"
+              aria-label="Scroll left"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
           )}
 
           <div
             ref={scrollContainerRef}
-            className="w-full overflow-x-auto no-scrollbar scroll-smooth"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            className="flex items-center gap-1 overflow-x-auto no-scrollbar py-2.5 flex-1"
           >
-            <nav className="flex items-center gap-1 sm:gap-1.5 py-2.5 px-3 sm:px-6 lg:px-8 min-w-max">
-              {visibleNavItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    end={item.end}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
-                        isActive
-                          ? 'bg-[#00ced1] text-slate-950 shadow-sm'
-                          : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
-                      }`
-                    }
-                  >
-                    <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{t(`design.nav.${item.key}`, isAmharic ? item.amLabel : item.label)}</span>
-                  </NavLink>
-                );
-              })}
-            </nav>
+            {visibleNavItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.key}
+                  to={item.to}
+                  end={item.end}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all shrink-0 ${
+                      isActive
+                        ? 'bg-[#00ced1] text-slate-950 shadow-sm shadow-[#00ced1]/20'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70 hover:text-slate-900 dark:hover:text-white'
+                    }`
+                  }
+                >
+                  <Icon className="w-3.5 h-3.5 shrink-0" />
+                  <span>{isAmharic ? item.amLabel : item.label}</span>
+                </NavLink>
+              );
+            })}
           </div>
 
           {canScrollRight && (
-            <div className="absolute right-0 inset-y-0 z-10 flex items-center pr-2 pl-6 bg-gradient-to-l from-white via-white/95 to-transparent dark:from-[#0e1626] dark:via-[#0e1626]/95 pointer-events-none">
-              <button
-                type="button"
-                onClick={() => scrollByAmount('right')}
-                className="pointer-events-auto p-1.5 rounded-xl bg-white dark:bg-[#152238] border border-slate-200 dark:border-slate-700 shadow-md cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4 text-[#00ced1]" />
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => scrollBy(1)}
+              className="hidden sm:flex items-center justify-center w-7 h-7 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-slate-900 dark:hover:text-white shadow-sm ml-1 shrink-0 cursor-pointer"
+              aria-label="Scroll right"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           )}
         </div>
       </div>
 
-      {/* Scrollable Main Content */}
-      <div className="flex-1 min-h-0 w-full overflow-y-auto overflow-x-hidden px-3 sm:px-6 lg:px-8 py-5">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <Outlet />
       </div>
     </div>
