@@ -7,6 +7,7 @@ import {
   Layers,
   ShieldCheck,
   FileSpreadsheet,
+  FolderOpen,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
