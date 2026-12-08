@@ -69,6 +69,8 @@ export const designService = {
     (await api.patch(`/design-tasks/${id}/status`, data)).data,
   sendDesignChatMessage: async (id, text) =>
     (await api.post(`/design-tasks/${id}/chat`, { text })).data,
+  sendToProduction: async (id, data) =>
+    (await api.post(`/design-tasks/${id}/send-to-production`, data)).data,
 
   // Design Proofs
   getDesignProofsByTask: async (taskId) =>

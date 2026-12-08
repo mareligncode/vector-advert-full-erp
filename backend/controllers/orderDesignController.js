@@ -301,3 +301,62 @@ export async function addDesignChatMessage(req, res, next) {
     next(error);
   }
 }
+
+export async function sendDesignToProduction(req, res, next) {
+  try {
+    const { jobOrderId, assignments = [], finishingChecklist = [] } = req.body;
+    const { default: DesignTask } = await import('../models/DesignTask.js');
+    const { default: ProductionRequest } = await import('../models/ProductionRequest.js');
+    const { default: JobOrder } = await import('../models/JobOrder.js');
+    const task = await DesignTask.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Design task not found' });
+    }
+    if (task.sentToProductionAt) {
+      return res.status(400).json({ success: false, message: 'Already sent to production' });
+    }
+    const hasJobOrder = jobOrderId || (await JobOrder.exists({ clientOrderId: task.orderId }));
+    if (!hasJobOrder) {
+      return res.status(400).json({
+        success: false,
+        message: 'A Job Order must be created for this order before sending to production'
+      });
+    }
+    task.productionAssignments = Array.isArray(assignments) ? assignments : [];
+    task.finishingChecklist = Array.isArray(finishingChecklist) ? finishingChecklist : [];
+    task.sentToProductionAt = new Date();
+    await task.save();
+
+    if (Array.isArray(assignments) && assignments.length > 0) {
+      await Promise.all(
+        assignments.map((a, idx) =>
+          ProductionRequest.create({
+            requestCode: `PR-${Date.now()}-${idx + 1}`,
+            jobOrderId: jobOrderId || undefined,
+            clientOrderId: task.orderId,
+            designTaskId: task._id,
+            machineId: a.machineId,
+            requestedBy: req.user?._id,
+            status: 'pending',
+            notes: [
+              a.measurement ? `Measurement: ${a.measurement}` : '',
+              a.coloring ? `Coloring: ${a.coloring}` : '',
+              a.materials ? `Materials: ${a.materials}` : '',
+              a.specification ? `Spec: ${a.specification}` : ''
+            ]
+              .filter(Boolean)
+              .join(' | ')
+          }).catch(() => null)
+        )
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      data: task,
+      message: 'Design & machine specifications sent to production.'
+    });
+  } catch (error) {
+    next(error);
+  }
+}

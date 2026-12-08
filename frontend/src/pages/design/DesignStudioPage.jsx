@@ -10,9 +10,12 @@ import {
   ExternalLink,
   Send,
   Plus,
-  X
+  X,
+  Printer,
+  CheckCircle2
 } from 'lucide-react';
 import { designService, resolveDesignFileUrl } from '../../services/designService';
+import machineService from '../../services/machineService';
 import StatusBadge from '../../components/hr/StatusBadge';
 import FileUploadField from '../../components/common/FileUploadField';
 
@@ -21,7 +24,8 @@ const STUDIO_TABS = [
   { key: 'site', label: 'Attached Site', icon: MapPin },
   { key: 'design', label: 'Design Details', icon: Palette },
   { key: 'proofs', label: 'Design Version & Proof', icon: Layers },
-  { key: 'chat', label: 'Chat with that Design', icon: MessageSquare }
+  { key: 'chat', label: 'Chat with that Design', icon: MessageSquare },
+  { key: 'production', label: 'Send to Production', icon: Printer }
 ];
 
 export default function DesignStudioPage() {
@@ -47,14 +51,62 @@ export default function DesignStudioPage() {
   const [chatInput, setChatInput] = useState('');
   const [messages, setMessages] = useState([]);
 
+  // Send to Production state
+  const [machines, setMachines] = useState([]);
+  const [jobOrder, setJobOrder] = useState(null);
+  const [machineAssignments, setMachineAssignments] = useState([]);
+  const [finishingChecklist, setFinishingChecklist] = useState([]);
+  const [checklistInput, setChecklistInput] = useState('');
+  const [sendingProduction, setSendingProduction] = useState(false);
+  const [productionMsg, setProductionMsg] = useState('');
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
       const res = await designService.getDesignTaskById(id);
-      setTask(res?.data || null);
+      const t = res?.data || null;
+      setTask(t);
       setProofs(Array.isArray(res?.proofs) ? res.proofs : []);
-      setMessages(Array.isArray(res?.data?.chatMessages) ? res.data.chatMessages : []);
+      setMessages(Array.isArray(t?.chatMessages) ? t.chatMessages : []);
+      if (Array.isArray(t?.productionAssignments) && t.productionAssignments.length > 0) {
+        setMachineAssignments(t.productionAssignments);
+      }
+      if (Array.isArray(t?.finishingChecklist)) {
+        setFinishingChecklist(t.finishingChecklist);
+      }
+
+      const [machinesRes, jobsRes] = await Promise.all([
+        machineService.getMachines({ limit: 100 }).catch(() => ({ data: [] })),
+        t?.orderId?._id || t?.orderId
+          ? machineService
+              .getJobOrders({
+                clientOrderId: t.orderId?._id || t.orderId,
+                limit: 20
+              })
+              .catch(() => ({ data: [] }))
+          : Promise.resolve({ data: [] })
+      ]);
+      const mList = Array.isArray(machinesRes?.data)
+        ? machinesRes.data
+        : Array.isArray(machinesRes)
+          ? machinesRes
+          : [];
+      setMachines(mList);
+
+      const jList = Array.isArray(jobsRes?.data)
+        ? jobsRes.data
+        : Array.isArray(jobsRes)
+          ? jobsRes
+          : [];
+      const orderIdStr = t?.orderId?._id || t?.orderId;
+      const matchedJob =
+        jList.find(
+          (j) =>
+            (j.clientOrderId?._id || j.clientOrderId) === orderIdStr ||
+            (j.orderId?._id || j.orderId) === orderIdStr
+        ) || null;
+      setJobOrder(matchedJob);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to load design studio');
     } finally {
@@ -108,6 +160,54 @@ export default function DesignStudioPage() {
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to send message');
+    }
+  };
+
+  const toggleMachineAssignment = (machine) => {
+    setMachineAssignments((prev) => {
+      const exists = prev.some((a) => a.machineId === machine._id);
+      if (exists) {
+        return prev.filter((a) => a.machineId !== machine._id);
+      }
+      return [
+        ...prev,
+        {
+          machineId: machine._id,
+          machineName: machine.name || machine.machineName || machine.machineCode || 'Machine',
+          assignedFileUrl: '',
+          measurement: '',
+          coloring: '',
+          materials: '',
+          specification: ''
+        }
+      ];
+    });
+  };
+
+  const updateAssignmentField = (machineId, field, value) => {
+    setMachineAssignments((prev) =>
+      prev.map((a) => (a.machineId === machineId ? { ...a, [field]: value } : a))
+    );
+  };
+
+  const handleSendToProduction = async (e) => {
+    e.preventDefault();
+    if (machineAssignments.length === 0) return;
+    setSendingProduction(true);
+    setProductionMsg('');
+    setError('');
+    try {
+      const res = await designService.sendToProduction(id, {
+        jobOrderId: jobOrder?._id,
+        assignments: machineAssignments,
+        finishingChecklist
+      });
+      setProductionMsg(res?.message || 'Design & machine specifications sent to production.');
+      await loadData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to send to production');
+    } finally {
+      setSendingProduction(false);
     }
   };
 
@@ -702,6 +802,265 @@ export default function DesignStudioPage() {
             </form>
           </div>
         )}
+
+        {activeTab === 'production' && (() => {
+          const isProductionLocked = Boolean(task.sentToProductionAt);
+          const isProductionDisabled = isProductionLocked || !jobOrder;
+          return (
+          <form onSubmit={handleSendToProduction} className="space-y-5">
+            {productionMsg && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-semibold flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{productionMsg}</span>
+              </div>
+            )}
+
+            {/* Assigned Job Order Summary */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#111c30] border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="text-[11px] font-bold uppercase text-slate-400">
+                  Assigned Job Order
+                </div>
+                {jobOrder ? (
+                  <div className="flex items-center gap-2 mt-1">
+                    <span className="px-2 py-0.5 rounded bg-[#00ced1]/15 text-[#00ced1] font-black text-xs">
+                      {jobOrder.jobOrderCode || jobOrder.jobCode || 'JOB'}
+                    </span>
+                    <StatusBadge status={jobOrder.status} />
+                  </div>
+                ) : (
+                  <div className="text-slate-400 mt-1">
+                    No job order associated with this order yet.
+                  </div>
+                )}
+              </div>
+              {task.sentToProductionAt && (
+                <div className="text-[11px] text-emerald-500 font-bold">
+                  Last sent: {new Date(task.sentToProductionAt).toLocaleString()}
+                </div>
+              )}
+            </div>
+
+            {/* Machine Selection */}
+            <div className="space-y-2">
+              <div className="text-[11px] font-bold uppercase text-slate-400">
+                Select Machines ({machineAssignments.length} selected)
+              </div>
+              {machines.length === 0 ? (
+                <div className="text-slate-400">No machines available.</div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {machines.map((m) => {
+                    const selected = machineAssignments.some((a) => a.machineId === m._id);
+                    return (
+                      <button
+                        key={m._id}
+                        type="button"
+                        disabled={isProductionDisabled}
+                        onClick={() => toggleMachineAssignment(m)}
+                        className={`px-3 py-1.5 rounded-xl font-bold border transition-all ${
+                          isProductionDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                        } ${
+                          selected
+                            ? 'bg-[#00ced1] text-slate-950 border-[#00ced1]'
+                            : 'bg-slate-50 dark:bg-[#111c30] border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {m.name || m.machineName || m.machineCode}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Per-Machine Specifications */}
+            {machineAssignments.length > 0 && (
+              <div className="space-y-4">
+                {machineAssignments.map((a) => (
+                  <div
+                    key={a.machineId}
+                    className="p-4 rounded-2xl bg-slate-50 dark:bg-[#111c30] border border-slate-200 dark:border-slate-800 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <h4 className="font-black text-slate-900 dark:text-white">
+                        {a.machineName}
+                      </h4>
+                      {!isProductionLocked && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setMachineAssignments((prev) =>
+                              prev.filter((item) => item.machineId !== a.machineId)
+                            )
+                          }
+                          className="text-rose-500 hover:text-rose-400 font-bold cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <FileUploadField
+                      label="Assigned File"
+                      value={a.assignedFileUrl}
+                      onChange={(val) => updateAssignmentField(a.machineId, 'assignedFileUrl', val)}
+                    />
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Measurement
+                        </label>
+                        <input
+                          type="text"
+                          value={a.measurement}
+                          onChange={(e) =>
+                            updateAssignmentField(a.machineId, 'measurement', e.target.value)
+                          }
+                          placeholder="e.g., 240cm x 120cm"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Coloring
+                        </label>
+                        <input
+                          type="text"
+                          value={a.coloring}
+                          onChange={(e) =>
+                            updateAssignmentField(a.machineId, 'coloring', e.target.value)
+                          }
+                          placeholder="e.g., CMYK / Pantone 185C"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          Materials
+                        </label>
+                        <input
+                          type="text"
+                          value={a.materials}
+                          onChange={(e) =>
+                            updateAssignmentField(a.machineId, 'materials', e.target.value)
+                          }
+                          placeholder="e.g., 3mm Acrylic + Alucobond"
+                          className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        Specification
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={a.specification}
+                        onChange={(e) =>
+                          updateAssignmentField(a.machineId, 'specification', e.target.value)
+                        }
+                        placeholder="Machine cutting, printing, or finishing specifications..."
+                        className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1]"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Finishing Checklist */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#111c30] border border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="text-[11px] font-bold uppercase text-slate-400">
+                Finishing Checklist ({finishingChecklist.length})
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  disabled={isProductionDisabled}
+                  value={checklistInput}
+                  onChange={(e) => setChecklistInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      if (!isProductionDisabled && checklistInput.trim()) {
+                        setFinishingChecklist((prev) => [...prev, checklistInput.trim()]);
+                        setChecklistInput('');
+                      }
+                    }
+                  }}
+                  placeholder="e.g., Edge polishing, Lamination, Eyelets, Packing..."
+                  className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white outline-none focus:border-[#00ced1] disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  disabled={isProductionDisabled}
+                  onClick={() => {
+                    if (checklistInput.trim()) {
+                      setFinishingChecklist((prev) => [...prev, checklistInput.trim()]);
+                      setChecklistInput('');
+                    }
+                  }}
+                  className="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  Add
+                </button>
+              </div>
+              {finishingChecklist.length > 0 && (
+                <ul className="space-y-1.5">
+                  {finishingChecklist.map((item, idx) => (
+                    <li
+                      key={`${item}-${idx}`}
+                      className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-[#0d1526] border border-slate-200 dark:border-slate-800"
+                    >
+                      <span className="font-medium text-slate-800 dark:text-slate-200">
+                        {idx + 1}. {item}
+                      </span>
+                      {!isProductionLocked && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFinishingChecklist((prev) => prev.filter((_, i) => i !== idx))
+                          }
+                          className="text-rose-500 hover:text-rose-400 font-bold cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end pt-2">
+              {isProductionLocked ? (
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/15 text-emerald-500 font-black">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Sent to Production (Read-only)
+                </span>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={sendingProduction || machineAssignments.length === 0 || !jobOrder}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 font-black hover:bg-[#00b8bb] disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>
+                    {sendingProduction
+                      ? 'Sending...'
+                      : !jobOrder
+                        ? 'Job Order Required'
+                        : 'Send to Production'}
+                  </span>
+                </button>
+              )}
+            </div>
+          </form>
+          );
+        })()}
       </div>
     </div>
   );

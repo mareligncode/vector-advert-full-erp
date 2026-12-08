@@ -105,20 +105,37 @@ export default function MachineMaintenance() {
     setError(null);
     try {
       if (modalType === 'schedule') {
+        const days = Number(scheduleForm.frequencyDays) || 30;
+        const frequency =
+          days <= 1
+            ? 'daily_pre_shift'
+            : days <= 7
+              ? 'weekly'
+              : days <= 31
+                ? 'monthly'
+                : days <= 92
+                  ? 'quarterly'
+                  : days <= 185
+                    ? 'semi_annual'
+                    : 'annual_overhaul';
         await machineService.createMaintenanceSchedule({
           ...scheduleForm,
-          machineId: Number(scheduleForm.machineId),
-          frequencyDays: Number(scheduleForm.frequencyDays)
+          machineId: scheduleForm.machineId,
+          frequencyDays: days,
+          frequency,
+          scheduleTitle:
+            scheduleForm.description?.trim() ||
+            `${scheduleForm.maintenanceType} Maintenance`
         });
       } else if (modalType === 'log') {
         await machineService.submitMaintenanceLog({
           ...logForm,
-          machineId: Number(logForm.machineId)
+          machineId: logForm.machineId
         });
       } else if (modalType === 'repair') {
         await machineService.createRepairOrder({
           ...repairForm,
-          machineId: Number(repairForm.machineId)
+          machineId: repairForm.machineId
         });
       }
       setModalType(null);
@@ -390,8 +407,8 @@ export default function MachineMaintenance() {
                 >
                   <option value="">{isAmharic ? 'ማሽን ይምረጡ...' : 'Select a machine...'}</option>
                   {machines.map((m) => (
-                    <option key={m.id} value={m.id}>
-                      {m.name || m.machineName || `Machine #${m.id}`}
+                    <option key={m._id || m.id} value={m._id || m.id}>
+                      {m.name || m.machineName || `Machine #${m._id || m.id}`}
                     </option>
                   ))}
                 </select>

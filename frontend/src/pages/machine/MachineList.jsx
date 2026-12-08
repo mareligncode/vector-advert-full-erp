@@ -33,11 +33,13 @@ export default function MachineList() {
   const [metricsModal, setMetricsModal] = useState(null);
   const [form, setForm] = useState({
     name: '',
-    machineType: 'large_format_printer',
+    machineType: 'eco_solvent_roll_printer',
     serialNumber: '',
     model: '',
     manufacturer: '',
-    location: ''
+    location: '',
+    bedWidthCm: '100',
+    bedLengthCm: '100'
   });
 
   const fetchMachines = useCallback(async () => {
@@ -72,15 +74,24 @@ export default function MachineList() {
     setSubmitting(true);
     setError(null);
     try {
-      await machineService.createMachine(form);
+      await machineService.createMachine({
+        ...form,
+        machineName: form.name,
+        bedDimensions: {
+          bedWidthCm: Number(form.bedWidthCm),
+          bedLengthCm: Number(form.bedLengthCm)
+        }
+      });
       setShowCreate(false);
       setForm({
         name: '',
-        machineType: 'large_format_printer',
+        machineType: 'eco_solvent_roll_printer',
         serialNumber: '',
         model: '',
         manufacturer: '',
-        location: ''
+        location: '',
+        bedWidthCm: '100',
+        bedLengthCm: '100'
       });
       fetchMachines();
     } catch (err) {

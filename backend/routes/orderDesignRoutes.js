@@ -106,6 +106,7 @@ designTaskRoutes
   );
 
 designTaskRoutes.post('/:id/chat', protect, orderDesignController.addDesignChatMessage);
+designTaskRoutes.post('/:id/send-to-production', protect, orderDesignController.sendDesignToProduction);
 
 // ==========================================
 // 3. Design Proofs Router
