@@ -26,7 +26,6 @@ const designTaskSchema = new mongoose.Schema(
     assignedDesigner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
-      required: true,
       index: true
     },
     artDirector: {
@@ -38,6 +37,24 @@ const designTaskSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    briefDescription: {
+      type: String,
+      trim: true
+    },
+    referenceDocuments: [
+      {
+        url: { type: String, trim: true },
+        name: { type: String, trim: true }
+      }
+    ],
+    chatMessages: [
+      {
+        senderName: { type: String, trim: true },
+        senderRole: { type: String, trim: true },
+        text: { type: String, required: true, trim: true },
+        createdAt: { type: Date, default: Date.now }
+      }
+    ],
     clientBrandAssets: {
       brandLogoVectorUrl: { type: String, trim: true },
       brandFonts: [{ type: String, trim: true }],

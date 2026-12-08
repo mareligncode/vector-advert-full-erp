@@ -103,6 +103,11 @@ import SupplierCreditList from './pages/purchaser/SupplierCreditList';
 import CreditManagementList from './pages/purchaser/CreditManagementList';
 import TransportCostList from './pages/purchaser/TransportCostList';
 
+import DesignLayout from './pages/design/DesignLayout';
+import DesignOverview from './pages/design/DesignOverview';
+import DesignListPage from './pages/design/DesignListPage';
+import DesignStudioPage from './pages/design/DesignStudioPage';
+import DesignLibraryPage from './pages/design/DesignLibraryPage';
 import SettingsPage from './pages/SettingsPage';
 
 function StoreIndexRoute() {
@@ -502,6 +507,21 @@ export default function App() {
                       <Route path="transport-costs" element={<TransportCostList />} />
                     </Route>
 
+                    {/* Design Route */}
+                    <Route
+                      path="/design"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.design}>
+                          <DesignLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<DesignOverview />} />
+                      <Route path="tasks" element={<DesignListPage />} />
+                      <Route path="tasks/:id" element={<DesignStudioPage />} />
+                      <Route path="library" element={<DesignLibraryPage />} />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -519,6 +539,7 @@ export default function App() {
                         m.path !== '/front-desk' &&
                         m.path !== '/store' &&
                         m.path !== '/purchaser' &&
+                        m.path !== '/design' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>

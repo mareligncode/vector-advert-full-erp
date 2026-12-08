@@ -269,3 +269,35 @@ export async function lockProofForProduction(req, res, next) {
     next(error);
   }
 }
+
+export async function addDesignChatMessage(req, res, next) {
+  try {
+    const { text } = req.body;
+    if (!text || typeof text !== 'string' || !text.trim()) {
+      return res.status(400).json({ success: false, message: 'Message text is required' });
+    }
+    const { default: DesignTask } = await import('../models/DesignTask.js');
+    const task = await DesignTask.findById(req.params.id);
+    if (!task) {
+      return res.status(404).json({ success: false, message: 'Design task not found' });
+    }
+    const senderName =
+      `${req.user?.firstName || ''} ${req.user?.lastName || ''}`.trim() ||
+      req.user?.email ||
+      'User';
+    task.chatMessages = task.chatMessages || [];
+    task.chatMessages.push({
+      senderName,
+      senderRole: req.user?.role || '',
+      text: text.trim(),
+      createdAt: new Date()
+    });
+    await task.save();
+    res.status(201).json({
+      success: true,
+      data: task.chatMessages
+    });
+  } catch (error) {
+    next(error);
+  }
+}

@@ -77,6 +77,14 @@ const designProofSchema = new mongoose.Schema(
       revisionCategory: { type: String, enum: REVISION_CATEGORY_ENUM },
       feedbackNotes: { type: String, trim: true }
     },
+    feedbackHistory: [
+      {
+        reviewedAt: { type: Date, default: Date.now },
+        reviewedByClientContactName: { type: String, trim: true },
+        revisionCategory: { type: String, enum: REVISION_CATEGORY_ENUM },
+        feedbackNotes: { type: String, trim: true }
+      }
+    ],
     clientApproval: {
       isApproved: { type: Boolean, default: false, index: true },
       approvedAt: { type: Date },

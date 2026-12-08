@@ -48,7 +48,7 @@ export const TECHNICAL_DELIVERABLE_OPTIONS = [
  * Resolve relative `/uploads/...` paths against the backend origin when needed.
  */
 export const resolveDesignFileUrl = (url) => {
-  if (!url) return '';
+  if (!url || typeof url !== 'string') return '';
   if (/^https?:\/\//i.test(url) || url.startsWith('data:') || url.startsWith('blob:')) {
     return url;
   }
@@ -67,6 +67,8 @@ export const designService = {
     (await api.post(`/client-orders/${orderId}/assign-design`, data)).data,
   updateDesignTaskStatus: async (id, data) =>
     (await api.patch(`/design-tasks/${id}/status`, data)).data,
+  sendDesignChatMessage: async (id, text) =>
+    (await api.post(`/design-tasks/${id}/chat`, { text })).data,
 
   // Design Proofs
   getDesignProofsByTask: async (taskId) =>

@@ -98,7 +98,7 @@ export function validateDesignTaskInput(req, res, next) {
   let { assignedDesigner, briefTitle } = req.body;
   const errors = [];
 
-  if (!assignedDesigner || !isValidObjectId(assignedDesigner)) {
+  if (assignedDesigner && !isValidObjectId(assignedDesigner)) {
     errors.push('Valid assignedDesigner employee ObjectId is required');
   }
 
