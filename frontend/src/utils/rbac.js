@@ -118,7 +118,6 @@ export const MODULE_ALLOWED_ROLES = {
     ROLES.CAO,
     ROLES.COO,
     ROLES.FRONTDESK,
-    ROLES.HR_MANAGER,
     'superadmin',
     'manager',
     'departmenthead'
@@ -336,13 +335,9 @@ export const WORK_LOCATIONS = [
 ];
 
 export const BRANCHES = [
-  { value: 'Main Branch - Bole', label: 'Main Branch - Bole', amLabel: 'ዋና ቅርንጫፍ - ቦሌ' },
-  { value: 'Mexico City Branch', label: 'Mexico City Branch', amLabel: 'ሜክሲኮ ቅርንጫፍ' },
-  { value: 'Piazza Branch', label: 'Piazza Branch', amLabel: 'ፒያሳ ቅርንጫፍ' },
-  { value: 'Megenagna Branch', label: 'Megenagna Branch', amLabel: 'መገናኛ ቅርንጫፍ' },
-  { value: 'Kality Industrial Zone', label: 'Kality Industrial Zone', amLabel: 'ቃሊቲ ኢንዱስትሪ ዞን' },
-  { value: 'Hawassa Branch', label: 'Hawassa Branch', amLabel: 'ሀዋሳ ቅርንጫፍ' },
-  { value: 'Adama Branch', label: 'Adama Branch', amLabel: 'አዳማ ቅርንጫፍ' }
+  { value: 'wesen', label: 'Wesen', amLabel: 'ወሰን (Wesen)' },
+  { value: 'mexico', label: 'Mexico', amLabel: 'ሜክሲኮ (Mexico)' },
+  { value: 'megenagna', label: 'Megenagna', amLabel: 'መገናኛ (Megenagna)' }
 ];
 
 export const GUARANTOR_RELATIONSHIPS = [

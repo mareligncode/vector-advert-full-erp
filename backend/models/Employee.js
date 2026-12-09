@@ -74,7 +74,7 @@ const employeeSchema = new mongoose.Schema(
     },
     maritalStatus: {
       type: String,
-      enum: ['single', 'married', 'divorced', 'widowed']
+      enum: ['single', 'married']
     },
     nationality: {
       type: String,

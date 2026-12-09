@@ -81,7 +81,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     employmentStatus: 'probation',
     employmentType: 'full-time',
     workLocation: 'Headquarters (HQ)',
-    branch: 'Main Branch - Bole',
+    branch: 'wesen',
     hireDate: new Date().toISOString().split('T')[0],
     probationEndDate: '',
     contractEndDate: '',
@@ -165,7 +165,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         employmentStatus: employee.employmentStatus || 'probation',
         employmentType: employee.employmentType || 'full-time',
         workLocation: employee.workLocation || 'Headquarters (HQ)',
-        branch: employee.branch || 'Main Branch - Bole',
+        branch: employee.branch || 'wesen',
         hireDate: employee.hireDate ? employee.hireDate.split('T')[0] : new Date().toISOString().split('T')[0],
         probationEndDate: employee.probationEndDate ? employee.probationEndDate.split('T')[0] : '',
         contractEndDate: employee.contractEndDate ? employee.contractEndDate.split('T')[0] : '',
@@ -218,7 +218,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         employmentStatus: 'probation',
         employmentType: 'full-time',
         workLocation: 'Headquarters (HQ)',
-        branch: 'Main Branch - Bole',
+        branch: 'wesen',
         hireDate: new Date().toISOString().split('T')[0],
         probationEndDate: '',
         contractEndDate: '',
@@ -726,8 +726,6 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                       <select name="maritalStatus" value={formData.maritalStatus} onChange={handleChange} className="brand-input">
                         <option value="single">{t('employee.maritalOptions.single')}</option>
                         <option value="married">{t('employee.maritalOptions.married')}</option>
-                        <option value="divorced">{t('employee.maritalOptions.divorced')}</option>
-                        <option value="widowed">{t('employee.maritalOptions.widowed')}</option>
                       </select>
                     </div>
                     <div>
