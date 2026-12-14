@@ -101,7 +101,7 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
     try {
       await finishingService.createInstallation({
         ...form,
-        jobOrderId: form.jobOrderId ? Number(form.jobOrderId) : undefined
+        jobOrderId: form.jobOrderId || undefined
       });
       setShowCreate(false);
       setForm({ jobOrderId: '', siteLocation: '', scheduledDate: '', crewLead: '', notes: '' });
