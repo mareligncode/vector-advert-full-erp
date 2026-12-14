@@ -121,6 +121,12 @@ productionRequestRoutes
   .route('/:id')
   .get(protect, productionController.getProductionRequestById);
 
+productionRequestRoutes.patch(
+  '/:id/status',
+  protect,
+  productionController.updateProductionRequestStatus
+);
+
 productionRequestRoutes.put(
   '/:id/machine-execution',
   protect,

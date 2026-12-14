@@ -10,11 +10,16 @@ export const JOB_ORDER_STATUSES = [
 ];
 
 export const PRODUCTION_REQUEST_STATUSES = [
-  'pending',
-  'approved',
-  'in_production',
-  'completed',
-  'rejected'
+  'draft',
+  'submitted_to_shopfloor',
+  'machine_queued',
+  'machine_in_progress',
+  'machine_completed',
+  'finishing_in_progress',
+  'finishing_completed',
+  'qc_cleared',
+  'rework_required',
+  'cancelled'
 ];
 
 export const MACHINE_STATUSES = [

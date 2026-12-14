@@ -14,11 +14,16 @@ import { designService } from '../../services/designService';
 import SendToProductionForm from '../../components/design/SendToProductionForm';
 
 const STATUS_STYLE = {
-  pending: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
-  approved: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  in_production: 'bg-[#00ced1]/10 text-[#00ced1]',
-  completed: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-  rejected: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300'
+  draft: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
+  submitted_to_shopfloor: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
+  machine_queued: 'bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-300',
+  machine_in_progress: 'bg-[#00ced1]/10 text-[#00ced1]',
+  machine_completed: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  finishing_in_progress: 'bg-indigo-50 dark:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300',
+  finishing_completed: 'bg-teal-50 dark:bg-teal-500/10 text-teal-700 dark:text-teal-300',
+  qc_cleared: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
+  rework_required: 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-300',
+  cancelled: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300'
 };
 
 export default function ProductionWorkStatus() {
@@ -322,10 +327,10 @@ export default function ProductionWorkStatus() {
                     <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{materials || '—'}</td>
                     <td className="py-3.5 px-4">
                       <select
-                        value={req.status || 'pending'}
+                        value={req.status || 'submitted_to_shopfloor'}
                         onChange={(e) => handleStatusChange(reqId, e.target.value)}
                         className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize border-0 cursor-pointer focus:ring-2 focus:ring-[#00ced1]/40 ${
-                          STATUS_STYLE[req.status] || STATUS_STYLE.pending
+                          STATUS_STYLE[req.status] || STATUS_STYLE.submitted_to_shopfloor
                         }`}
                       >
                         {PRODUCTION_REQUEST_STATUSES.map((s) => (

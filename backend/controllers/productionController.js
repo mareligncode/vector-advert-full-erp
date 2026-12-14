@@ -1,4 +1,5 @@
 import * as productionService from '../services/productionService.js';
+import ProductionRequest from '../models/ProductionRequest.js';
 
 // ==========================================
 // 1. Job Order Controllers (Traveler)
@@ -216,6 +217,39 @@ export async function submitQcClearance(req, res, next) {
       data: result
     });
   } catch (error) {
+    next(error);
+  }
+}
+
+const STATUS_ALIAS_MAP = {
+  pending: 'submitted_to_shopfloor',
+  queued: 'machine_queued',
+  in_progress: 'machine_in_progress',
+  completed: 'machine_completed',
+  on_hold: 'rework_required'
+};
+
+export async function updateProductionRequestStatus(req, res, next) {
+  try {
+    const rawStatus = req.body?.status;
+    const status = STATUS_ALIAS_MAP[rawStatus] || rawStatus;
+    const request = await ProductionRequest.findByIdAndUpdate(
+      req.params.id,
+      { status },
+      { new: true, runValidators: true }
+    );
+    if (!request) {
+      return res.status(404).json({ success: false, message: 'Production request not found' });
+    }
+    res.status(200).json({
+      success: true,
+      message: 'Production request status updated successfully',
+      data: request
+    });
+  } catch (error) {
+    if (error.name === 'ValidationError' || error.name === 'CastError') {
+      return res.status(400).json({ success: false, message: error.message });
+    }
     next(error);
   }
 }
