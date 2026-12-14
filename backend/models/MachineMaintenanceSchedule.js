@@ -74,6 +74,21 @@ const machineMaintenanceScheduleSchema = new mongoose.Schema(
       required: true,
       index: true
     },
+    frequencyDays: {
+      type: Number,
+      min: 1
+    },
+    nextDueDate: {
+      type: Date
+    },
+    maintenanceType: {
+      type: String,
+      trim: true
+    },
+    description: {
+      type: String,
+      trim: true
+    },
     scheduleTitle: {
       type: String,
       required: true,
