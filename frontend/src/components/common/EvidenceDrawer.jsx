@@ -54,7 +54,8 @@ export default function EvidenceDrawer({
       'manager',
       'storekeeper',
       'purchasing',
-      'finance'
+      'finance',
+      'marketinghead'
     ].includes(r)
   );
 

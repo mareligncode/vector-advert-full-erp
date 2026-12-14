@@ -9,6 +9,8 @@ export const ROLES = {
   STOREKEEPER: 'storekeeper', // Inventory & Material Storekeeper
   DESIGNER: 'designer', // Graphic & Creative Designer
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Client Intake
+  MARKETING_HEAD: 'marketinghead', // Marketing Department Head
+  MARKETING_STAFF: 'marketingstaff', // Marketing Staff
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -19,7 +21,7 @@ export const ROLES = {
   MANAGER: 'manager'
 };
 
-// Streamlined active roles list (11 non-redundant roles)
+// Streamlined active roles list (13 non-redundant roles)
 export const ACTIVE_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
@@ -30,6 +32,8 @@ export const ACTIVE_ROLES = [
   ROLES.STOREKEEPER,
   ROLES.DESIGNER,
   ROLES.FRONTDESK,
+  ROLES.MARKETING_HEAD,
+  ROLES.MARKETING_STAFF,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -90,22 +94,28 @@ export const ROLE_REGISTRATION_PERMISSIONS = {
     ROLES.HR_MANAGER,
     ROLES.FINANCE,
     ROLES.PURCHASING,
-    ROLES.STOREKEEPER,
-    ROLES.FRONTDESK
+    ROLES.STOREKEEPER
   ],
   [ROLES.COO]: [
     ROLES.DESIGNER,
+    ROLES.FRONTDESK,
+    ROLES.MARKETING_HEAD,
+    ROLES.MARKETING_STAFF,
     ROLES.EMPLOYEE,
     ROLES.INTERN
   ],
   [ROLES.HR_MANAGER]: [
     ROLES.EMPLOYEE,
     ROLES.INTERN,
-    ROLES.DESIGNER
+    ROLES.DESIGNER,
+    ROLES.FRONTDESK,
+    ROLES.MARKETING_HEAD,
+    ROLES.MARKETING_STAFF
   ],
   'hrofficer': [
     ROLES.EMPLOYEE,
-    ROLES.INTERN
+    ROLES.INTERN,
+    ROLES.MARKETING_STAFF
   ]
 };
 

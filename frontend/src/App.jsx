@@ -110,6 +110,20 @@ import DesignStudioPage from './pages/design/DesignStudioPage';
 import DesignLibraryPage from './pages/design/DesignLibraryPage';
 import SettingsPage from './pages/SettingsPage';
 
+// Marketing Subsystem Pages
+import MarketingLayout from './pages/marketing/MarketingLayout';
+import MarketingDashboard from './pages/marketing/MarketingDashboard';
+import MarketingPlanList from './pages/marketing/MarketingPlanList';
+import MarketingActivityList from './pages/marketing/MarketingActivityList';
+import MarketingApprovalList from './pages/marketing/MarketingApprovalList';
+import MarketingReportList from './pages/marketing/MarketingReportList';
+import { MarketResearchList, MarketingProposalList } from './pages/marketing/ResearchProposalList';
+import MarketingKPIList from './pages/marketing/MarketingKPIList';
+import MarketingBudgetList from './pages/marketing/MarketingBudgetList';
+import MarketingProductList from './pages/marketing/MarketingProductList';
+import MarketingTenderList from './pages/marketing/MarketingTenderList';
+import MarketingCPOList from './pages/marketing/MarketingCPOList';
+
 function StoreIndexRoute() {
   const { user } = useAuth();
   if (hasAnyRole(user, STORE_ADMIN_ROLES)) {
@@ -550,6 +564,29 @@ export default function App() {
                       <Route path="library" element={<DesignLibraryPage />} />
                     </Route>
 
+                    {/* Protected Marketing Subsystem Routes */}
+                    <Route
+                      path="/marketing"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.marketing}>
+                          <MarketingLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<MarketingDashboard />} />
+                      <Route path="plans" element={<MarketingPlanList />} />
+                      <Route path="activities" element={<MarketingActivityList />} />
+                      <Route path="approvals" element={<MarketingApprovalList />} />
+                      <Route path="reports" element={<MarketingReportList />} />
+                      <Route path="research" element={<MarketResearchList />} />
+                      <Route path="proposals" element={<MarketingProposalList />} />
+                      <Route path="kpi" element={<MarketingKPIList />} />
+                      <Route path="budgets" element={<MarketingBudgetList />} />
+                      <Route path="products" element={<MarketingProductList />} />
+                      <Route path="tenders" element={<MarketingTenderList />} />
+                      <Route path="cpo" element={<MarketingCPOList />} />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -568,6 +605,7 @@ export default function App() {
                         m.path !== '/store' &&
                         m.path !== '/purchaser' &&
                         m.path !== '/design' &&
+                        m.path !== '/marketing' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>

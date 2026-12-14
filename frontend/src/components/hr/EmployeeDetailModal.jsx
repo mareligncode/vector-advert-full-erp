@@ -1155,11 +1155,15 @@ export default function EmployeeDetailModal({
                           onChange={(e) => setNewUserRole(e.target.value)}
                           className="brand-input"
                         >
-                          {ALL_ROLES.map((r) => (
+                          {ALL_ROLES.filter((r) => r !== 'marketinghead' && r !== 'marketingstaff').map((r) => (
                             <option key={r} value={r}>
                               {t(`roles.${r}`, r.toUpperCase())}
                             </option>
                           ))}
+                          <optgroup label={t('modules.marketing.name', 'Marketing')}>
+                            <option value="marketingstaff">{t('roles.marketingstaff', 'Marketing Staff')}</option>
+                            <option value="marketinghead">{t('roles.marketinghead', 'Marketing Head')}</option>
+                          </optgroup>
                         </select>
                       </div>
                     </div>

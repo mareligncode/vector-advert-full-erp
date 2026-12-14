@@ -284,6 +284,8 @@
     "storekeeper": "Storekeeper",
     "designer": "Designer",
     "frontdesk": "Front Desk",
+    "marketinghead": "Marketing Head",
+    "marketingstaff": "Marketing Staff",
     "employee": "Employee",
     "intern": "Intern"
   },
@@ -1323,5 +1325,28 @@
     "submit": "Submit",
     "update": "Update",
     "saving": "Saving..."
+  },
+  "marketing": {
+    "title": "Marketing Command Center",
+    "subtitle": "Plans, digital/physical activities, approvals, KPIs, budgets, tenders, and Evidence tracking",
+    "nav": {
+      "overview": "Overview",
+      "plans": "Marketing Plans",
+      "activities": "Activities",
+      "approvals": "Approval Requests",
+      "reports": "Activity Reports",
+      "research": "Market Research",
+      "proposals": "Proposals",
+      "kpi": "KPI Tracker",
+      "budgets": "Budget Requests",
+      "products": "Product Snapshots",
+      "tenders": "Tenders",
+      "cpo": "CPO Records"
+    },
+    "refresh": "Refresh",
+    "yourAssignedOnly": "Your assigned marketing tasks, status updates, comments & Evidence",
+    "allTeamActivities": "Track physical & digital tasks, linked plans, assignees, comments & Evidence",
+    "assignMarketingStaff": "Assign Marketing Staff",
+    "noMarketingStaff": "No active Marketing Staff found. Register Marketing Staff in HR first."
   }
 }

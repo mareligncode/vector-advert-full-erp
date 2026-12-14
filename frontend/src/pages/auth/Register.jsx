@@ -32,10 +32,14 @@ const ROLE_LABELS = {
   purchasing: 'Purchasing & Procurement Lead',
   storekeeper: 'Storekeeper / Inventory',
   frontdesk: 'Front Desk / Receptionist',
+  marketinghead: 'Marketing Head',
+  marketingstaff: 'Marketing Staff',
   designer: 'Creative Designer',
   employee: 'General Employee',
   intern: 'Intern'
 };
+
+const MARKETING_ROLES = ['marketingstaff', 'marketinghead'];
 
 export default function Register() {
   const { t } = useTranslation();
@@ -111,13 +115,17 @@ export default function Register() {
       setLoading(true);
 
       // If HR Manager is provisioning an employee with personal details:
-      if (includeEmployeeDetails && (selectedRole === 'employee' || selectedRole === 'intern' || selectedRole === 'designer')) {
+      if (
+        includeEmployeeDetails &&
+        ['employee', 'intern', 'designer', 'marketinghead', 'marketingstaff'].includes(selectedRole)
+      ) {
         if (!employeeDetails.firstName || !employeeDetails.lastName || !employeeDetails.primaryPhone) {
           setError(t('auth.firstLastPhoneRequired'));
           setLoading(false);
           return;
         }
 
+        const defaultDept = MARKETING_ROLES.includes(selectedRole) ? 'Sales & Marketing' : 'General';
         const employeePayload = {
           name: {
             first: employeeDetails.firstName.trim(),
@@ -125,7 +133,7 @@ export default function Register() {
           },
           email: email.trim().toLowerCase(),
           primaryPhone: employeeDetails.primaryPhone.trim(),
-          department: employeeDetails.department || 'General',
+          department: employeeDetails.department || defaultDept,
           jobTitle: employeeDetails.jobTitle || ROLE_LABELS[selectedRole] || selectedRole,
           createUser: {
             email: email.trim().toLowerCase(),
@@ -351,26 +359,78 @@ export default function Register() {
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-1.5">
                   {t('auth.assignRoleLabel')}
                 </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
-                  {permissions.allowedRoles?.map((r) => {
-                    const isSelected = selectedRole === r;
-                    return (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setSelectedRole(r)}
-                        className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
-                          isSelected
-                            ? 'border-[#00ced1] bg-[#00ced1]/10 text-[#00ced1] font-bold shadow-xs'
-                            : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-slate-700 dark:text-slate-300 hover:border-slate-300'
-                        }`}
-                      >
-                        <span className="text-xs truncate">{t(`roles.${r}`, ROLE_LABELS[r] || r)}</span>
-                        {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
-                      </button>
-                    );
-                  })}
-                </div>
+                {(() => {
+                  const allowedMarketingRoles = (permissions.allowedRoles || []).filter((r) =>
+                    MARKETING_ROLES.includes(r)
+                  );
+                  const nonMarketingRoles = (permissions.allowedRoles || []).filter(
+                    (r) => !MARKETING_ROLES.includes(r)
+                  );
+                  const isMarketingSelected = MARKETING_ROLES.includes(selectedRole);
+
+                  return (
+                    <>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
+                        {nonMarketingRoles.map((r) => {
+                          const isSelected = selectedRole === r;
+                          return (
+                            <button
+                              key={r}
+                              type="button"
+                              onClick={() => setSelectedRole(r)}
+                              className={`p-2.5 rounded-xl border text-left flex items-center justify-between transition-all cursor-pointer ${
+                                isSelected
+                                  ? 'border-[#00ced1] bg-[#00ced1]/10 text-[#00ced1] font-bold shadow-xs'
+                                  : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                              }`}
+                            >
+                              <span className="text-xs truncate">{t(`roles.${r}`, ROLE_LABELS[r] || r)}</span>
+                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+
+                        {allowedMarketingRoles.length > 0 && (
+                          <div
+                            key="marketing-group"
+                            onClick={() => {
+                              if (!isMarketingSelected) {
+                                setSelectedRole(allowedMarketingRoles[0]);
+                              }
+                            }}
+                            className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                              isMarketingSelected
+                                ? 'border-[#00ced1] bg-[#00ced1]/10 text-[#00ced1] font-bold shadow-xs'
+                                : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#152238] text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs truncate">
+                                {t('modules.marketing.name', 'Marketing')}
+                              </span>
+                              {isMarketingSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </div>
+
+                            {isMarketingSelected && (
+                              <select
+                                value={selectedRole}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => setSelectedRole(e.target.value)}
+                                className="mt-2 w-full px-2.5 py-1.5 bg-white dark:bg-[#0e1626] border border-[#00ced1]/50 rounded-lg text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                              >
+                                {allowedMarketingRoles.map((mr) => (
+                                  <option key={mr} value={mr}>
+                                    {t(`roles.${mr}`, ROLE_LABELS[mr] || mr)}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Email Address */}
@@ -432,7 +492,7 @@ export default function Register() {
               </div>
 
               {/* Optional Employee Details Section (For HR Manager or employee roles) */}
-              {(selectedRole === 'employee' || selectedRole === 'intern' || selectedRole === 'designer') && (
+              {['employee', 'intern', 'designer', 'marketinghead', 'marketingstaff'].includes(selectedRole) && (
                 <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-800 space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">

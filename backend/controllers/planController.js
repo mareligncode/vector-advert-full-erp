@@ -11,7 +11,9 @@ const ROLE_TO_DEPARTMENT = {
   [ROLES.PURCHASING]: 'Purchasing & Logistics',
   [ROLES.FINANCE]: 'Finance & Accounting',
   [ROLES.HR_MANAGER]: 'Human Resources',
-  [ROLES.HR_OFFICER]: 'Human Resources'
+  [ROLES.HR_OFFICER]: 'Human Resources',
+  [ROLES.MARKETING_HEAD]: 'Sales & Marketing',
+  [ROLES.MARKETING_STAFF]: 'Sales & Marketing'
 };
 
 async function resolveUserPlanScope(user) {

@@ -17,6 +17,8 @@ export const ROLES = {
   STOREKEEPER: 'storekeeper', // Inventory & Material Storekeeper
   DESIGNER: 'designer', // Graphic & Creative Designer
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Customer Intake
+  MARKETING_HEAD: 'marketinghead', // Marketing Department Head
+  MARKETING_STAFF: 'marketingstaff', // Marketing Staff
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -27,7 +29,7 @@ export const ROLES = {
   MANAGER: 'manager'
 };
 
-// Official 11 Active Roles
+// Official 13 Active Roles
 export const ACTIVE_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
@@ -38,6 +40,8 @@ export const ACTIVE_ROLES = [
   ROLES.STOREKEEPER,
   ROLES.DESIGNER,
   ROLES.FRONTDESK,
+  ROLES.MARKETING_HEAD,
+  ROLES.MARKETING_STAFF,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -110,12 +114,32 @@ export const STORE_ADMIN_ROLES = [
   'departmenthead'
 ];
 
+export const MARKETING_ACCESS_ROLES = [
+  ROLES.CEO,
+  ROLES.COO,
+  ROLES.MARKETING_HEAD,
+  ROLES.MARKETING_STAFF,
+  'superadmin'
+];
+
+export const MARKETING_LEAD_ROLES = [
+  ROLES.CEO,
+  ROLES.COO,
+  ROLES.MARKETING_HEAD,
+  'superadmin'
+];
+
+export const MARKETING_EXECUTIVE_APPROVERS = [
+  ROLES.CEO,
+  ROLES.COO,
+  'superadmin'
+];
+
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
   hr: ALL_ROLES, // All employees access self-service; sensitive sub-tabs restricted
   frontdesk: [
     ROLES.CEO,
-    ROLES.CAO,
     ROLES.COO,
     ROLES.FRONTDESK,
     'superadmin',
@@ -138,14 +162,7 @@ export const MODULE_ALLOWED_ROLES = {
     'manager',
     'departmenthead'
   ],
-  marketing: [
-    ROLES.CEO,
-    ROLES.COO,
-    ROLES.FRONTDESK,
-    'superadmin',
-    'manager',
-    'departmenthead'
-  ],
+  marketing: MARKETING_ACCESS_ROLES,
   store: ALL_ROLES, // All staff can access Staff Requisitions; store admin tabs restricted
   purchaser: [
     ROLES.CEO,

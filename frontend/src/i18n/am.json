@@ -284,6 +284,8 @@
     "storekeeper": "እቃ ግምጃ ቤት (Storekeeper)",
     "designer": "ዲዛይነር (Designer)",
     "frontdesk": "የፊት ጠረጴዛ (Front Desk)",
+    "marketinghead": "የማርኬቲንግ ኃላፊ (Marketing Head)",
+    "marketingstaff": "የማርኬቲንግ ሰራተኛ (Marketing Staff)",
     "employee": "ሰራተኛ (Employee)",
     "intern": "ተለማማጅ (Intern)"
   },
@@ -1323,5 +1325,28 @@
     "submit": "ላክ",
     "update": "አዘምን",
     "saving": "በማስቀመጥ ላይ..."
+  },
+  "marketing": {
+    "title": "የማርኬቲንግ ማዕከል",
+    "subtitle": "እቅዶች፣ ዲጂታል እና አካላዊ ተግባራት፣ ማጽደቂያዎች፣ KPIዎች፣ በጀት፣ ጨረታዎች እና ማስረጃዎች",
+    "nav": {
+      "overview": "አጠቃላይ እይታ",
+      "plans": "የማርኬቲንግ እቅዶች",
+      "activities": "ተግባራት",
+      "approvals": "የማጽደቂያ ጥያቄዎች",
+      "reports": "የተግባር ሪፖርቶች",
+      "research": "የገበያ ጥናት",
+      "proposals": "ፕሮፖዛሎች",
+      "kpi": "የKPI መከታተያ",
+      "budgets": "የበጀት ጥያቄዎች",
+      "products": "የምርት መረጃ",
+      "tenders": "ጨረታዎች",
+      "cpo": "የCPO መዝገቦች"
+    },
+    "refresh": "አድስ",
+    "yourAssignedOnly": "ለእርስዎ የተመደቡ የማርኬቲንግ ስራዎች፣ ሁኔታ እና ማስረጃዎች",
+    "allTeamActivities": "ዲጂታል እና አካላዊ ተግባራት፣ የተሳሰሩ እቅዶች እና የተመደቡ ሰራተኞች",
+    "assignMarketingStaff": "የማርኬቲንግ ሰራተኞችን ይመድቡ",
+    "noMarketingStaff": "ንቁ የማርኬቲንግ ሰራተኛ አልተገኘም። መጀመሪያ በHR ይመዝግቡ።"
   }
 }

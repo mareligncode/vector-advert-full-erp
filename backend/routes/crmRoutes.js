@@ -24,7 +24,6 @@ leadRoutes
       ROLES.SUPER_ADMIN,
       ROLES.CEO,
       ROLES.COO,
-      ROLES.CAO,
       ROLES.FRONTDESK,
       ROLES.MANAGER,
       ROLES.DEPARTMENT_HEAD
@@ -70,7 +69,6 @@ clientRoutes
       ROLES.SUPER_ADMIN,
       ROLES.CEO,
       ROLES.COO,
-      ROLES.CAO,
       ROLES.FINANCE,
       ROLES.FRONTDESK,
       ROLES.MANAGER,

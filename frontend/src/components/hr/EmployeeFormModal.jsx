@@ -1350,11 +1350,15 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                                 onChange={handleChange}
                                 className="brand-input"
                               >
-                                {ALL_ROLES.map((role) => (
+                                {ALL_ROLES.filter((r) => r !== 'marketinghead' && r !== 'marketingstaff').map((role) => (
                                   <option key={role} value={role}>
                                     {t(`roles.${role}`, role.toUpperCase())}
                                   </option>
                                 ))}
+                                <optgroup label={t('modules.marketing.name', 'Marketing')}>
+                                  <option value="marketingstaff">{t('roles.marketingstaff', 'Marketing Staff')}</option>
+                                  <option value="marketinghead">{t('roles.marketinghead', 'Marketing Head')}</option>
+                                </optgroup>
                               </select>
                             </div>
                             <div>
@@ -1414,12 +1418,21 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                                 <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                                   {t('employee.erpSystemRole')}
                                 </label>
-                                <select name="userRole" value={formData.userRole} onChange={handleChange} className="brand-input">
-                                  {ALL_ROLES.map((role) => (
+                                <select
+                                  name="userRole"
+                                  value={formData.userRole}
+                                  onChange={handleChange}
+                                  className="brand-input"
+                                >
+                                  {ALL_ROLES.filter((r) => r !== 'marketinghead' && r !== 'marketingstaff').map((role) => (
                                     <option key={role} value={role}>
                                       {t(`roles.${role}`, role.toUpperCase())}
                                     </option>
                                   ))}
+                                  <optgroup label={t('modules.marketing.name', 'Marketing')}>
+                                    <option value="marketingstaff">{t('roles.marketingstaff', 'Marketing Staff')}</option>
+                                    <option value="marketinghead">{t('roles.marketinghead', 'Marketing Head')}</option>
+                                  </optgroup>
                                 </select>
                               </div>
                               <div>

@@ -1,0 +1,343 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
+import { marketingService } from '../../services/marketingService';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
+import { formatDate, formatBirr } from './components/MarketingBadges';
+
+const EMPTY_FORM = {
+  tenderID: '',
+  recordDate: '',
+  submissionDate: '',
+  tenderReferenceNumber: '',
+  organizationName: '',
+  organizationAddress: '',
+  cpoNumber: '',
+  cpoAmountBirr: 0,
+  bankName: '',
+  status: 'collected'
+};
+
+export default function MarketingCPOList() {
+  const { user } = useAuth();
+  const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
+
+  const [items, setItems] = useState([]);
+  const [tenders, setTenders] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const fetchItems = useCallback(async () => {
+    try {
+      setLoading(true);
+      const [cpoRes, tenderRes] = await Promise.all([
+        marketingService.cpoRecords.list({ search: search || undefined }),
+        marketingService.tenders.list({ limit: 100 })
+      ]);
+      if (cpoRes.success) setItems(cpoRes.data || []);
+      if (tenderRes.success) setTenders(tenderRes.data || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const payload = {
+      ...form,
+      recordDate: form.recordDate || undefined,
+      submissionDate: form.submissionDate || undefined,
+      cpoAmountBirr: Number(form.cpoAmountBirr || 0)
+    };
+    if (editing) {
+      await marketingService.cpoRecords.update(editing._id, payload);
+    } else {
+      await marketingService.cpoRecords.create(payload);
+    }
+    setModalOpen(false);
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    fetchItems();
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            Tender CPO Records
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Track CPO instruments issued, submitted, and returned per tender
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setForm(EMPTY_FORM);
+            setModalOpen(true);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New CPO Record</span>
+        </button>
+      </div>
+
+      <div className="bg-white dark:bg-[#0e1626] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search record number, CPO #, organization, or bank..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+          />
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th className="py-3 px-4">Record #</th>
+                <th className="py-3 px-4">Tender & Organization</th>
+                <th className="py-3 px-4">CPO # & Bank</th>
+                <th className="py-3 px-4">Amount (ETB)</th>
+                <th className="py-3 px-4">Submission</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {loading ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    Loading CPO records...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="py-8 text-center text-slate-400">
+                    No CPO records found.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => (
+                  <tr key={item._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                      {item.recordNumber}
+                      <div className="text-[10px] text-slate-400">{formatDate(item.recordDate)}</div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">
+                        {item.tenderID?.title || item.organizationName || '—'}
+                      </div>
+                      <div className="text-[10px] text-slate-400">
+                        {item.tenderID?.tenderCode || item.tenderReferenceNumber || ''}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4">
+                      <div className="font-mono font-bold">{item.cpoNumber || '—'}</div>
+                      <div className="text-[10px] text-slate-400">{item.bankName || '—'}</div>
+                    </td>
+                    <td className="py-3 px-4 font-bold">{formatBirr(item.cpoAmountBirr)}</td>
+                    <td className="py-3 px-4 text-slate-500">{formatDate(item.submissionDate)}</td>
+                    <td className="py-3 px-4">
+                      <select
+                        value={item.status}
+                        onChange={async (e) => {
+                          await marketingService.cpoRecords.updateStatus(item._id, e.target.value);
+                          fetchItems();
+                        }}
+                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
+                      >
+                        {['collected', 'submitted', 'returned', 'cancelled'].map((s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditing(item);
+                            setForm({
+                              tenderID: item.tenderID?._id || item.tenderID || '',
+                              recordDate: item.recordDate ? item.recordDate.slice(0, 10) : '',
+                              submissionDate: item.submissionDate
+                                ? item.submissionDate.slice(0, 10)
+                                : '',
+                              tenderReferenceNumber: item.tenderReferenceNumber || '',
+                              organizationName: item.organizationName || '',
+                              organizationAddress: item.organizationAddress || '',
+                              cpoNumber: item.cpoNumber || '',
+                              cpoAmountBirr: item.cpoAmountBirr ?? 0,
+                              bankName: item.bankName || '',
+                              status: item.status || 'collected'
+                            });
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 cursor-pointer"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        {isLead && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (window.confirm('Delete CPO record?')) {
+                                await marketingService.cpoRecords.remove(item._id);
+                                fetchItems();
+                              }
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {editing ? `Edit ${editing.recordNumber}` : 'New Tender CPO Record'}
+              </h3>
+              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
+              <select
+                required
+                value={form.tenderID}
+                onChange={(e) => {
+                  const t = tenders.find((item) => item._id === e.target.value);
+                  setForm({
+                    ...form,
+                    tenderID: e.target.value,
+                    tenderReferenceNumber: t?.tenderReferenceNumber || form.tenderReferenceNumber,
+                    organizationName: t?.organizationName || form.organizationName,
+                    organizationAddress: t?.organizationAddress || form.organizationAddress,
+                    cpoAmountBirr: t?.cpoAmountBirr ?? form.cpoAmountBirr
+                  });
+                }}
+                className="brand-input"
+              >
+                <option value="">Select Tender...</option>
+                {tenders.map((t) => (
+                  <option key={t._id} value={t._id}>
+                    {t.tenderCode} — {t.title}
+                  </option>
+                ))}
+              </select>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Tender Reference Number"
+                  value={form.tenderReferenceNumber}
+                  onChange={(e) => setForm({ ...form, tenderReferenceNumber: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="text"
+                  placeholder="Organization Name"
+                  value={form.organizationName}
+                  onChange={(e) => setForm({ ...form, organizationName: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
+              <input
+                type="text"
+                placeholder="Organization Address"
+                value={form.organizationAddress}
+                onChange={(e) => setForm({ ...form, organizationAddress: e.target.value })}
+                className="brand-input"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  required
+                  placeholder="CPO Number"
+                  value={form.cpoNumber}
+                  onChange={(e) => setForm({ ...form, cpoNumber: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="text"
+                  placeholder="Bank Name"
+                  value={form.bankName}
+                  onChange={(e) => setForm({ ...form, bankName: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <input
+                  type="number"
+                  min="0"
+                  required
+                  placeholder="CPO Amount (ETB)"
+                  value={form.cpoAmountBirr}
+                  onChange={(e) => setForm({ ...form, cpoAmountBirr: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="date"
+                  title="Record Date"
+                  value={form.recordDate}
+                  onChange={(e) => setForm({ ...form, recordDate: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="date"
+                  title="Submission Date"
+                  value={form.submissionDate}
+                  onChange={(e) => setForm({ ...form, submissionDate: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-bold cursor-pointer"
+                >
+                  Save CPO
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

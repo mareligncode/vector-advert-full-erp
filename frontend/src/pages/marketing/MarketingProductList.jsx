@@ -1,0 +1,313 @@
+import React, { useState, useEffect, useCallback } from 'react';
+import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
+import { marketingService } from '../../services/marketingService';
+import { useAuth } from '../../context/AuthContext';
+import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
+import { StatusBadge, formatDate, formatBirr } from './components/MarketingBadges';
+
+const EMPTY_FORM = {
+  productCode: '',
+  snapshotDate: '',
+  productName: '',
+  productDescription: '',
+  measurementUnit: 'pcs',
+  stockQuantity: 0,
+  availableStockQuantity: 0,
+  unitPriceWithVAT: 0,
+  priority: 'medium'
+};
+
+export default function MarketingProductList() {
+  const { user } = useAuth();
+  const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
+
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+
+  const fetchItems = useCallback(async () => {
+    try {
+      setLoading(true);
+      const res = await marketingService.productSnapshots.list({ search: search || undefined });
+      if (res.success) setItems(res.data || []);
+    } finally {
+      setLoading(false);
+    }
+  }, [search]);
+
+  useEffect(() => {
+    fetchItems();
+  }, [fetchItems]);
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    const payload = {
+      ...form,
+      snapshotDate: form.snapshotDate || undefined,
+      stockQuantity: Number(form.stockQuantity || 0),
+      availableStockQuantity: Number(form.availableStockQuantity || 0),
+      unitPriceWithVAT: Number(form.unitPriceWithVAT || 0)
+    };
+    if (editing) {
+      await marketingService.productSnapshots.update(editing._id, payload);
+    } else {
+      await marketingService.productSnapshots.create(payload);
+    }
+    setModalOpen(false);
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    fetchItems();
+  };
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            Product Snapshots
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Available stock & VAT-inclusive pricing snapshots for marketing campaigns
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setEditing(null);
+            setForm(EMPTY_FORM);
+            setModalOpen(true);
+          }}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>New Snapshot</span>
+        </button>
+      </div>
+
+      <div className="bg-white dark:bg-[#0e1626] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+        <div className="relative max-w-md">
+          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search product code, name, or description..."
+            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+          />
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th className="py-3 px-4">Code</th>
+                <th className="py-3 px-4">Product Name</th>
+                <th className="py-3 px-4">Unit</th>
+                <th className="py-3 px-4">Stock / Available</th>
+                <th className="py-3 px-4">Price (VAT Incl.)</th>
+                <th className="py-3 px-4">Priority</th>
+                <th className="py-3 px-4">Snapshot Date</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    Loading snapshots...
+                  </td>
+                </tr>
+              ) : items.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    No product snapshots found.
+                  </td>
+                </tr>
+              ) : (
+                items.map((item) => (
+                  <tr key={item._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
+                      {item.productCode || '—'}
+                    </td>
+                    <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
+                      {item.productName}
+                      {item.productDescription && (
+                        <div className="text-[10px] text-slate-400 truncate max-w-[220px]">
+                          {item.productDescription}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-4">{item.measurementUnit || '—'}</td>
+                    <td className="py-3 px-4">
+                      {item.stockQuantity ?? 0} /{' '}
+                      <span className="font-bold text-[#00ced1]">
+                        {item.availableStockQuantity ?? 0}
+                      </span>
+                    </td>
+                    <td className="py-3 px-4 font-bold">{formatBirr(item.unitPriceWithVAT)}</td>
+                    <td className="py-3 px-4">
+                      <StatusBadge value={item.priority} />
+                    </td>
+                    <td className="py-3 px-4 text-slate-500">{formatDate(item.snapshotDate)}</td>
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditing(item);
+                            setForm({
+                              productCode: item.productCode || '',
+                              snapshotDate: item.snapshotDate ? item.snapshotDate.slice(0, 10) : '',
+                              productName: item.productName || '',
+                              productDescription: item.productDescription || '',
+                              measurementUnit: item.measurementUnit || 'pcs',
+                              stockQuantity: item.stockQuantity ?? 0,
+                              availableStockQuantity: item.availableStockQuantity ?? 0,
+                              unitPriceWithVAT: item.unitPriceWithVAT ?? 0,
+                              priority: item.priority || 'medium'
+                            });
+                            setModalOpen(true);
+                          }}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 cursor-pointer"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        {isLead && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (window.confirm('Delete snapshot?')) {
+                                await marketingService.productSnapshots.remove(item._id);
+                                fetchItems();
+                              }
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                {editing ? `Edit ${editing.productName}` : 'New Product Snapshot'}
+              </h3>
+              <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Product Code"
+                  value={form.productCode}
+                  onChange={(e) => setForm({ ...form, productCode: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="date"
+                  value={form.snapshotDate}
+                  onChange={(e) => setForm({ ...form, snapshotDate: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
+              <input
+                type="text"
+                required
+                placeholder="Product Name"
+                value={form.productName}
+                onChange={(e) => setForm({ ...form, productName: e.target.value })}
+                className="brand-input"
+              />
+              <textarea
+                rows={2}
+                placeholder="Product Description"
+                value={form.productDescription}
+                onChange={(e) => setForm({ ...form, productDescription: e.target.value })}
+                className="brand-input"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  placeholder="Measurement Unit (e.g. pcs, m2)"
+                  value={form.measurementUnit}
+                  onChange={(e) => setForm({ ...form, measurementUnit: e.target.value })}
+                  className="brand-input"
+                />
+                <select
+                  value={form.priority}
+                  onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                  className="brand-input"
+                >
+                  {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
+                    <option key={pr} value={pr}>
+                      {pr}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Stock Qty"
+                  value={form.stockQuantity}
+                  onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Available Qty"
+                  value={form.availableStockQuantity}
+                  onChange={(e) => setForm({ ...form, availableStockQuantity: e.target.value })}
+                  className="brand-input"
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Price w/ VAT"
+                  value={form.unitPriceWithVAT}
+                  onChange={(e) => setForm({ ...form, unitPriceWithVAT: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-bold cursor-pointer"
+                >
+                  Save
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -49,7 +49,9 @@ const ROLE_TO_DEPARTMENT = {
   [ROLES.PURCHASING]: 'Purchasing & Logistics',
   [ROLES.FINANCE]: 'Finance & Accounting',
   [ROLES.HR_MANAGER]: 'Human Resources',
-  'hrofficer': 'Human Resources'
+  'hrofficer': 'Human Resources',
+  [ROLES.MARKETING_HEAD]: 'Sales & Marketing',
+  [ROLES.MARKETING_STAFF]: 'Sales & Marketing'
 };
 
 export default function PlanList({ defaultDepartment = '', lockDepartment = false }) {

@@ -54,6 +54,7 @@ import productionWastageRoutes, {
 import siteInstallationRoutes from './routes/installationRoutes.js';
 import machineMaintenanceRoutes, { repairRouter as machineRepairRoutes } from './routes/machineMaintenanceRoutes.js';
 import feedbackRouter, { complaintRouter, warrantyRouter } from './routes/postSalesRoutes.js';
+import marketingRoutes from './routes/marketingRoutes.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swagger.js';
 import swaggerUiOptions from './docs/swaggerUiOptions.js';
@@ -138,6 +139,7 @@ app.use('/api/machine-repairs', machineRepairRoutes);
 app.use('/api/customer-feedback', feedbackRouter);
 app.use('/api/customer-complaints', complaintRouter);
 app.use('/api/warranty-claims', warrantyRouter);
+app.use('/api/marketing', marketingRoutes);
 
 // OpenAPI JSON spec and interactive Swagger UI
 app.get('/api-docs.json', (req, res) => {
