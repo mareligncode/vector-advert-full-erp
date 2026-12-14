@@ -57,6 +57,7 @@ export async function createSiteInstallation(jobOrderId, installData, user) {
     siteSurveyId: siteSurvey?._id || clientOrder?.siteSurveyId || null,
     serviceType: installData.serviceType || 'delivery_and_installation',
     status: 'scheduled',
+    scheduledDate: installData.scheduledDate ? new Date(installData.scheduledDate) : undefined,
     logistics: {
       vehicleType: installData.logistics?.vehicleType || 'pickup_truck',
       plateNumber: installData.logistics?.plateNumber || '',

@@ -92,7 +92,7 @@ const finishingTaskSchema = new mongoose.Schema(
     assignedCraftsman: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
-      required: true,
+      required: false,
       index: true
     },
     status: {

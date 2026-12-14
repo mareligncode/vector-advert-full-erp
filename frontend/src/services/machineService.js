@@ -10,11 +10,16 @@ export const JOB_ORDER_STATUSES = [
 ];
 
 export const PRODUCTION_REQUEST_STATUSES = [
-  'pending',
-  'approved',
-  'in_production',
-  'completed',
-  'rejected'
+  'draft',
+  'submitted_to_shopfloor',
+  'machine_queued',
+  'machine_in_progress',
+  'machine_completed',
+  'finishing_in_progress',
+  'finishing_completed',
+  'qc_cleared',
+  'rework_required',
+  'cancelled'
 ];
 
 export const MACHINE_STATUSES = [
@@ -101,6 +106,16 @@ const machineService = {
 
   updateProductionRequestStatus: async (id, status, notes = '') => {
     const { data } = await api.patch(`/production-requests/${id}/status`, { status, notes });
+    return data;
+  },
+
+  updateFinishingTask: async (requestId, taskNumber, payload) => {
+    const { data } = await api.patch(`/production-requests/${requestId}/finishing-tasks/${taskNumber}`, payload);
+    return data;
+  },
+
+  submitQcClearance: async (requestId, payload) => {
+    const { data } = await api.post(`/production-requests/${requestId}/qc-clearance`, payload);
     return data;
   },
 
