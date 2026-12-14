@@ -9,6 +9,8 @@ import {
   X
 } from 'lucide-react';
 import machineService, { PRODUCTION_REQUEST_STATUSES } from '../../services/machineService';
+import { designService } from '../../services/designService';
+import SendToProductionForm from '../../components/design/SendToProductionForm';
 
 const STATUS_STYLE = {
   pending: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -22,6 +24,7 @@ export default function ProductionWorkStatus() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
 
+  const [activeTab, setActiveTab] = useState('new_production');
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -29,21 +32,17 @@ export default function ProductionWorkStatus() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({
-    title: '',
-    quantity: 1,
-    width: '',
-    height: '',
-    unit: 'cm',
-    material: '',
-    notes: ''
-  });
+  const [eligibleTasks, setEligibleTasks] = useState([]);
+  const [machines, setMachines] = useState([]);
+  const [selectedTaskId, setSelectedTaskId] = useState('');
+  const [machineAssignments, setMachineAssignments] = useState([]);
+  const [finishingChecklist, setFinishingChecklist] = useState([]);
 
   const fetchRequests = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await machineService.getProductionRequests();
+      const res = await machineService.getProductionRequests({ workType: activeTab });
       const list = Array.isArray(res) ? res : res?.data || res?.requests || res?.items || [];
       setRequests(list);
     } catch (err) {
@@ -51,7 +50,7 @@ export default function ProductionWorkStatus() {
     } finally {
       setLoading(false);
     }
-  }, [isAmharic]);
+  }, [isAmharic, activeTab]);
 
   useEffect(() => {
     fetchRequests();
@@ -66,19 +65,51 @@ export default function ProductionWorkStatus() {
     }
   };
 
+  const openCreateModal = async () => {
+    setShowCreate(true);
+    setError(null);
+    setSelectedTaskId('');
+    setMachineAssignments([]);
+    setFinishingChecklist([]);
+    try {
+      const [tasksRes, machinesRes] = await Promise.all([
+        designService.getDesignTasks({ limit: 100 }),
+        machineService.getMachines({ limit: 100 })
+      ]);
+      const allTasks = Array.isArray(tasksRes?.data)
+        ? tasksRes.data
+        : Array.isArray(tasksRes)
+          ? tasksRes
+          : [];
+      setEligibleTasks(
+        allTasks.filter((t) => t.orderId?.spawnedJobOrderId || t.spawnedJobOrderId)
+      );
+      const allMachines = Array.isArray(machinesRes?.data)
+        ? machinesRes.data
+        : Array.isArray(machinesRes)
+          ? machinesRes
+          : [];
+      setMachines(allMachines);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Failed to load design tasks or machines');
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    const task = eligibleTasks.find((t) => t._id === selectedTaskId);
+    if (!task || machineAssignments.length === 0) return;
+    const jobOrderId = task.orderId?.spawnedJobOrderId || task.spawnedJobOrderId;
     setSubmitting(true);
     setError(null);
     try {
-      await machineService.createProductionRequest({
-        ...form,
-        quantity: Number(form.quantity) || 1,
-        width: form.width ? Number(form.width) : undefined,
-        height: form.height ? Number(form.height) : undefined
+      await designService.sendToProduction(task._id, {
+        jobOrderId: typeof jobOrderId === 'object' ? jobOrderId._id : jobOrderId,
+        assignments: machineAssignments,
+        finishingChecklist,
+        workType: activeTab
       });
       setShowCreate(false);
-      setForm({ title: '', quantity: 1, width: '', height: '', unit: 'cm', material: '', notes: '' });
       fetchRequests();
     } catch (err) {
       setError(err?.response?.data?.message || (isAmharic ? 'የምርት ጥያቄ መፍጠር አልተቻለም' : 'Failed to create production request'));
@@ -122,7 +153,7 @@ export default function ProductionWorkStatus() {
             {isAmharic ? 'አድስ' : 'Refresh'}
           </button>
           <button
-            onClick={() => setShowCreate(true)}
+            onClick={openCreateModal}
             className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-sm font-black shadow-lg shadow-[#00ced1]/20 transition-colors"
           >
             <Plus className="w-4 h-4" />
@@ -137,6 +168,30 @@ export default function ProductionWorkStatus() {
           <span>{error}</span>
         </div>
       )}
+
+      {/* Work Type Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+        {[
+          { key: 'new_production', label: isAmharic ? 'አዲስ ምርት (New Production)' : 'New Production' },
+          { key: 'rework', label: isAmharic ? 'ድጋሚ ስራ (Rework)' : 'Rework' }
+        ].map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              onClick={() => setActiveTab(tab.key)}
+              className={`px-4 py-2 rounded-xl text-sm font-bold transition-colors cursor-pointer ${
+                isActive
+                  ? 'bg-[#00ced1] text-slate-950 shadow-sm shadow-[#00ced1]/20'
+                  : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 hover:border-[#00ced1]/50'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-3">
@@ -229,106 +284,32 @@ export default function ProductionWorkStatus() {
       {/* Create Modal */}
       {showCreate && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <form
-            onSubmit={handleCreate}
-            className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden"
-          >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/50">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/50 shrink-0">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 {isAmharic ? 'አዲስ የምርት ጥያቄ' : 'New Production Request'}
               </h3>
-              <button type="button" onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600">
+              <button type="button" onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-4 text-sm">
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  {isAmharic ? 'የስራ ርዕስ *' : 'Work Title *'}
-                </label>
-                <input
-                  required
-                  value={form.title}
-                  onChange={(e) => setForm({ ...form, title: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    {isAmharic ? 'ስፋት' : 'Width'}
-                  </label>
-                  <input
-                    type="number"
-                    value={form.width}
-                    onChange={(e) => setForm({ ...form, width: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    {isAmharic ? 'ቁመት' : 'Height'}
-                  </label>
-                  <input
-                    type="number"
-                    value={form.height}
-                    onChange={(e) => setForm({ ...form, height: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                    {isAmharic ? 'ብዛት' : 'Qty'}
-                  </label>
-                  <input
-                    type="number"
-                    min="1"
-                    value={form.quantity}
-                    onChange={(e) => setForm({ ...form, quantity: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  {isAmharic ? 'ቁሳቁስ' : 'Material'}
-                </label>
-                <input
-                  value={form.material}
-                  onChange={(e) => setForm({ ...form, material: e.target.value })}
-                  placeholder={isAmharic ? 'ለምሳሌ: Flex Banner, Acrylic 5mm' : 'e.g. Flex Banner, Acrylic 5mm'}
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  {isAmharic ? 'ማስታወሻ' : 'Notes'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={form.notes}
-                  onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                />
-              </div>
+            <div className="p-6 overflow-y-auto">
+              <SendToProductionForm
+                machines={machines}
+                machineAssignments={machineAssignments}
+                setMachineAssignments={setMachineAssignments}
+                finishingChecklist={finishingChecklist}
+                setFinishingChecklist={setFinishingChecklist}
+                eligibleTasks={eligibleTasks}
+                selectedTaskId={selectedTaskId}
+                onSelectTask={setSelectedTaskId}
+                submitting={submitting}
+                submitLabel={isAmharic ? 'ጥያቄ ፍጠር' : 'Create Request'}
+                onSubmit={handleCreate}
+                onCancel={() => setShowCreate(false)}
+              />
             </div>
-            <div className="px-6 py-3 bg-slate-50 dark:bg-[#152238]/50 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCreate(false)}
-                className="px-4 py-2 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-              >
-                {isAmharic ? 'ሰርዝ' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-sm font-black disabled:opacity-50"
-              >
-                {submitting ? (isAmharic ? 'በማስቀመጥ ላይ...' : 'Saving...') : (isAmharic ? 'ጥያቄ ፍጠር' : 'Create Request')}
-              </button>
-            </div>
-          </form>
+          </div>
         </div>
       )}
     </div>

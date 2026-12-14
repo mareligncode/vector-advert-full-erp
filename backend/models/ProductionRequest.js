@@ -395,6 +395,12 @@ const productionRequestSchema = new mongoose.Schema(
       }
     ],
     sentToProductionAt: { type: Date },
+    workType: {
+      type: String,
+      enum: ['new_production', 'rework'],
+      default: 'new_production',
+      index: true
+    },
     actualCompletedDate: {
       type: Date
     }

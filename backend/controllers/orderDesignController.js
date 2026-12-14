@@ -358,7 +358,7 @@ export async function sendDesignToProduction(req, res, next) {
       await ProductionRequest.create({
         productionRequestCode: `PR-${Date.now()}`,
         jobOrderId: job._id,
-        jobOrderNumber: job.jobOrderCode || job.jobCode || String(job._id),
+        jobOrderNumber: job.jobOrderNumber || job.jobOrderCode || job.jobCode || String(job._id),
         clientOrderId: task.orderId,
         designProofId: latestProof?._id || task._id,
         requestTitle: task.briefTitle,
@@ -382,6 +382,7 @@ export async function sendDesignToProduction(req, res, next) {
         scheduledTargetDate: job.targetCompletionDate || task.targetCompletionDate || new Date(),
         finishingChecklist: Array.isArray(finishingChecklist) ? finishingChecklist : [],
         sentToProductionAt: new Date(),
+        workType: req.body.workType === 'rework' ? 'rework' : 'new_production',
         notes: assignments
           .map((a) =>
             [
