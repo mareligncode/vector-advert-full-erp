@@ -64,6 +64,10 @@ const siteInstallationSchema = new mongoose.Schema(
       default: 'scheduled',
       index: true
     },
+    scheduledDate: {
+      type: Date,
+      index: true
+    },
     logistics: {
       vehicleType: {
         type: String,
