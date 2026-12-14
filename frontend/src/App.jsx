@@ -523,8 +523,7 @@ export default function App() {
                     >
                       <Route index element={<FinishingDashboard />} />
                       <Route path="quality-checking" element={<QualityCheckingList />} />
-                      <Route path="delivery" element={<DeliveryInstallationList mode="delivery" />} />
-                      <Route path="installation" element={<DeliveryInstallationList mode="installation" />} />
+                      <Route path="delivery-installation" element={<DeliveryInstallationList />} />
                     </Route>
 
                     {/* Protected Purchaser Subsystem Routes (Module 03) */}

@@ -68,14 +68,14 @@ export default function FinishingDashboard() {
       value: dispatchedCount,
       sub: isAmharic ? 'ንቁ የመስክ ቡድኖች' : 'Active field crews',
       icon: Truck,
-      to: '/finishing/delivery'
+      to: '/finishing/delivery-installation'
     },
     {
       title: isAmharic ? 'የተጠናቀቁ ተከላዎች' : 'Completed Installations',
       value: completedInstallations,
       sub: isAmharic ? `ከጠቅላላ ${installations.length}` : `of ${installations.length} total`,
       icon: CheckCircle2,
-      to: '/finishing/delivery'
+      to: '/finishing/delivery-installation'
     }
   ];
 
@@ -148,7 +148,7 @@ export default function FinishingDashboard() {
             <Truck className="w-4 h-4 text-[#00ced1]" />
             {isAmharic ? 'የቅርብ ጊዜ ማድረስ እና ተከላዎች' : 'Recent Deliveries & Installations'}
           </h2>
-          <Link to="/finishing/installation" className="text-xs font-semibold text-[#00ced1] hover:underline">
+          <Link to="/finishing/delivery-installation" className="text-xs font-semibold text-[#00ced1] hover:underline">
             {isAmharic ? 'ሁሉንም ይመልከቱ' : 'View all'}
           </Link>
         </div>

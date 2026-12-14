@@ -11,8 +11,6 @@ import {
   X
 } from 'lucide-react';
 import finishingService, { INSTALLATION_STATUSES } from '../../services/finishingService';
-import { employeeService } from '../../services/hrService';
-import { siteSurveyService } from '../../services/frontDeskService';
 
 const STATUS_BADGE = {
   scheduled: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -23,16 +21,11 @@ const STATUS_BADGE = {
   cancelled: 'bg-red-50 dark:bg-red-500/10 text-red-700 dark:text-red-300'
 };
 
-export default function DeliveryInstallationList({ mode = 'all' }) {
+export default function DeliveryInstallationList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
-  const isDelivery = mode === 'delivery';
-  const isInstallation = mode === 'installation';
 
   const [installations, setInstallations] = useState([]);
-  const [jobOrders, setJobOrders] = useState([]);
-  const [employees, setEmployees] = useState([]);
-  const [siteSurveys, setSiteSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
@@ -51,20 +44,9 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
     setLoading(true);
     setError(null);
     try {
-      const [instRes, joRes, empRes, surveyRes] = await Promise.all([
-        finishingService.getInstallations(),
-        finishingService.getJobOrders({ limit: 100 }).catch(() => []),
-        employeeService.getEmployees({ limit: 100 }).catch(() => []),
-        siteSurveyService.getSiteSurveys({ limit: 100 }).catch(() => [])
-      ]);
-      const list = Array.isArray(instRes) ? instRes : instRes?.data || instRes?.installations || instRes?.items || [];
-      const joList = Array.isArray(joRes) ? joRes : joRes?.data || joRes?.jobOrders || joRes?.items || [];
-      const empList = Array.isArray(empRes) ? empRes : empRes?.data || empRes?.employees || empRes?.items || [];
-      const surveyList = Array.isArray(surveyRes) ? surveyRes : surveyRes?.data || surveyRes?.siteSurveys || surveyRes?.items || [];
+      const res = await finishingService.getInstallations();
+      const list = Array.isArray(res) ? res : res?.data || res?.installations || res?.items || [];
       setInstallations(list);
-      setJobOrders(joList);
-      setEmployees(empList);
-      setSiteSurveys(surveyList);
     } catch (err) {
       setError(err?.response?.data?.message || (isAmharic ? 'የማድረስ እና ተከላ ዝርዝር መጫን አልተቻለም' : 'Failed to load deliveries & installations'));
     } finally {
@@ -101,7 +83,7 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
     try {
       await finishingService.createInstallation({
         ...form,
-        jobOrderId: form.jobOrderId || undefined
+        jobOrderId: form.jobOrderId ? Number(form.jobOrderId) : undefined
       });
       setShowCreate(false);
       setForm({ jobOrderId: '', siteLocation: '', scheduledDate: '', crewLead: '', notes: '' });
@@ -271,11 +253,7 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
           >
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/50">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                {isDelivery
-                  ? (isAmharic ? 'ማድረስ መድብ' : 'Schedule Delivery')
-                  : isInstallation
-                    ? (isAmharic ? 'ተከላ መድብ' : 'Schedule Installation')
-                    : (isAmharic ? 'ማድረስ እና ተከላ መድብ' : 'Schedule Delivery & Installation')}
+                {isAmharic ? 'ማድረስ እና ተከላ መድብ' : 'Schedule Delivery & Installation'}
               </h3>
               <button type="button" onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600">
                 <X className="w-5 h-5" />
@@ -284,85 +262,25 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
             <div className="p-6 space-y-4 text-sm">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
-                  {isAmharic ? 'የስራ ትዕዛዝ (Job Order)' : 'Job Order'}
+                  {isAmharic ? 'የስራ ትዕዛዝ መለያ (Job Order ID)' : 'Job Order ID'}
                 </label>
-                <select
-                  required
+                <input
+                  type="number"
                   value={form.jobOrderId}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    const jo = jobOrders.find((j) => (j._id || j.id) === selectedId);
-                    const joLocation = jo?.siteLocation || jo?.clientOrderId?.siteLocation || jo?.clientOrderId?.location || '';
-                    setForm((prev) => ({
-                      ...prev,
-                      jobOrderId: selectedId,
-                      siteLocation: joLocation || prev.siteLocation
-                    }));
-                  }}
+                  onChange={(e) => setForm({ ...form, jobOrderId: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                >
-                  <option value="">{isAmharic ? 'የስራ ትዕዛዝ ይምረጡ...' : 'Select Job Order...'}</option>
-                  {jobOrders.map((jo) => (
-                    <option key={jo._id || jo.id} value={jo._id || jo.id}>
-                      {jo.jobOrderNumber || `#${String(jo._id || jo.id).slice(-6)}`} — {jo.projectTitle || jo.clientOrderId?.projectTitle || 'Job Order'}
-                    </option>
-                  ))}
-                </select>
+                />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                   {isAmharic ? 'የተከላ ቦታ *' : 'Site Location *'}
                 </label>
-                <select
+                <input
                   required
                   value={form.siteLocation}
                   onChange={(e) => setForm({ ...form, siteLocation: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                >
-                  <option value="">{isAmharic ? 'ቦታ ይምረጡ...' : 'Select Site Location...'}</option>
-                  {(() => {
-                    const surveyOptions = siteSurveys
-                      .map((s) => {
-                        const addr =
-                          typeof s.siteAddress === 'object' && s.siteAddress !== null
-                            ? [s.siteAddress.city, s.siteAddress.subcity, s.siteAddress.specificLocation].filter(Boolean).join(', ')
-                            : s.siteAddress || s.siteLocation || s.location || s.address || '';
-                        const client =
-                          s.leadId?.companyName ||
-                          s.leadId?.contactName ||
-                          s.clientId?.companyName ||
-                          s.clientName ||
-                          s.leadName ||
-                          '';
-                        const surveyName = s.surveyNumber || s.surveyTitle || s.title || '';
-                        const label = [client, surveyName, addr].filter(Boolean).join(' - ');
-                        return addr ? { value: addr, label: label || addr } : null;
-                      })
-                      .filter(Boolean);
-
-                    const otherLocs = Array.from(
-                      new Set(
-                        [
-                          ...jobOrders.map((j) => j.siteLocation || j.clientOrderId?.siteLocation || j.clientOrderId?.location),
-                          ...installations.map((i) => i.siteLocation || i.location),
-                          ...(form.siteLocation ? [form.siteLocation] : [])
-                        ]
-                          .map((loc) =>
-                            typeof loc === 'object' && loc !== null
-                              ? [loc.city, loc.subcity, loc.specificLocation].filter(Boolean).join(', ')
-                              : loc
-                          )
-                          .filter((loc) => loc && !surveyOptions.some((o) => o.value === loc))
-                      )
-                    ).map((loc) => ({ value: loc, label: loc }));
-
-                    return [...surveyOptions, ...otherLocs].map((opt, idx) => (
-                      <option key={`${opt.value}-${idx}`} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ));
-                  })()}
-                </select>
+                />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
@@ -380,24 +298,11 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
                   <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {isAmharic ? 'የቡድን መሪ' : 'Crew Lead'}
                   </label>
-                  <select
+                  <input
                     value={form.crewLead}
                     onChange={(e) => setForm({ ...form, crewLead: e.target.value })}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
-                  >
-                    <option value="">{isAmharic ? 'የቡድን መሪ ይምረጡ...' : 'Select Crew Lead...'}</option>
-                    {employees.map((emp) => {
-                      const empName =
-                        typeof emp.name === 'object' && emp.name !== null
-                          ? [emp.name.first, emp.name.middle, emp.name.last].filter(Boolean).join(' ')
-                          : emp.name || emp.fullName || `${emp.firstName || ''} ${emp.lastName || ''}`.trim() || emp.email;
-                      return (
-                        <option key={emp._id || emp.id} value={emp._id || emp.id}>
-                          {empName}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  />
                 </div>
               </div>
               <div>
