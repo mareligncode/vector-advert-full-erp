@@ -99,7 +99,10 @@ export default function MachineMaintenance() {
 
   const handleCertifyReturn = async (id) => {
     try {
-      await machineService.certifyReturnToService(id, { notes: 'Certified ready for production' });
+      await machineService.certifyReturnToService(id, {
+        calibrationTestPassed: true,
+        notes: 'Certified ready for production'
+      });
       loadData();
     } catch (err) {
       setError(err?.response?.data?.message || (isAmharic ? 'ወደ ስራ መመለሱን ማረጋገጥ አልተቻለም' : 'Failed to certify return to service'));
@@ -457,7 +460,7 @@ export default function MachineMaintenance() {
                       </td>
                       <td className="py-3.5 px-4 capitalize">{(r.status || 'open').replace(/_/g, ' ')}</td>
                       <td className="py-3.5 px-4 text-right">
-                        {r.status !== 'completed' && r.status !== 'closed' && (
+                        {r.status !== 'completed_certified' && r.status !== 'completed' && r.status !== 'closed' && (
                           <button
                             onClick={() => handleCertifyReturn(r._id || r.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20"
