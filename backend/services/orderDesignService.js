@@ -294,7 +294,7 @@ export async function getDesignTasks(filters = {}, pagination = {}) {
   const skip = (Number(page) - 1) * Number(limit);
   const [data, total] = await Promise.all([
     DesignTask.find(query)
-      .populate('orderId', 'orderNumber projectTitle orderType priority')
+      .populate('orderId', 'orderNumber projectTitle orderType priority spawnedJobOrderId')
       .populate('clientId', 'clientCode displayName legalName')
       .populate('assignedDesigner', 'firstName lastName email role employeeCode')
       .populate('artDirector', 'firstName lastName email role employeeCode')

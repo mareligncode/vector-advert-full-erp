@@ -64,7 +64,7 @@ const machineRepairOrderSchema = new mongoose.Schema(
     reportedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
-      required: true
+      required: false
     },
     breakdownTimestamp: {
       type: Date,

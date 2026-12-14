@@ -85,7 +85,7 @@ const machineMaintenanceLogSchema = new mongoose.Schema(
     conductedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
-      required: true,
+      required: false,
       index: true
     },
     performedDate: {

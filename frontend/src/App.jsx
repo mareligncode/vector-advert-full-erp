@@ -108,6 +108,7 @@ import DesignOverview from './pages/design/DesignOverview';
 import DesignListPage from './pages/design/DesignListPage';
 import DesignStudioPage from './pages/design/DesignStudioPage';
 import DesignLibraryPage from './pages/design/DesignLibraryPage';
+import DesignProductionPage from './pages/design/DesignProductionPage';
 import SettingsPage from './pages/SettingsPage';
 
 // Marketing Subsystem Pages
@@ -561,6 +562,7 @@ export default function App() {
                       <Route index element={<DesignOverview />} />
                       <Route path="tasks" element={<DesignListPage />} />
                       <Route path="tasks/:id" element={<DesignStudioPage />} />
+                      <Route path="production" element={<DesignProductionPage />} />
                       <Route path="library" element={<DesignLibraryPage />} />
                     </Route>
 

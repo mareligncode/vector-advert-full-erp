@@ -8,6 +8,7 @@ import {
   ShieldCheck,
   FileSpreadsheet,
   FolderOpen,
+  Printer,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -17,7 +18,8 @@ import { hasAnyRole } from '../../utils/rbac';
 export const DESIGN_NAV_ITEMS = [
   { key: 'overview', to: '/design', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard },
   { key: 'tasks', to: '/design/tasks', label: 'Design Tasks', amLabel: 'የዲዛይን ስራዎች', icon: Palette },
-  { key: 'library', to: '/design/library', label: 'Design Library', amLabel: 'የዲዛይን ቤተ-መጻሕፍት', icon: FolderOpen }
+  { key: 'library', to: '/design/library', label: 'Design Library', amLabel: 'የዲዛይን ቤተ-መጻሕፍት', icon: FolderOpen },
+  { key: 'production', to: '/design/production', label: 'Production', amLabel: 'ምርት', icon: Printer },
 ];
 
 export default function DesignLayout() {

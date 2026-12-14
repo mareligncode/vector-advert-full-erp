@@ -400,6 +400,14 @@ export async function getProductionRequests(filters = {}, pagination = {}) {
   if (filters.status) query.status = filters.status;
   if (filters.priority) query.priority = filters.priority;
   if (filters.machineId) query['machineSelection.machineId'] = filters.machineId;
+  if (filters.workType === 'rework') {
+    query.workType = 'rework';
+  } else if (filters.workType === 'new_production') {
+    query.$and = [
+      ...(query.$and || []),
+      { $or: [{ workType: 'new_production' }, { workType: { $exists: false } }] }
+    ];
+  }
 
   if (filters.search) {
     const term = filters.search.trim();
