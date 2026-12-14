@@ -38,7 +38,7 @@ export default function HRDashboard() {
   const [loading, setLoading] = useState(true);
 
   const isManagement = user?.roles?.some((r) =>
-    ['superadmin', 'ceo', 'cao', 'coo', 'hrmanager', 'hrofficer', 'departmenthead', 'manager', 'finance'].includes(r)
+    ['superadmin', 'ceo', 'cao', 'hrmanager', 'hrofficer', 'departmenthead', 'manager', 'finance'].includes(r)
   );
 
   useEffect(() => {

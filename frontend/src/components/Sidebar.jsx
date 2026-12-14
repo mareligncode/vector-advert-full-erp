@@ -127,7 +127,7 @@ export const ERP_MODULES = [
     func: 'Leads, campaigns & pipeline',
     path: '/marketing',
     icon: Megaphone,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.marketing
   },
   {

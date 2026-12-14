@@ -57,7 +57,6 @@ export const EXECUTIVE_ROLES = [
 export const HR_ADMIN_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.HR_MANAGER,
   'superadmin',
   'hrofficer'
@@ -66,7 +65,6 @@ export const HR_ADMIN_ROLES = [
 export const MANAGEMENT_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.HR_MANAGER,
   'superadmin',
   'departmenthead',

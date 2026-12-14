@@ -54,11 +54,10 @@ export const ALL_ROLES = [
   'manager'
 ];
 
-// HR Leadership: Full administrative access to HR subsystem
+// HR Leadership: Full administrative access to HR subsystem (CAO, CEO, HR Manager — never COO)
 export const HR_ADMIN_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.HR_MANAGER,
   'superadmin',
   'hrofficer'
@@ -72,11 +71,10 @@ export const EXECUTIVE_ROLES = [
   'superadmin'
 ];
 
-// Management: Covered by C-Suite and functional leads
+// Management: Covered by CEO, CAO, and HR/functional leads (COO accesses HR as employee)
 export const MANAGEMENT_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.HR_MANAGER,
   'superadmin',
   'departmenthead',
@@ -87,7 +85,6 @@ export const MANAGEMENT_ROLES = [
 export const FINANCIAL_VIEW_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.FINANCE,
   ROLES.HR_MANAGER,
   'superadmin'
@@ -102,11 +99,10 @@ export const CAN_REGISTER_ROLES = [
   'superadmin'
 ];
 
-// Store management & catalog roles (regular employees only see Staff Requisitions)
+// Store management & catalog roles (regular employees only see Staff Requisitions; COO excluded)
 export const STORE_ADMIN_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
-  ROLES.COO,
   ROLES.STOREKEEPER,
   ROLES.PURCHASING,
   'superadmin',
@@ -137,7 +133,7 @@ export const MARKETING_EXECUTIVE_APPROVERS = [
 
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
-  hr: ALL_ROLES, // All employees access self-service; sensitive sub-tabs restricted
+  hr: ALL_ROLES, // All employees (including COO) access self-service; HR admin tabs restricted via HR_ADMIN_ROLES
   frontdesk: [
     ROLES.CEO,
     ROLES.COO,
@@ -163,11 +159,10 @@ export const MODULE_ALLOWED_ROLES = {
     'departmenthead'
   ],
   marketing: MARKETING_ACCESS_ROLES,
-  store: ALL_ROLES, // All staff can access Staff Requisitions; store admin tabs restricted
+  store: ALL_ROLES, // All staff (including COO) access Staff Requisitions; store admin tabs restricted via STORE_ADMIN_ROLES
   purchaser: [
     ROLES.CEO,
     ROLES.CAO,
-    ROLES.COO,
     ROLES.PURCHASING,
     ROLES.FINANCE,
     'superadmin',
@@ -201,7 +196,6 @@ export const MODULE_ALLOWED_ROLES = {
   logistics: [
     ROLES.CEO,
     ROLES.CAO,
-    ROLES.COO,
     ROLES.EMPLOYEE,
     'superadmin',
     'manager',
