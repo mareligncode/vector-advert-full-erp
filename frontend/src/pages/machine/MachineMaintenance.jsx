@@ -369,20 +369,38 @@ export default function MachineMaintenance() {
                     </td>
                   </tr>
                 ) : (
-                  logs.map((l) => (
+                  logs.map((l) => {
+                    const machineName =
+                      l.machineId?.machineName ||
+                      l.machineId?.name ||
+                      l.machine?.name ||
+                      l.machineId?.machineCode ||
+                      (l.machineId ? `Machine #${l.machineId._id || l.machineId}` : '—');
+                    const logType = (l.maintenanceType || l.type || l.frequency || 'preventive').replace(/_/g, ' ');
+                    const logNotes =
+                      l.notes ||
+                      l.supervisorNotes ||
+                      (Array.isArray(l.checklistResults) && l.checklistResults.length > 0
+                        ? `${l.checklistResults.filter((c) => c.isSatisfactory).length}/${l.checklistResults.length} passed`
+                        : '—');
+                    const isCertified = Boolean(l.supervisorCertified ?? l.certified);
+                    const statusLabel = isCertified
+                      ? isAmharic ? 'የተረጋገጠ' : 'Certified'
+                      : (l.overallResult || l.status || 'Pending').replace(/_/g, ' ');
+                    return (
                     <tr key={l._id || l.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                       <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
-                        {l.machine?.name || `Machine #${l.machineId || l.machine_id}`}
+                        {machineName}
                       </td>
-                      <td className="py-3.5 px-4 capitalize">{(l.maintenanceType || l.type || 'preventive').replace(/_/g, ' ')}</td>
-                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">{l.notes || '—'}</td>
+                      <td className="py-3.5 px-4 capitalize">{logType}</td>
+                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">{logNotes}</td>
                       <td className="py-3.5 px-4">
                         <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 capitalize">
-                          {l.certified ? (isAmharic ? 'የተረጋገጠ' : 'Certified') : l.status || 'Pending'}
+                          {statusLabel}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">
-                        {!l.certified && (
+                        {!isCertified && (
                           <button
                             onClick={() => handleCertifyLog(l._id || l.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100"
@@ -393,7 +411,8 @@ export default function MachineMaintenance() {
                         )}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
