@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   ShieldCheck,
   Truck,
+  Hammer,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -14,7 +15,8 @@ import { hasAnyRole } from '../../utils/rbac';
 export const FINISHING_NAV_ITEMS = [
   { key: 'overview', to: '/finishing', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard },
   { key: 'qualityChecking', to: '/finishing/quality-checking', label: 'Quality Checking', amLabel: 'የጥራት ቁጥጥር (QC)', icon: ShieldCheck },
-  { key: 'deliveryInstallation', to: '/finishing/delivery-installation', label: 'Delivery & Installation', amLabel: 'ማድረስ እና ተከላ', icon: Truck }
+  { key: 'delivery', to: '/finishing/delivery', label: 'Delivery', amLabel: 'ማድረስ', icon: Truck },
+  { key: 'installation', to: '/finishing/installation', label: 'Installation', amLabel: 'ተከላ', icon: Hammer }
 ];
 
 export default function FinishingLayout() {
