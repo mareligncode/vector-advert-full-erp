@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Palette, RefreshCw, Search, Sparkles } from 'lucide-react';
+import { Palette, Printer, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { designService } from '../../services/designService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
@@ -134,14 +134,26 @@ export default function DesignListPage() {
                         : '—'}
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() => navigate(`/design/tasks/${task._id}`)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00ced1] text-slate-950 font-black hover:bg-[#00b8bb] cursor-pointer transition-all"
-                      >
-                        <Sparkles className="w-3.5 h-3.5" />
-                        Open Studio
-                      </button>
+                      <div className="inline-flex items-center justify-end gap-2">
+                        {(task.orderId?.spawnedJobOrderId || task.spawnedJobOrderId) && (
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/design/tasks/${task._id}?tab=production`)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-black hover:bg-emerald-500/25 cursor-pointer transition-all"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                            Send to Production
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/design/tasks/${task._id}`)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#00ced1] text-slate-950 font-black hover:bg-[#00b8bb] cursor-pointer transition-all"
+                        >
+                          <Sparkles className="w-3.5 h-3.5" />
+                          Open Studio
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

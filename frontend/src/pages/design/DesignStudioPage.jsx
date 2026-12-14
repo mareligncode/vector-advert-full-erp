@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ClipboardList,
@@ -31,7 +31,11 @@ const STUDIO_TABS = [
 export default function DesignStudioPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('order');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [activeTab, setActiveTab] = useState(
+    STUDIO_TABS.some((t) => t.key === initialTab) ? initialTab : 'order'
+  );
   const [task, setTask] = useState(null);
   const [proofs, setProofs] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -851,7 +855,7 @@ export default function DesignStudioPage() {
                 {jobOrder ? (
                   <div className="flex items-center gap-2 mt-1">
                     <span className="px-2 py-0.5 rounded bg-[#00ced1]/15 text-[#00ced1] font-black text-xs">
-                      {jobOrder.jobOrderCode || jobOrder.jobCode || 'JOB'}
+                      {jobOrder.jobOrderNumber || jobOrder.jobOrderCode || jobOrder.jobCode || 'JOB'}
                     </span>
                     <StatusBadge status={jobOrder.status} />
                   </div>
