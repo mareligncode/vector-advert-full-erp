@@ -39,6 +39,9 @@ export default function ProductionWorkStatus() {
   const [selectedTaskId, setSelectedTaskId] = useState('');
   const [machineAssignments, setMachineAssignments] = useState([]);
   const [finishingChecklist, setFinishingChecklist] = useState([]);
+  const [existingWorks, setExistingWorks] = useState([]);
+  const [selectedOriginalId, setSelectedOriginalId] = useState('');
+  const [reworkReason, setReworkReason] = useState('');
 
   const fetchRequests = useCallback(async () => {
     setLoading(true);
@@ -73,11 +76,17 @@ export default function ProductionWorkStatus() {
     setSelectedTaskId('');
     setMachineAssignments([]);
     setFinishingChecklist([]);
+    setSelectedOriginalId('');
+    setReworkReason('');
     try {
-      const [tasksRes, machinesRes] = await Promise.all([
+      const promises = [
         designService.getDesignTasks({ limit: 100 }),
         machineService.getMachines({ limit: 100 })
-      ]);
+      ];
+      if (activeTab === 'rework') {
+        promises.push(machineService.getProductionRequests({ workType: 'new_production', limit: 100 }));
+      }
+      const [tasksRes, machinesRes, existingRes] = await Promise.all(promises);
       const allTasks = Array.isArray(tasksRes?.data)
         ? tasksRes.data
         : Array.isArray(tasksRes)
@@ -92,13 +101,38 @@ export default function ProductionWorkStatus() {
           ? machinesRes
           : [];
       setMachines(allMachines);
+      if (existingRes) {
+        const list = Array.isArray(existingRes)
+          ? existingRes
+          : existingRes?.data || existingRes?.requests || existingRes?.items || [];
+        setExistingWorks(list);
+      }
     } catch (err) {
       setError(err?.response?.data?.message || 'Failed to load design tasks or machines');
     }
   };
 
+  const handleSelectExistingWork = (origId) => {
+    setSelectedOriginalId(origId);
+    const orig = existingWorks.find((w) => (w._id || w.id) === origId);
+    if (!orig) return;
+    if (orig.designTaskId) {
+      setSelectedTaskId(typeof orig.designTaskId === 'object' ? orig.designTaskId._id : orig.designTaskId);
+    }
+    if (Array.isArray(orig.machineAssignments) && orig.machineAssignments.length > 0) {
+      setMachineAssignments(orig.machineAssignments.map((m) => ({ ...m })));
+    }
+    if (Array.isArray(orig.finishingChecklist)) {
+      setFinishingChecklist([...orig.finishingChecklist]);
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (activeTab === 'rework' && (!selectedOriginalId || !reworkReason.trim())) {
+      setError('Please select an existing work and provide a reason for rework.');
+      return;
+    }
     const task = eligibleTasks.find((t) => t._id === selectedTaskId);
     if (!task || machineAssignments.length === 0) return;
     const jobOrderId = task.orderId?.spawnedJobOrderId || task.spawnedJobOrderId;
@@ -109,7 +143,10 @@ export default function ProductionWorkStatus() {
         jobOrderId: typeof jobOrderId === 'object' ? jobOrderId._id : jobOrderId,
         assignments: machineAssignments,
         finishingChecklist,
-        workType: activeTab
+        workType: activeTab,
+        ...(activeTab === 'rework'
+          ? { originalRequestId: selectedOriginalId, reworkReason: reworkReason.trim() }
+          : {})
       });
       setShowCreate(false);
       fetchRequests();
@@ -158,10 +195,12 @@ export default function ProductionWorkStatus() {
           </button>
           <button
             onClick={openCreateModal}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-sm font-black shadow-lg shadow-[#00ced1]/20 transition-colors"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 text-sm font-black shadow-lg shadow-[#00ced1]/20 transition-colors cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            {isAmharic ? 'አዲስ ጥያቄ' : 'New Request'}
+            {activeTab === 'rework'
+              ? (isAmharic ? 'አዲስ ድጋሚ ስራ' : 'New Rework Request')
+              : (isAmharic ? 'አዲስ የምርት ጥያቄ' : 'New Production Request')}
           </button>
         </div>
       </div>
@@ -366,6 +405,13 @@ export default function ProductionWorkStatus() {
                 </div>
               </div>
 
+              {selectedRequest.reworkReason && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300">
+                  <div className="text-[11px] font-bold uppercase mb-0.5">Reason for Rework</div>
+                  <div>{selectedRequest.reworkReason}</div>
+                </div>
+              )}
+
               {Array.isArray(selectedRequest.machineAssignments) && selectedRequest.machineAssignments.length > 0 && (
                 <div className="space-y-3">
                   <div className="text-[11px] font-bold uppercase text-slate-400">
@@ -434,13 +480,52 @@ export default function ProductionWorkStatus() {
           <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/50 shrink-0">
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                {isAmharic ? 'አዲስ የምርት ጥያቄ' : 'New Production Request'}
+                {activeTab === 'rework'
+                  ? (isAmharic ? 'አዲስ ድጋሚ ስራ ጥያቄ' : 'New Rework Request')
+                  : (isAmharic ? 'አዲስ የምርት ጥያቄ' : 'New Production Request')}
               </h3>
               <button type="button" onClick={() => setShowCreate(false)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 overflow-y-auto">
+            <div className="p-6 overflow-y-auto space-y-4">
+              {activeTab === 'rework' && (
+                <div className="space-y-4 p-4 rounded-2xl bg-amber-500/5 border border-amber-500/20 text-xs">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
+                      Select Existing Work *
+                    </label>
+                    <select
+                      value={selectedOriginalId}
+                      onChange={(e) => handleSelectExistingWork(e.target.value)}
+                      className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-[#111c30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                      required
+                    >
+                      <option value="">Select existing production work...</option>
+                      {existingWorks.map((w) => (
+                        <option key={w._id || w.id} value={w._id || w.id}>
+                          {w.productionRequestCode || `#${w._id || w.id}`} — {w.requestTitle || w.jobOrderId?.projectTitle || 'Production Work'}
+                          {w.jobOrderNumber ? ` (${w.jobOrderNumber})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-400 mb-1.5">
+                      Reason for Rework *
+                    </label>
+                    <textarea
+                      rows={2}
+                      required
+                      value={reworkReason}
+                      onChange={(e) => setReworkReason(e.target.value)}
+                      placeholder="Explain why this work needs to be reworked..."
+                      className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#111c30] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+                    />
+                  </div>
+                </div>
+              )}
+
               <SendToProductionForm
                 machines={machines}
                 machineAssignments={machineAssignments}
@@ -451,7 +536,11 @@ export default function ProductionWorkStatus() {
                 selectedTaskId={selectedTaskId}
                 onSelectTask={setSelectedTaskId}
                 submitting={submitting}
-                submitLabel={isAmharic ? 'ጥያቄ ፍጠር' : 'Create Request'}
+                submitLabel={
+                  activeTab === 'rework'
+                    ? (isAmharic ? 'ድጋሚ ስራ ፍጠር' : 'Create Rework Request')
+                    : (isAmharic ? 'የምርት ጥያቄ ፍጠር' : 'Create Production Request')
+                }
                 onSubmit={handleCreate}
                 onCancel={() => setShowCreate(false)}
               />

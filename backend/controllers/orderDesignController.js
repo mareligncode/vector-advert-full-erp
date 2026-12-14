@@ -324,9 +324,11 @@ export async function sendDesignToProduction(req, res, next) {
         message: 'A Job Order must be created for this order before sending to production'
       });
     }
-    const alreadySent = await ProductionRequest.exists({ jobOrderId: job._id });
-    if (alreadySent) {
-      return res.status(400).json({ success: false, message: 'Already sent to production' });
+    if (req.body.workType !== 'rework') {
+      const alreadySent = await ProductionRequest.exists({ jobOrderId: job._id });
+      if (alreadySent) {
+        return res.status(400).json({ success: false, message: 'Already sent to production' });
+      }
     }
 
     if (Array.isArray(assignments) && assignments.length > 0) {
@@ -383,6 +385,8 @@ export async function sendDesignToProduction(req, res, next) {
         finishingChecklist: Array.isArray(finishingChecklist) ? finishingChecklist : [],
         sentToProductionAt: new Date(),
         workType: req.body.workType === 'rework' ? 'rework' : 'new_production',
+        reworkReason: req.body.reworkReason || '',
+        originalRequestId: req.body.originalRequestId || undefined,
         notes: assignments
           .map((a) =>
             [

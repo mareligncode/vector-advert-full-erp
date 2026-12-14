@@ -401,6 +401,11 @@ const productionRequestSchema = new mongoose.Schema(
       default: 'new_production',
       index: true
     },
+    reworkReason: { type: String, trim: true },
+    originalRequestId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'ProductionRequest'
+    },
     actualCompletedDate: {
       type: Date
     }
