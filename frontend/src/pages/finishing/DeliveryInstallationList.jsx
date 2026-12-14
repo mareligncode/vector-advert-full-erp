@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import finishingService, { INSTALLATION_STATUSES } from '../../services/finishingService';
 import { employeeService } from '../../services/hrService';
+import { siteSurveyService } from '../../services/frontDeskService';
 
 const STATUS_BADGE = {
   scheduled: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -31,6 +32,7 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
   const [installations, setInstallations] = useState([]);
   const [jobOrders, setJobOrders] = useState([]);
   const [employees, setEmployees] = useState([]);
+  const [siteSurveys, setSiteSurveys] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
@@ -49,17 +51,20 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
     setLoading(true);
     setError(null);
     try {
-      const [instRes, joRes, empRes] = await Promise.all([
+      const [instRes, joRes, empRes, surveyRes] = await Promise.all([
         finishingService.getInstallations(),
         finishingService.getJobOrders({ limit: 100 }).catch(() => []),
-        employeeService.getEmployees({ limit: 100 }).catch(() => [])
+        employeeService.getEmployees({ limit: 100 }).catch(() => []),
+        siteSurveyService.getSiteSurveys({ limit: 100 }).catch(() => [])
       ]);
       const list = Array.isArray(instRes) ? instRes : instRes?.data || instRes?.installations || instRes?.items || [];
       const joList = Array.isArray(joRes) ? joRes : joRes?.data || joRes?.jobOrders || joRes?.items || [];
       const empList = Array.isArray(empRes) ? empRes : empRes?.data || empRes?.employees || empRes?.items || [];
+      const surveyList = Array.isArray(surveyRes) ? surveyRes : surveyRes?.data || surveyRes?.siteSurveys || surveyRes?.items || [];
       setInstallations(list);
       setJobOrders(joList);
       setEmployees(empList);
+      setSiteSurveys(surveyList);
     } catch (err) {
       setError(err?.response?.data?.message || (isAmharic ? 'የማድረስ እና ተከላ ዝርዝር መጫን አልተቻለም' : 'Failed to load deliveries & installations'));
     } finally {
@@ -282,6 +287,7 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
                   {isAmharic ? 'የስራ ትዕዛዝ (Job Order)' : 'Job Order'}
                 </label>
                 <select
+                  required
                   value={form.jobOrderId}
                   onChange={(e) => {
                     const selectedId = e.target.value;
@@ -314,17 +320,48 @@ export default function DeliveryInstallationList({ mode = 'all' }) {
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                 >
                   <option value="">{isAmharic ? 'ቦታ ይምረጡ...' : 'Select Site Location...'}</option>
-                  {Array.from(
-                    new Set([
-                      ...jobOrders.map((j) => j.siteLocation || j.clientOrderId?.siteLocation || j.clientOrderId?.location).filter(Boolean),
-                      ...installations.map((i) => i.siteLocation || i.location).filter(Boolean),
-                      ...(form.siteLocation ? [form.siteLocation] : [])
-                    ])
-                  ).map((loc) => (
-                    <option key={loc} value={loc}>
-                      {loc}
-                    </option>
-                  ))}
+                  {(() => {
+                    const surveyOptions = siteSurveys
+                      .map((s) => {
+                        const addr =
+                          typeof s.siteAddress === 'object' && s.siteAddress !== null
+                            ? [s.siteAddress.city, s.siteAddress.subcity, s.siteAddress.specificLocation].filter(Boolean).join(', ')
+                            : s.siteAddress || s.siteLocation || s.location || s.address || '';
+                        const client =
+                          s.leadId?.companyName ||
+                          s.leadId?.contactName ||
+                          s.clientId?.companyName ||
+                          s.clientName ||
+                          s.leadName ||
+                          '';
+                        const surveyName = s.surveyNumber || s.surveyTitle || s.title || '';
+                        const label = [client, surveyName, addr].filter(Boolean).join(' - ');
+                        return addr ? { value: addr, label: label || addr } : null;
+                      })
+                      .filter(Boolean);
+
+                    const otherLocs = Array.from(
+                      new Set(
+                        [
+                          ...jobOrders.map((j) => j.siteLocation || j.clientOrderId?.siteLocation || j.clientOrderId?.location),
+                          ...installations.map((i) => i.siteLocation || i.location),
+                          ...(form.siteLocation ? [form.siteLocation] : [])
+                        ]
+                          .map((loc) =>
+                            typeof loc === 'object' && loc !== null
+                              ? [loc.city, loc.subcity, loc.specificLocation].filter(Boolean).join(', ')
+                              : loc
+                          )
+                          .filter((loc) => loc && !surveyOptions.some((o) => o.value === loc))
+                      )
+                    ).map((loc) => ({ value: loc, label: loc }));
+
+                    return [...surveyOptions, ...otherLocs].map((opt, idx) => (
+                      <option key={`${opt.value}-${idx}`} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ));
+                  })()}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
