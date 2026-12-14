@@ -70,7 +70,7 @@ export default function JobOrderList() {
     setSelectedJob(job);
     setCostSummary(null);
     try {
-      const costRes = await machineService.getJobOrderCostSummary(job.id);
+      const costRes = await machineService.getJobOrderCostSummary(job._id || job.id);
       setCostSummary(costRes?.data || costRes);
     } catch {
       // Cost summary optional
@@ -82,9 +82,9 @@ export default function JobOrderList() {
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      (j.jobNumber || j.job_number || '').toLowerCase().includes(q) ||
-      (j.title || j.description || '').toLowerCase().includes(q) ||
-      String(j.id).includes(q);
+      (j.jobOrderNumber || j.jobNumber || j.job_number || '').toLowerCase().includes(q) ||
+      (j.projectTitle || j.title || j.description || '').toLowerCase().includes(q) ||
+      String(j._id || j.id).toLowerCase().includes(q);
     return matchesStatus && matchesSearch;
   });
 
@@ -173,25 +173,28 @@ export default function JobOrderList() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((job) => (
-                  <tr key={job.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50 transition-colors">
+                filtered.map((job) => {
+                  const jobId = job._id || job.id;
+                  const due = job.targetCompletionDate || job.dueDate || job.due_date;
+                  return (
+                  <tr key={jobId} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50 transition-colors">
                     <td className="py-3.5 px-4 font-semibold text-[#00ced1] font-mono">
-                      {job.jobNumber || job.job_number || `JO-${job.id}`}
+                      {job.jobOrderNumber || job.jobNumber || job.job_number || `JO-${jobId}`}
                     </td>
                     <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300 max-w-xs truncate">
-                      {job.title || job.description || (isAmharic ? 'የምርት ስራ' : 'Production Job')}
+                      {job.projectTitle || job.title || job.description || (isAmharic ? 'የምርት ስራ' : 'Production Job')}
                     </td>
                     <td className="py-3.5 px-4 capitalize text-slate-600 dark:text-slate-300">
                       {job.priority || 'normal'}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
-                      {job.dueDate || job.due_date ? new Date(job.dueDate || job.due_date).toLocaleDateString() : '—'}
+                      {due ? new Date(due).toLocaleDateString() : '—'}
                     </td>
                     <td className="py-3.5 px-4">
                       <select
                         value={job.status || 'pending'}
-                        disabled={updatingId === job.id}
-                        onChange={(e) => handleStatusChange(job.id, e.target.value)}
+                        disabled={updatingId === jobId}
+                        onChange={(e) => handleStatusChange(jobId, e.target.value)}
                         className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize border-0 cursor-pointer focus:ring-2 focus:ring-[#00ced1]/40 ${
                           STATUS_BADGE[job.status] || STATUS_BADGE.pending
                         }`}
@@ -213,7 +216,8 @@ export default function JobOrderList() {
                       </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
