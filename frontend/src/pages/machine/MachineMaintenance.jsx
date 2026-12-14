@@ -246,17 +246,31 @@ export default function MachineMaintenance() {
                     </td>
                   </tr>
                 ) : (
-                  schedules.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
+                  schedules.map((s) => {
+                    const due = s.nextDueDate || s.nextScheduledDate || s.dueDate;
+                    const machineName =
+                      s.machineId?.machineName ||
+                      s.machineId?.name ||
+                      s.machine?.name ||
+                      s.machineId?.machineCode ||
+                      (s.machineId ? `Machine #${s.machineId._id || s.machineId}` : '—');
+                    const freq = s.frequency
+                      ? s.frequency.replace(/_/g, ' ')
+                      : s.frequencyDays
+                        ? `Every ${s.frequencyDays} days`
+                        : '—';
+                    return (
+                    <tr key={s._id || s.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                       <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
-                        {s.machine?.name || `Machine #${s.machineId || s.machine_id}`}
+                        {machineName}
                       </td>
                       <td className="py-3.5 px-4 capitalize">{(s.maintenanceType || s.type || 'preventive').replace(/_/g, ' ')}</td>
-                      <td className="py-3.5 px-4">{s.frequencyDays ? `Every ${s.frequencyDays} days` : '—'}</td>
-                      <td className="py-3.5 px-4">{s.nextDueDate ? new Date(s.nextDueDate).toLocaleDateString() : '—'}</td>
-                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{s.description || '—'}</td>
+                      <td className="py-3.5 px-4 capitalize">{freq}</td>
+                      <td className="py-3.5 px-4">{due ? new Date(due).toLocaleDateString() : '—'}</td>
+                      <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{s.description || s.taskTitle || s.title || s.notes || '—'}</td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
