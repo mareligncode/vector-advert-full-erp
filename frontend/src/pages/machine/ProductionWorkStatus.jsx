@@ -6,7 +6,8 @@ import {
   Search,
   RefreshCw,
   AlertTriangle,
-  X
+  X,
+  Eye
 } from 'lucide-react';
 import machineService, { PRODUCTION_REQUEST_STATUSES } from '../../services/machineService';
 import { designService } from '../../services/designService';
@@ -30,6 +31,7 @@ export default function ProductionWorkStatus() {
   const [error, setError] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [selectedRequest, setSelectedRequest] = useState(null);
   const [showCreate, setShowCreate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [eligibleTasks, setEligibleTasks] = useState([]);
@@ -59,7 +61,7 @@ export default function ProductionWorkStatus() {
   const handleStatusChange = async (id, status) => {
     try {
       await machineService.updateProductionRequestStatus(id, status);
-      setRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+      setRequests((prev) => prev.map((r) => ((r._id || r.id) === id ? { ...r, status } : r)));
     } catch (err) {
       setError(err?.response?.data?.message || (isAmharic ? 'የምርት ሁኔታን ማዘመን አልተቻለም' : 'Failed to update production status'));
     }
@@ -123,9 +125,11 @@ export default function ProductionWorkStatus() {
     const q = search.trim().toLowerCase();
     const matchesSearch =
       !q ||
-      (r.title || r.requestNumber || '').toLowerCase().includes(q) ||
+      (r.productionRequestCode || '').toLowerCase().includes(q) ||
+      (r.jobOrderNumber || r.jobOrderId?.jobOrderNumber || '').toLowerCase().includes(q) ||
+      (r.requestTitle || r.title || r.requestNumber || '').toLowerCase().includes(q) ||
       (r.material || '').toLowerCase().includes(q) ||
-      String(r.id).includes(q);
+      String(r._id || r.id).toLowerCase().includes(q);
     return matchesStatus && matchesSearch;
   });
 
@@ -231,37 +235,56 @@ export default function ProductionWorkStatus() {
                 <th className="py-3.5 px-4">{isAmharic ? 'ብዛት' : 'Qty'}</th>
                 <th className="py-3.5 px-4">{isAmharic ? 'ቁሳቁስ' : 'Material'}</th>
                 <th className="py-3.5 px-4">{isAmharic ? 'የስራ ሁኔታ' : 'Work Status'}</th>
+                <th className="py-3.5 px-4 text-right">{isAmharic ? 'ድርጊት' : 'Action'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80 text-sm">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={7} className="py-10 text-center text-slate-500 dark:text-slate-400">
                     {isAmharic ? 'የምርት ጥያቄዎችን በመጫን ላይ...' : 'Loading production requests...'}
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500 dark:text-slate-400">
+                  <td colSpan={7} className="py-10 text-center text-slate-500 dark:text-slate-400">
                     {isAmharic ? 'ምንም የምርት ጥያቄ አልተገኘም።' : 'No production requests found.'}
                   </td>
                 </tr>
               ) : (
-                filtered.map((req) => (
-                  <tr key={req.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50 transition-colors">
-                    <td className="py-3.5 px-4 font-semibold text-[#00ced1] font-mono">#{req.id}</td>
+                filtered.map((req) => {
+                  const reqId = req._id || req.id;
+                  const dims = req.submittedDimensions?.finishedDimensions;
+                  const measurement =
+                    req.machineAssignments?.map((m) => m.measurement).filter(Boolean).join(', ') ||
+                    (dims?.widthCm && dims?.heightCm ? `${dims.widthCm} × ${dims.heightCm} cm` : null) ||
+                    (req.width && req.height ? `${req.width} × ${req.height} ${req.unit || 'cm'}` : null);
+                  const materials =
+                    req.machineAssignments?.map((m) => m.materials).filter(Boolean).join(', ') ||
+                    req.material;
+                  const qty = req.submittedDimensions?.quantityUnits || req.quantity || 1;
+                  return (
+                  <tr key={reqId} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50 transition-colors">
+                    <td className="py-3.5 px-4 font-semibold text-[#00ced1] font-mono">
+                      <div>{req.productionRequestCode || `#${reqId}`}</div>
+                      {(req.jobOrderNumber || req.jobOrderId?.jobOrderNumber) && (
+                        <div className="text-[11px] text-slate-400">
+                          {req.jobOrderNumber || req.jobOrderId?.jobOrderNumber}
+                        </div>
+                      )}
+                    </td>
                     <td className="py-3.5 px-4 text-slate-700 dark:text-slate-200">
-                      {req.title || req.requestNumber || (isAmharic ? 'የምርት ስራ' : 'Production Work')}
+                      {req.requestTitle || req.jobOrderId?.projectTitle || req.title || req.requestNumber || (isAmharic ? 'የምርት ስራ' : 'Production Work')}
                     </td>
                     <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">
-                      {req.width && req.height ? `${req.width} × ${req.height} ${req.unit || 'cm'}` : '—'}
+                      {measurement || '—'}
                     </td>
-                    <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">{req.quantity || 1}</td>
-                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{req.material || '—'}</td>
+                    <td className="py-3.5 px-4 text-slate-700 dark:text-slate-300">{qty}</td>
+                    <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400">{materials || '—'}</td>
                     <td className="py-3.5 px-4">
                       <select
                         value={req.status || 'pending'}
-                        onChange={(e) => handleStatusChange(req.id, e.target.value)}
+                        onChange={(e) => handleStatusChange(reqId, e.target.value)}
                         className={`px-2.5 py-1 rounded-full text-xs font-semibold capitalize border-0 cursor-pointer focus:ring-2 focus:ring-[#00ced1]/40 ${
                           STATUS_STYLE[req.status] || STATUS_STYLE.pending
                         }`}
@@ -273,13 +296,137 @@ export default function ProductionWorkStatus() {
                         ))}
                       </select>
                     </td>
+                    <td className="py-3.5 px-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRequest(req)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        {isAmharic ? 'ዝርዝር' : 'Details'}
+                      </button>
+                    </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {/* Details Modal */}
+      {selectedRequest && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/50 shrink-0">
+              <div>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  {selectedRequest.productionRequestCode || `#${selectedRequest._id || selectedRequest.id}`}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {selectedRequest.requestTitle || selectedRequest.jobOrderId?.projectTitle || selectedRequest.title || 'Production Request'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedRequest(null)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 overflow-y-auto space-y-5 text-xs">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
+                  <div className="text-[11px] text-slate-400 font-bold uppercase">Job Order</div>
+                  <div className="font-bold text-slate-900 dark:text-white mt-0.5">
+                    {selectedRequest.jobOrderNumber || selectedRequest.jobOrderId?.jobOrderNumber || '—'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
+                  <div className="text-[11px] text-slate-400 font-bold uppercase">Work Type</div>
+                  <div className="font-bold text-slate-900 dark:text-white mt-0.5 capitalize">
+                    {(selectedRequest.workType || 'new_production').replace(/_/g, ' ')}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
+                  <div className="text-[11px] text-slate-400 font-bold uppercase">Status</div>
+                  <div className="font-bold text-[#00ced1] mt-0.5 capitalize">
+                    {(selectedRequest.status || 'pending').replace(/_/g, ' ')}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
+                  <div className="text-[11px] text-slate-400 font-bold uppercase">Target Date</div>
+                  <div className="font-bold text-slate-900 dark:text-white mt-0.5">
+                    {selectedRequest.scheduledTargetDate
+                      ? new Date(selectedRequest.scheduledTargetDate).toLocaleDateString()
+                      : '—'}
+                  </div>
+                </div>
+              </div>
+
+              {Array.isArray(selectedRequest.machineAssignments) && selectedRequest.machineAssignments.length > 0 && (
+                <div className="space-y-3">
+                  <div className="text-[11px] font-bold uppercase text-slate-400">
+                    Machine Assignments ({selectedRequest.machineAssignments.length})
+                  </div>
+                  {selectedRequest.machineAssignments.map((m, idx) => (
+                    <div
+                      key={m.machineId || idx}
+                      className="p-4 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-800 space-y-2"
+                    >
+                      <div className="font-black text-slate-900 dark:text-white">
+                        {m.machineName || 'Machine'}
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-slate-600 dark:text-slate-300">
+                        <div><span className="text-slate-400">Measurement:</span> {m.measurement || '—'}</div>
+                        <div><span className="text-slate-400">Coloring:</span> {m.coloring || '—'}</div>
+                        <div><span className="text-slate-400">Materials:</span> {m.materials || '—'}</div>
+                      </div>
+                      {m.specification && (
+                        <div className="text-slate-600 dark:text-slate-300">
+                          <span className="text-slate-400">Specification:</span> {m.specification}
+                        </div>
+                      )}
+                      {m.assignedFileUrl && (
+                        <div>
+                          <a
+                            href={m.assignedFileUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[#00ced1] font-bold hover:underline"
+                          >
+                            View Assigned File
+                          </a>
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {Array.isArray(selectedRequest.finishingChecklist) && selectedRequest.finishingChecklist.length > 0 && (
+                <div>
+                  <div className="text-[11px] font-bold uppercase text-slate-400 mb-2">
+                    Finishing Checklist
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedRequest.finishingChecklist.map((item, idx) => (
+                      <span
+                        key={`${item}-${idx}`}
+                        className="px-2.5 py-1 rounded-lg bg-[#00ced1]/15 text-[#00ced1] font-bold"
+                      >
+                        {item}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Create Modal */}
       {showCreate && (
