@@ -109,6 +109,16 @@ const machineService = {
     return data;
   },
 
+  updateFinishingTask: async (requestId, taskNumber, payload) => {
+    const { data } = await api.patch(`/production-requests/${requestId}/finishing-tasks/${taskNumber}`, payload);
+    return data;
+  },
+
+  submitQcClearance: async (requestId, payload) => {
+    const { data } = await api.post(`/production-requests/${requestId}/qc-clearance`, payload);
+    return data;
+  },
+
   // ==========================================
   // 3. Production Machines
   // ==========================================

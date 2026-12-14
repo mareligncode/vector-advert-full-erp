@@ -537,9 +537,28 @@ export async function updateFinishingTaskStatus(requestId, taskIdentifier, statu
     throw error;
   }
 
-  const task = request.finishingTasks.find(
-    (t) => t.taskNumber === taskIdentifier || t._id.toString() === taskIdentifier
+  let task = request.finishingTasks.find(
+    (t) => t.taskNumber === taskIdentifier || t._id?.toString() === taskIdentifier
   );
+
+  if (!task && /^\d+$/.test(taskIdentifier)) {
+    const idx = Number(taskIdentifier);
+    if (request.finishingTasks[idx]) {
+      task = request.finishingTasks[idx];
+    } else if (Array.isArray(request.finishingChecklist) && request.finishingChecklist[idx] !== undefined) {
+      const nextStatus = statusData.status === 'pending' ? 'assigned' : (statusData.status || 'completed');
+      request.finishingTasks = request.finishingChecklist.map((item, i) => ({
+        taskNumber: String(i + 1),
+        operationType: (typeof item === 'object' && item?.operationType) || 'silicone_neon_insertion',
+        description: typeof item === 'string' ? item : item?.description || item?.taskName || `Task ${i + 1}`,
+        assignedCraftsman: user?.employeeId || undefined,
+        status: i === idx ? nextStatus : 'assigned',
+        completedAt: i === idx && nextStatus === 'completed' ? new Date() : undefined
+      }));
+      await request.save();
+      return request;
+    }
+  }
 
   if (!task) {
     const error = new Error(`Finishing task ${taskIdentifier} not found`);
