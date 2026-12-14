@@ -439,20 +439,27 @@ export default function MachineMaintenance() {
                     </td>
                   </tr>
                 ) : (
-                  repairs.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
+                  repairs.map((r) => {
+                    const machineName =
+                      r.machineId?.machineName ||
+                      r.machineId?.name ||
+                      r.machine?.name ||
+                      r.machineId?.machineCode ||
+                      (r.machineId ? `Machine #${r.machineId._id || r.machineId}` : '—');
+                    return (
+                    <tr key={r._id || r.id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                       <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">
-                        {r.machine?.name || `Machine #${r.machineId || r.machine_id}`}
+                        {machineName}
                       </td>
                       <td className="py-3.5 px-4 capitalize">{r.priority || 'high'}</td>
                       <td className="py-3.5 px-4 text-slate-500 dark:text-slate-400 max-w-xs truncate">
-                        {r.issueDescription || r.description || '—'}
+                        {r.breakdownSymptoms || r.issueDescription || r.description || '—'}
                       </td>
                       <td className="py-3.5 px-4 capitalize">{(r.status || 'open').replace(/_/g, ' ')}</td>
                       <td className="py-3.5 px-4 text-right">
                         {r.status !== 'completed' && r.status !== 'closed' && (
                           <button
-                            onClick={() => handleCertifyReturn(r.id)}
+                            onClick={() => handleCertifyReturn(r._id || r.id)}
                             className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20"
                           >
                             <CheckCircle2 className="w-3.5 h-3.5" />
@@ -461,7 +468,8 @@ export default function MachineMaintenance() {
                         )}
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
