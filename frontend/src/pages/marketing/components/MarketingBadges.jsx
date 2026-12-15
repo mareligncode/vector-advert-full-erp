@@ -1,5 +1,52 @@
 import React, { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, CheckCircle2, XCircle, RotateCcw, Send } from 'lucide-react';
+
+const AM_LABELS = {
+  draft: 'ረቂቅ',
+  not_requested: 'አልተጠየቀም',
+  requested: 'ተጠይቋል',
+  pending: 'በመጠባበቅ ላይ',
+  started: 'ተጀምሯል',
+  processing: 'በሂደት ላይ',
+  in_progress: 'በመከናወን ላይ',
+  submitted: 'ቀርቧል',
+  reviewed: 'ተገምግሟል',
+  approved: 'ጸድቋል',
+  completed: 'ተጠናቋል',
+  won: 'አሸንፏል',
+  collected: 'ተሰብስቧል',
+  returned: 'ተመልሷል',
+  rejected: 'ውድቅ ተደርጓል',
+  lost: 'ተሸንፏል',
+  cancelled: 'ተሰርዟል',
+  returned_for_revision: 'ለማስተካከያ ተመልሷል',
+  resubmitted: 'ድጋሚ ቀርቧል',
+  urgent: 'አስቸኳይ',
+  critical: 'እጅግ አስቸኳይ',
+  high: 'ከፍተኛ',
+  medium: 'መካከለኛ',
+  low: 'ዝቅተኛ',
+  poor: 'ደካማ',
+  fair: 'መካከለኛ',
+  good: 'ጥሩ',
+  very_good: 'በጣም ጥሩ',
+  excellent: 'እጅግ በጣም ጥሩ',
+  digital: 'ዲጂታል',
+  physical: 'አካላዊ',
+  daily: 'ዕለታዊ',
+  weekly: 'ሳምንታዊ',
+  monthly: 'ወርሃዊ',
+  quarterly: 'ሩብ ዓመት',
+  yearly: 'ዓመታዊ',
+  custom: 'ብጁ'
+};
+
+export const translateMarketingEnum = (value, lang) => {
+  if (!value) return '';
+  if (lang === 'am' && AM_LABELS[value]) return AM_LABELS[value];
+  return String(value).replace(/_/g, ' ');
+};
 
 const STATUS_STYLES = {
   draft: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',
@@ -33,14 +80,19 @@ const STATUS_STYLES = {
 };
 
 export function StatusBadge({ value }) {
+  const { i18n } = useTranslation();
   if (!value) return <span className="text-xs text-slate-400">—</span>;
   const cls =
     STATUS_STYLES[value] || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300';
+  const label =
+    i18n.language === 'am' && AM_LABELS[value]
+      ? AM_LABELS[value]
+      : String(value).replace(/_/g, ' ');
   return (
     <span
       className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold capitalize whitespace-nowrap ${cls}`}
     >
-      {String(value).replace(/_/g, ' ')}
+      {label}
     </span>
   );
 }
@@ -64,8 +116,13 @@ export const formatEmpName = (emp) => {
 };
 
 export function ApprovalHistoryList({ history = [] }) {
+  const { t } = useTranslation();
   if (!Array.isArray(history) || history.length === 0) {
-    return <p className="text-xs text-slate-400">No approval history recorded yet.</p>;
+    return (
+      <p className="text-xs text-slate-400">
+        {t('marketing.common.noApprovalHistory', 'No approval history recorded yet.')}
+      </p>
+    );
   }
   return (
     <div className="space-y-2">
@@ -112,34 +169,49 @@ export function DetailModal({ isOpen, onClose, title, children }) {
 export function ApprovalActionModal({
   isOpen,
   onClose,
-  title = 'Review & Approval',
+  title,
   canDecide = false,
+  kpis = null,
   onSubmit
 }) {
+  const { t } = useTranslation();
   const [action, setAction] = useState(canDecide ? 'approved' : 'requested');
   const [comment, setComment] = useState('');
+  const [ratings, setRatings] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
   const actions = canDecide
     ? [
-        { value: 'approved', label: 'Approve', icon: CheckCircle2, cls: 'text-emerald-600' },
-        { value: 'returned_for_revision', label: 'Return for Revision', icon: RotateCcw, cls: 'text-amber-600' },
-        { value: 'rejected', label: 'Reject', icon: XCircle, cls: 'text-rose-600' },
-        { value: 'requested', label: 'Request / Pending', icon: Send, cls: 'text-sky-600' }
+        { value: 'approved', label: t('marketing.common.approve', 'Approve'), icon: CheckCircle2, cls: 'text-emerald-600' },
+        { value: 'returned_for_revision', label: t('marketing.common.returnRevision', 'Return for Revision'), icon: RotateCcw, cls: 'text-amber-600' },
+        { value: 'rejected', label: t('marketing.common.reject', 'Reject'), icon: XCircle, cls: 'text-rose-600' },
+        { value: 'requested', label: t('marketing.common.requestPending', 'Request / Pending'), icon: Send, cls: 'text-sky-600' }
       ]
     : [
-        { value: 'requested', label: 'Submit Approval Request', icon: Send, cls: 'text-sky-600' },
-        { value: 'resubmitted', label: 'Resubmit After Revision', icon: RotateCcw, cls: 'text-amber-600' }
+        { value: 'requested', label: t('marketing.common.submitApproval', 'Submit Approval Request'), icon: Send, cls: 'text-sky-600' },
+        { value: 'resubmitted', label: t('marketing.common.resubmit', 'Resubmit After Revision'), icon: RotateCcw, cls: 'text-amber-600' }
       ];
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       setSubmitting(true);
-      await onSubmit({ action, comment });
+      const kpiRatings =
+        canDecide && Array.isArray(kpis)
+          ? kpis
+              .map((k, idx) => ({
+                index: idx,
+                kpiId: k._id,
+                performanceRating:
+                  ratings[idx] !== undefined ? Number(ratings[idx]) : k.performanceRating
+              }))
+              .filter((r) => r.performanceRating !== undefined && r.performanceRating !== '')
+          : undefined;
+      await onSubmit({ action, comment, kpiRatings });
       setComment('');
+      setRatings({});
       onClose();
     } finally {
       setSubmitting(false);
@@ -150,7 +222,9 @@ export function ApprovalActionModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
       <div className="w-full max-w-md bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">{title}</h3>
+          <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
+            {title || t('marketing.common.approvalWorkflow', 'Review & Approval')}
+          </h3>
           <button
             type="button"
             onClick={onClose}
@@ -163,7 +237,7 @@ export function ApprovalActionModal({
         <form onSubmit={handleSubmit} className="p-5 space-y-4">
           <div className="space-y-2">
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
-              Action
+              {t('marketing.common.actionLabel', 'Action')}
             </label>
             <div className="grid grid-cols-1 gap-2">
               {actions.map((item) => {
@@ -188,15 +262,40 @@ export function ApprovalActionModal({
             </div>
           </div>
 
+          {canDecide && Array.isArray(kpis) && kpis.length > 0 && (
+            <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-800">
+              <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                {t('marketing.plans.rating', 'KPI Rating (0–5)')}
+              </label>
+              {kpis.map((k, idx) => (
+                <div key={k._id || idx} className="flex items-center justify-between gap-2 text-xs">
+                  <span className="truncate text-slate-700 dark:text-slate-300 font-semibold">
+                    {k.name}
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    max="5"
+                    step="0.5"
+                    placeholder="0-5"
+                    value={ratings[idx] !== undefined ? ratings[idx] : (k.performanceRating ?? '')}
+                    onChange={(e) => setRatings((p) => ({ ...p, [idx]: e.target.value }))}
+                    className="w-20 px-2 py-1 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
-              Comment / Remark
+              {t('marketing.common.commentRemark', 'Comment / Remark')}
             </label>
             <textarea
               rows={3}
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="Optional decision comment..."
+              placeholder={t('marketing.common.decisionPlaceholder', 'Optional decision comment...')}
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
             />
           </div>
@@ -207,14 +306,16 @@ export function ApprovalActionModal({
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200"
             >
-              Cancel
+              {t('marketing.common.cancel', 'Cancel')}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="px-4 py-2 rounded-xl text-xs font-bold bg-[#00ced1] text-slate-950 hover:brightness-95 disabled:opacity-60 cursor-pointer"
             >
-              {submitting ? 'Submitting...' : 'Confirm'}
+              {submitting
+                ? t('marketing.common.submitting', 'Submitting...')
+                : t('marketing.common.confirm', 'Confirm')}
             </button>
           </div>
         </form>

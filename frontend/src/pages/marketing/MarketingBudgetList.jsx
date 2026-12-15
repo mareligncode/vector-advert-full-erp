@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Paperclip, MessageSquare, ShieldCheck, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -30,6 +31,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingBudgetList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -106,10 +108,10 @@ export default function MarketingBudgetList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Marketing Budget Requests
+            {t('marketing.nav.budgets', 'Marketing Budget Requests')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Itemized budget requests with automatic ETB subtotal, VAT, approval & Evidence
+            {t('marketing.budgets.subtitle', 'Itemized budget requests with automatic ETB subtotal, VAT, approval & Evidence')}
           </p>
         </div>
         <button
@@ -122,7 +124,7 @@ export default function MarketingBudgetList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Budget Request</span>
+          <span>{t('marketing.budgets.newBtn', 'New Budget Request')}</span>
         </button>
       </div>
 
@@ -133,7 +135,7 @@ export default function MarketingBudgetList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search budget number, code, or title..."
+            placeholder={t('marketing.budgets.searchPlaceholder', 'Search budget number, code, or title...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -144,28 +146,28 @@ export default function MarketingBudgetList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Budget #</th>
-                <th className="py-3 px-4">Title</th>
-                <th className="py-3 px-4">SubTotal</th>
-                <th className="py-3 px-4">Grand Total</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Approval</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Requested By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.budgets.budgetCol', 'Budget #')}</th>
+                <th className="py-3 px-4">{t('marketing.research.titleCol', 'Title')}</th>
+                <th className="py-3 px-4">{t('marketing.budgets.subTotalCol', 'SubTotal')}</th>
+                <th className="py-3 px-4">{t('marketing.budgets.grandTotalCol', 'Grand Total')}</th>
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.common.approval', 'Approval')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4">{t('marketing.common.requestedBy', 'Requested By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    Loading budget requests...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    No budget requests found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

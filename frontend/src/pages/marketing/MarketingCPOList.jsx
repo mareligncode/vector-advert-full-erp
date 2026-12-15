@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +20,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingCPOList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -72,10 +74,10 @@ export default function MarketingCPOList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Tender CPO Records
+            {t('marketing.nav.cpo', 'Tender CPO Records')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Track CPO instruments issued, submitted, and returned per tender
+            {t('marketing.cpo.subtitle', 'Track CPO instruments issued, submitted, and returned per tender')}
           </p>
         </div>
         <button
@@ -88,7 +90,7 @@ export default function MarketingCPOList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New CPO Record</span>
+          <span>{t('marketing.cpo.newBtn', 'New CPO Record')}</span>
         </button>
       </div>
 
@@ -99,7 +101,7 @@ export default function MarketingCPOList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search record number, CPO #, organization, or bank..."
+            placeholder={t('marketing.cpo.searchPlaceholder', 'Search record number, CPO #, organization, or bank...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -110,26 +112,26 @@ export default function MarketingCPOList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Record #</th>
-                <th className="py-3 px-4">Tender & Organization</th>
-                <th className="py-3 px-4">CPO # & Bank</th>
-                <th className="py-3 px-4">Amount (ETB)</th>
-                <th className="py-3 px-4">Submission</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.cpo.recordCol', 'Record #')}</th>
+                <th className="py-3 px-4">{t('marketing.cpo.tenderOrgCol', 'Tender & Organization')}</th>
+                <th className="py-3 px-4">{t('marketing.cpo.cpoBankCol', 'CPO # & Bank')}</th>
+                <th className="py-3 px-4">{t('marketing.cpo.amountCol', 'Amount (ETB)')}</th>
+                <th className="py-3 px-4">{t('marketing.cpo.submissionCol', 'Submission')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    Loading CPO records...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No CPO records found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

@@ -1,15 +1,17 @@
 import React, { useState, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import { X, MessageSquare, Send, Edit2, Check } from 'lucide-react';
 import { formatEmpName } from './MarketingBadges';
 
 export default function MarketingCommentsDrawer({
   isOpen,
   onClose,
-  title = 'Discussion & Comments',
+  title,
   comments = [],
   onAddComment,
   onEditComment
 }) {
+  const { t } = useTranslation();
   const [message, setMessage] = useState('');
   const [sending, setSending] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -64,7 +66,7 @@ export default function MarketingCommentsDrawer({
         <div className="flex-1 overflow-y-auto p-4 space-y-3">
           {comments.length === 0 ? (
             <div className="text-center py-12 text-xs text-slate-400">
-              No comments yet. Start the discussion below.
+              {t('marketing.common.noComments', 'No comments yet. Start the discussion below.')}
             </div>
           ) : (
             comments.map((c) => (
@@ -78,7 +80,9 @@ export default function MarketingCommentsDrawer({
                   </span>
                   <div className="flex items-center gap-2">
                     {c.isEdited && (
-                      <span className="text-[10px] text-slate-400 italic">(edited)</span>
+                      <span className="text-[10px] text-slate-400 italic">
+                        {t('marketing.common.edited', '(edited)')}
+                      </span>
                     )}
                     <span className="text-[10px] text-slate-400">
                       {c.sentAt ? new Date(c.sentAt).toLocaleString() : ''}
@@ -133,7 +137,7 @@ export default function MarketingCommentsDrawer({
             type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            placeholder="Write a comment..."
+            placeholder={t('marketing.common.commentPlaceholder', 'Write a comment...')}
             className="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
           />
           <button
@@ -142,7 +146,7 @@ export default function MarketingCommentsDrawer({
             className="px-3.5 py-2 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold flex items-center gap-1.5 hover:brightness-95 disabled:opacity-50 cursor-pointer"
           >
             <Send className="w-3.5 h-3.5" />
-            <span>Send</span>
+            <span>{t('marketing.common.send', 'Send')}</span>
           </button>
         </form>
       </div>

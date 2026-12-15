@@ -14,7 +14,10 @@ import {
   addChatCommentToDoc,
   editChatCommentOnDoc,
   applyApprovalAction,
-  syncMarketingEvidence
+  syncMarketingEvidence,
+  isMarketingLeadUser,
+  buildStaffOwnFilter,
+  assertStaffOwnership
 } from './marketingHelpers.js';
 
 const EMP_SELECT = 'employeeNumber name department jobTitle';
@@ -46,6 +49,10 @@ export const getMarketResearchList = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy', 'requestedBy']));
+    }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
     if (req.query.priority) filter.priority = req.query.priority;
@@ -86,7 +93,7 @@ export const getMarketResearchById = async (req, res) => {
       .populate('comments.sender', EMP_SELECT)
       .populate('evidenceId');
     if (!doc) return res.status(404).json({ success: false, message: 'Market research not found' });
-    await syncMarketingEvidence({ entityType: 'MarketResearch', doc, body: req.body, user: req.user });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch market research');
@@ -95,11 +102,13 @@ export const getMarketResearchById = async (req, res) => {
 
 export const updateMarketResearch = async (req, res) => {
   try {
+    const existing = await MarketResearch.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Market research not found' });
+    if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
     const doc = await MarketResearch.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) return res.status(404).json({ success: false, message: 'Market research not found' });
     await syncMarketingEvidence({ entityType: 'MarketResearch', doc, body: req.body, user: req.user });
     return res.json({ success: true, data: doc });
   } catch (err) {
@@ -194,6 +203,10 @@ export const getMarketingProposals = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy', 'requestedBy']));
+    }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
     if (req.query.priority) filter.priority = req.query.priority;
@@ -234,7 +247,7 @@ export const getMarketingProposalById = async (req, res) => {
       .populate('comments.sender', EMP_SELECT)
       .populate('evidenceId');
     if (!doc) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
-    await syncMarketingEvidence({ entityType: 'MarketingProposal', doc, body: req.body, user: req.user });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch marketing proposal');
@@ -243,11 +256,13 @@ export const getMarketingProposalById = async (req, res) => {
 
 export const updateMarketingProposal = async (req, res) => {
   try {
+    const existing = await MarketingProposal.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
+    if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
     const doc = await MarketingProposal.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
     await syncMarketingEvidence({ entityType: 'MarketingProposal', doc, body: req.body, user: req.user });
     return res.json({ success: true, data: doc });
   } catch (err) {
@@ -340,6 +355,10 @@ export const getKPITrackers = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+    }
     if (req.query.planID) filter.planID = req.query.planID;
     if (req.query.planType) filter.planType = req.query.planType;
     if (req.query.activityStatus) filter.activityStatus = req.query.activityStatus;
@@ -377,6 +396,7 @@ export const getKPITrackerById = async (req, res) => {
       .populate('createdBy', EMP_SELECT)
       .populate('planID', 'planNumber planType periodType');
     if (!doc) return res.status(404).json({ success: false, message: 'KPI tracker not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch KPI tracker');
@@ -387,6 +407,7 @@ export const updateKPITracker = async (req, res) => {
   try {
     const doc = await MarketingKPITracker.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'KPI tracker not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     Object.assign(doc, req.body);
     await doc.save();
     await syncMarketingEvidence({
@@ -443,6 +464,10 @@ export const getBudgetRequests = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['requestedBy']));
+    }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
     if (req.query.priority) filter.priority = req.query.priority;
@@ -484,6 +509,7 @@ export const getBudgetRequestById = async (req, res) => {
       .populate('comments.sender', EMP_SELECT)
       .populate('evidenceId');
     if (!doc) return res.status(404).json({ success: false, message: 'Budget request not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['requestedBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch budget request');
@@ -494,6 +520,7 @@ export const updateBudgetRequest = async (req, res) => {
   try {
     const doc = await MarketingBudgetRequest.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Budget request not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['requestedBy']))) return;
     Object.assign(doc, req.body);
     await doc.save();
     await syncMarketingEvidence({
@@ -584,6 +611,10 @@ export const getProductSnapshots = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+    }
     if (req.query.priority) filter.priority = req.query.priority;
 
     const searchFilter = buildSearchFilter(req.query.search, [
@@ -619,6 +650,7 @@ export const getProductSnapshotById = async (req, res) => {
       EMP_SELECT
     );
     if (!doc) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch product snapshot');
@@ -627,11 +659,13 @@ export const getProductSnapshotById = async (req, res) => {
 
 export const updateProductSnapshot = async (req, res) => {
   try {
+    const existing = await MarketingProductSnapshot.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
+    if (!(await assertStaffOwnership(existing, req, res, ['createdBy']))) return;
     const doc = await MarketingProductSnapshot.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update product snapshot');
@@ -673,6 +707,10 @@ export const getTenders = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy', 'requestedBy']));
+    }
     if (req.query.status) filter.status = req.query.status;
     if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
     if (req.query.purchaseApproved !== undefined) {
@@ -716,7 +754,7 @@ export const getTenderById = async (req, res) => {
       .populate('comments.sender', EMP_SELECT)
       .populate('evidenceId');
     if (!doc) return res.status(404).json({ success: false, message: 'Tender not found' });
-    await syncMarketingEvidence({ entityType: 'Tender', doc, body: req.body, user: req.user });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch tender');
@@ -725,11 +763,13 @@ export const getTenderById = async (req, res) => {
 
 export const updateTender = async (req, res) => {
   try {
+    const existing = await Tender.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Tender not found' });
+    if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
     const doc = await Tender.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) return res.status(404).json({ success: false, message: 'Tender not found' });
     await syncMarketingEvidence({ entityType: 'Tender', doc, body: req.body, user: req.user });
     return res.json({ success: true, data: doc });
   } catch (err) {
@@ -845,6 +885,10 @@ export const getTenderCPOs = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+    }
     if (req.query.tenderID) filter.tenderID = req.query.tenderID;
     if (req.query.status) filter.status = req.query.status;
 
@@ -883,6 +927,7 @@ export const getTenderCPOById = async (req, res) => {
       .populate('createdBy', EMP_SELECT)
       .populate('tenderID', 'tenderCode title tenderReferenceNumber status');
     if (!doc) return res.status(404).json({ success: false, message: 'CPO record not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch CPO record');
@@ -891,11 +936,13 @@ export const getTenderCPOById = async (req, res) => {
 
 export const updateTenderCPO = async (req, res) => {
   try {
+    const existing = await TenderCPORecord.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'CPO record not found' });
+    if (!(await assertStaffOwnership(existing, req, res, ['createdBy']))) return;
     const doc = await TenderCPORecord.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) return res.status(404).json({ success: false, message: 'CPO record not found' });
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update CPO record');

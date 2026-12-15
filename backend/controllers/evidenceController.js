@@ -1,6 +1,39 @@
 import mongoose from 'mongoose';
 import Evidence from '../models/Evidence.js';
-import { MANAGEMENT_ROLES } from '../constants/roles.js';
+import { MANAGEMENT_ROLES, ROLES } from '../constants/roles.js';
+
+const MARKETING_ENTITY_TYPES = new Set([
+  'MarketingPlan',
+  'MarketingActivity',
+  'MarketingActivityApprovalRequest',
+  'MarketingActivityReport',
+  'MarketResearch',
+  'MarketingProposal',
+  'MarketingBudgetRequest',
+  'Tender'
+]);
+
+const COO_REVIEWABLE_ENTITY_TYPES = new Set([
+  ...MARKETING_ENTITY_TYPES,
+  'Lead',
+  'Client',
+  'FollowUp',
+  'SiteSurvey',
+  'ClientOrder',
+  'Invoice',
+  'PaymentCollection',
+  'CustomerComplaint',
+  'CustomerFeedback',
+  'WarrantyClaim',
+  'DesignTask',
+  'DesignProof',
+  'JobOrder',
+  'ProductionRequest',
+  'ProductionWastage',
+  'MachineMaintenanceLog',
+  'MachineRepairOrder',
+  'SiteInstallation'
+]);
 import { deleteLocalFile, formatFileUrl } from '../utils/fileUtils.js';
 
 /**
@@ -244,6 +277,28 @@ export const reviewAttachment = async (req, res) => {
   try {
     const { entityType, entityId, attachmentId } = req.params;
     const { status, rejectionReason } = req.body;
+
+    const userRoles = Array.isArray(req.user?.roles) ? req.user.roles : [];
+    const isTopManagement = userRoles.some((r) => MANAGEMENT_ROLES.includes(r));
+    const isOnlyCao = userRoles.includes(ROLES.CAO) && !userRoles.some((r) => [ROLES.CEO, ROLES.SUPER_ADMIN].includes(r));
+
+    if (isOnlyCao && MARKETING_ENTITY_TYPES.has(entityType)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: CAO cannot review Marketing attachments'
+      });
+    }
+
+    if (!isTopManagement) {
+      const canCooReview = userRoles.includes(ROLES.COO) && COO_REVIEWABLE_ENTITY_TYPES.has(entityType);
+      const canMktHeadReview = userRoles.includes(ROLES.MARKETING_HEAD) && MARKETING_ENTITY_TYPES.has(entityType);
+      if (!canCooReview && !canMktHeadReview) {
+        return res.status(403).json({
+          success: false,
+          message: `Forbidden: your role cannot review attachments for ${entityType}`
+        });
+      }
+    }
 
     if (!['verified', 'rejected', 'pending'].includes(status)) {
       return res.status(400).json({

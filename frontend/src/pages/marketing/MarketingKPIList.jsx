@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingKPIList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -73,10 +75,10 @@ export default function MarketingKPIList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Marketing KPI Tracker
+            {t('marketing.nav.kpi', 'Marketing KPI Tracker')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Track planned vs actual metrics with automatic variance calculation
+            {t('marketing.kpi.subtitle', 'Track planned vs actual metrics with automatic variance calculation')}
           </p>
         </div>
         <button
@@ -89,7 +91,7 @@ export default function MarketingKPIList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>Record KPI</span>
+          <span>{t('marketing.kpi.newBtn', 'Record KPI')}</span>
         </button>
       </div>
 
@@ -100,7 +102,7 @@ export default function MarketingKPIList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tracker number, main task, or notes..."
+            placeholder={t('marketing.kpi.searchPlaceholder', 'Search tracker number, main task, or notes...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -111,28 +113,28 @@ export default function MarketingKPIList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Tracker #</th>
-                <th className="py-3 px-4">Plan / Period</th>
-                <th className="py-3 px-4">Main Task</th>
-                <th className="py-3 px-4">Planned</th>
-                <th className="py-3 px-4">Actual</th>
-                <th className="py-3 px-4">Variance</th>
-                <th className="py-3 px-4">Rating</th>
-                <th className="py-3 px-4">Recorded By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.kpi.trackerCol', 'Tracker #')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.planPeriodCol', 'Plan / Period')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.mainTaskCol', 'Main Task')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.plannedCol', 'Planned')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.actualCol', 'Actual')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.varianceCol', 'Variance')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.ratingCol', 'Rating')}</th>
+                <th className="py-3 px-4">{t('marketing.kpi.recordedByCol', 'Recorded By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    Loading KPIs...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    No KPI records found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

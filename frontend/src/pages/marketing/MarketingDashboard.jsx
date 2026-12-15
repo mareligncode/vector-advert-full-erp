@@ -45,7 +45,10 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.plans', 'Marketing Plans'),
       value: stats?.plans?.total ?? 0,
-      sub: `${stats?.plans?.approved ?? 0} approved • ${stats?.plans?.pendingApproval ?? 0} pending`,
+      sub: t('marketing.cards.plansSub', {
+        approved: stats?.plans?.approved ?? 0,
+        pending: stats?.plans?.pendingApproval ?? 0
+      }),
       to: '/marketing/plans',
       icon: FileSpreadsheet,
       color: 'text-cyan-500 bg-cyan-500/10'
@@ -53,7 +56,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.activities', 'Activities'),
       value: stats?.activities?.total ?? 0,
-      sub: `${stats?.activities?.active ?? 0} active`,
+      sub: t('marketing.cards.activitiesSub', { active: stats?.activities?.active ?? 0 }),
       to: '/marketing/activities',
       icon: Activity,
       color: 'text-blue-500 bg-blue-500/10'
@@ -61,7 +64,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.approvals', 'Approval Requests'),
       value: stats?.activityApprovals?.pending ?? 0,
-      sub: 'Pending Marketing Head review',
+      sub: t('marketing.cards.approvalsSub', 'Pending Marketing Head review'),
       to: '/marketing/approvals',
       icon: CheckSquare,
       color: 'text-amber-500 bg-amber-500/10'
@@ -69,7 +72,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.reports', 'Activity Reports'),
       value: stats?.reports?.total ?? 0,
-      sub: 'Submitted & reviewed reports',
+      sub: t('marketing.cards.reportsSub', 'Submitted & reviewed reports'),
       to: '/marketing/reports',
       icon: ClipboardCheck,
       color: 'text-emerald-500 bg-emerald-500/10'
@@ -77,7 +80,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.research', 'Market Research'),
       value: stats?.research?.total ?? 0,
-      sub: 'Field & competitor studies',
+      sub: t('marketing.cards.researchSub', 'Field & competitor studies'),
       to: '/marketing/research',
       icon: Search,
       color: 'text-violet-500 bg-violet-500/10'
@@ -85,7 +88,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.proposals', 'Proposals'),
       value: stats?.proposals?.total ?? 0,
-      sub: 'Campaign & sponsorship proposals',
+      sub: t('marketing.cards.proposalsSub', 'Campaign & sponsorship proposals'),
       to: '/marketing/proposals',
       icon: Lightbulb,
       color: 'text-pink-500 bg-pink-500/10'
@@ -93,7 +96,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.kpi', 'KPI Tracker'),
       value: stats?.kpiTrackers?.total ?? 0,
-      sub: 'Planned vs actual variance',
+      sub: t('marketing.cards.kpiSub', 'Planned vs actual variance'),
       to: '/marketing/kpi',
       icon: Target,
       color: 'text-teal-500 bg-teal-500/10'
@@ -101,7 +104,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.budgets', 'Budget Requests'),
       value: stats?.budgetRequests?.total ?? 0,
-      sub: `${stats?.budgetRequests?.pendingApproval ?? 0} pending approval`,
+      sub: t('marketing.cards.budgetsSub', { pending: stats?.budgetRequests?.pendingApproval ?? 0 }),
       to: '/marketing/budgets',
       icon: Wallet,
       color: 'text-orange-500 bg-orange-500/10'
@@ -109,7 +112,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.products', 'Product Snapshots'),
       value: stats?.productSnapshots?.total ?? 0,
-      sub: 'Stock & VAT pricing snapshots',
+      sub: t('marketing.cards.productsSub', 'Stock & VAT pricing snapshots'),
       to: '/marketing/products',
       icon: Package,
       color: 'text-indigo-500 bg-indigo-500/10'
@@ -117,7 +120,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.tenders', 'Tenders'),
       value: stats?.tenders?.total ?? 0,
-      sub: `${stats?.tenders?.won ?? 0} won`,
+      sub: t('marketing.cards.tendersSub', { won: stats?.tenders?.won ?? 0 }),
       to: '/marketing/tenders',
       icon: Gavel,
       color: 'text-rose-500 bg-rose-500/10'
@@ -125,7 +128,7 @@ export default function MarketingDashboard() {
     {
       title: t('marketing.nav.cpo', 'CPO Records'),
       value: stats?.cpoRecords?.total ?? 0,
-      sub: 'Bank CPO tracking',
+      sub: t('marketing.cards.cpoSub', 'Bank CPO tracking'),
       to: '/marketing/cpo',
       icon: Landmark,
       color: 'text-sky-500 bg-sky-500/10'

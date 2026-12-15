@@ -10,7 +10,7 @@ import {
 } from '../controllers/evidenceController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { upload, setUploadCategory } from '../middleware/uploadMiddleware.js';
-import { MANAGEMENT_ROLES } from '../constants/roles.js';
+import { MANAGEMENT_ROLES, ROLES } from '../constants/roles.js';
 
 const router = express.Router();
 
@@ -50,7 +50,7 @@ router.post(
  */
 router.patch(
   '/:entityType/:entityId/attachments/:attachmentId/review',
-  authorizeRoles(...MANAGEMENT_ROLES),
+  authorizeRoles(...MANAGEMENT_ROLES, ROLES.COO, ROLES.MARKETING_HEAD),
   reviewAttachment
 );
 

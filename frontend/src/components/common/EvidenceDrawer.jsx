@@ -41,23 +41,48 @@ export default function EvidenceDrawer({
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  // Authorized roles for reviewing and verifying attachments
-  const canVerify = user?.roles?.some((r) =>
-    [
-      'superadmin',
-      'ceo',
-      'cao',
-      'coo',
-      'hrmanager',
-      'hrofficer',
-      'departmenthead',
-      'manager',
-      'storekeeper',
-      'purchasing',
-      'finance',
-      'marketinghead'
-    ].includes(r)
-  );
+  const MARKETING_TYPES = [
+    'MarketingPlan',
+    'MarketingActivity',
+    'MarketingActivityApprovalRequest',
+    'MarketingActivityReport',
+    'MarketResearch',
+    'MarketingProposal',
+    'MarketingBudgetRequest',
+    'Tender'
+  ];
+  const COO_TYPES = [
+    ...MARKETING_TYPES,
+    'Lead',
+    'Client',
+    'FollowUp',
+    'SiteSurvey',
+    'ClientOrder',
+    'Invoice',
+    'PaymentCollection',
+    'CustomerComplaint',
+    'CustomerFeedback',
+    'WarrantyClaim',
+    'DesignTask',
+    'DesignProof',
+    'JobOrder',
+    'ProductionRequest',
+    'ProductionWastage',
+    'MachineMaintenanceLog',
+    'MachineRepairOrder',
+    'SiteInstallation'
+  ];
+
+  // Authorized roles for reviewing and verifying attachments (scoped by module)
+  const canVerify = user?.roles?.some((r) => {
+    if (['superadmin', 'ceo', 'hrmanager', 'hrofficer', 'departmenthead', 'manager', 'storekeeper', 'purchasing', 'finance'].includes(r)) {
+      return true;
+    }
+    if (r === 'cao') return !MARKETING_TYPES.includes(entityType);
+    if (r === 'coo') return COO_TYPES.includes(entityType);
+    if (r === 'marketinghead') return MARKETING_TYPES.includes(entityType);
+    return false;
+  });
 
   const fetchEvidence = async () => {
     if (!entityType || !entityId) return;

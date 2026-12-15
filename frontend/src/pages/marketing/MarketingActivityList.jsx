@@ -38,6 +38,7 @@ export default function MarketingActivityList() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [error, setError] = useState('');
   const [detailTarget, setDetailTarget] = useState(null);
   const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [commentTarget, setCommentTarget] = useState(null);
@@ -116,7 +117,7 @@ export default function MarketingActivityList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Activity</span>
+          <span>{t('marketing.activities.newBtn', 'New Activity')}</span>
         </button>
       </div>
 
@@ -127,7 +128,7 @@ export default function MarketingActivityList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search activity number, task ref, or detail..."
+            placeholder={t('marketing.activities.searchPlaceholder', 'Search activity number, task ref, or detail...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -136,38 +137,47 @@ export default function MarketingActivityList() {
           onChange={(e) => setChannelFilter(e.target.value)}
           className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
         >
-          <option value="">All Channels</option>
-          <option value="digital">Digital</option>
-          <option value="physical">Physical</option>
+          <option value="">{t('marketing.common.allChannels', 'All Channels')}</option>
+          <option value="digital">{t('marketing.common.digital', 'Digital')}</option>
+          <option value="physical">{t('marketing.common.physical', 'Physical')}</option>
         </select>
       </div>
+
+      {error && (
+        <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-xs text-rose-600 dark:text-rose-300 flex items-center justify-between gap-2">
+          <span>{error}</span>
+          <button type="button" onClick={() => setError('')} className="font-bold cursor-pointer">
+            ×
+          </button>
+        </div>
+      )}
 
       <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Activity #</th>
-                <th className="py-3 px-4">Plan / Channel</th>
-                <th className="py-3 px-4">Task Detail</th>
-                <th className="py-3 px-4">Assigned To</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Dates</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.activities.activityCol', 'Activity #')}</th>
+                <th className="py-3 px-4">{t('marketing.activities.planChannelCol', 'Plan / Channel')}</th>
+                <th className="py-3 px-4">{t('marketing.activities.taskDetailCol', 'Task Detail')}</th>
+                <th className="py-3 px-4">{t('marketing.activities.assignedToCol', 'Assigned To')}</th>
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4">{t('marketing.common.dates', 'Dates')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    Loading activities...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No activities found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (
@@ -199,22 +209,31 @@ export default function MarketingActivityList() {
                       <StatusBadge value={item.priority} />
                     </td>
                     <td className="py-3 px-4">
-                      <select
-                        value={item.status}
-                        onChange={async (e) => {
-                          await marketingService.activities.updateStatus(item._id, e.target.value);
-                          fetchItems();
-                        }}
-                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
-                      >
-                        {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
-                          (s) => (
-                            <option key={s} value={s}>
-                              {s.replace(/_/g, ' ')}
-                            </option>
-                          )
-                        )}
-                      </select>
+                      {isLead ? (
+                        <select
+                          value={item.status}
+                          onChange={async (e) => {
+                            try {
+                              setError('');
+                              await marketingService.activities.updateStatus(item._id, e.target.value);
+                              fetchItems();
+                            } catch (err) {
+                              setError(err.response?.data?.message || 'Failed to update activity status');
+                            }
+                          }}
+                          className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 text-[11px] font-bold"
+                        >
+                          {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
+                            (s) => (
+                              <option key={s} value={s}>
+                                {s.replace(/_/g, ' ')}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      ) : (
+                        <StatusBadge value={item.status} />
+                      )}
                     </td>
                     <td className="py-3 px-4 text-slate-500">
                       {formatDate(item.startDate)} – {formatDate(item.endDate)}
@@ -381,19 +400,21 @@ export default function MarketingActivityList() {
                     </option>
                   ))}
                 </select>
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="brand-input"
-                >
-                  {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
-                    (s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    )
-                  )}
-                </select>
+                {isLead && (
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
+                      (s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      )
+                    )}
+                  </select>
+                )}
                 <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300">
                   <input
                     type="checkbox"
@@ -463,13 +484,13 @@ export default function MarketingActivityList() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
                 >
-                  Cancel
+                  {t('marketing.common.cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   className="px-4 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-bold cursor-pointer"
                 >
-                  Save
+                  {t('marketing.common.save', 'Save')}
                 </button>
               </div>
             </form>

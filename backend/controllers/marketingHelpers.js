@@ -1,7 +1,43 @@
 import mongoose from 'mongoose';
 import Employee from '../models/Employee.js';
 import Evidence from '../models/Evidence.js';
+import { ROLES } from '../constants/roles.js';
 import { MARKETING_APPROVAL_ACTION_ENUM } from '../models/marketing/sharedSubschemas.js';
+
+const LEAD_ROLE_SET = new Set([ROLES.SUPER_ADMIN, ROLES.CEO, ROLES.COO, ROLES.MARKETING_HEAD]);
+
+export const isMarketingLeadUser = (user) =>
+  Array.isArray(user?.roles) && user.roles.some((r) => LEAD_ROLE_SET.has(r));
+
+export const isDocOwnedByEmployee = (doc, employeeId, fields = ['createdBy', 'requestedBy']) => {
+  if (!doc || !employeeId) return false;
+  const target = String(employeeId);
+  return fields.some((f) => {
+    const val = doc[f];
+    if (!val) return false;
+    if (Array.isArray(val)) return val.some((item) => String(item?._id || item) === target);
+    return String(val?._id || val) === target;
+  });
+};
+
+export const buildStaffOwnFilter = (employeeId, fields = ['createdBy', 'requestedBy']) => {
+  if (!employeeId) return { _id: null };
+  if (fields.length === 1) return { [fields[0]]: employeeId };
+  return { $or: fields.map((f) => ({ [f]: employeeId })) };
+};
+
+export const assertStaffOwnership = async (doc, req, res, fields = ['createdBy', 'requestedBy']) => {
+  if (isMarketingLeadUser(req.user)) return true;
+  const empId = await resolveEmployeeId(req.user);
+  if (!isDocOwnedByEmployee(doc, empId, fields)) {
+    res.status(403).json({
+      success: false,
+      message: 'Forbidden: you can only access your own records'
+    });
+    return false;
+  }
+  return true;
+};
 
 export const resolveEmployeeId = async (user) => {
   if (!user?._id) return null;

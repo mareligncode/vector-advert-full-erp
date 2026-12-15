@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Plus,
   Search,
@@ -8,7 +9,9 @@ import {
   Trash2,
   Edit2,
   Eye,
-  X
+  X,
+  ChevronDown,
+  ChevronRight
 } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -24,7 +27,8 @@ import {
   DetailModal,
   formatDate,
   formatBirr,
-  formatEmpName
+  formatEmpName,
+  translateMarketingEnum
 } from './components/MarketingBadges';
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
@@ -77,6 +81,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingPlanList() {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
   const canApprovePlan = hasAnyRole(user, MARKETING_EXECUTIVE_APPROVERS);
@@ -96,6 +101,11 @@ export default function MarketingPlanList() {
   const [approvalTarget, setApprovalTarget] = useState(null);
   const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [commentTarget, setCommentTarget] = useState(null);
+  const [openAccordions, setOpenAccordions] = useState({ 'g-0': true, 't-0-0': true, 's-0-0': true });
+
+  const toggleAccordion = (key) => {
+    setOpenAccordions((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
 
   const fetchPlans = useCallback(async () => {
     try {
@@ -293,9 +303,11 @@ export default function MarketingPlanList() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">Marketing Plans</h1>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            {t('marketing.nav.plans', 'Marketing Plans')}
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Physical & digital plans with goals, tasks, subtasks, KPIs, COO approval & Evidence
+            {t('marketing.plans.subtitle', 'Physical & digital plans with goals, tasks, subtasks, KPIs, COO approval & Evidence')}
           </p>
         </div>
         {isLead && (
@@ -305,7 +317,7 @@ export default function MarketingPlanList() {
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
-            <span>New Marketing Plan</span>
+            <span>{t('marketing.plans.newBtn', 'New Marketing Plan')}</span>
           </button>
         )}
       </div>
@@ -317,7 +329,7 @@ export default function MarketingPlanList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search plan number, planID, or remark..."
+            placeholder={t('marketing.plans.searchPlaceholder', 'Search plan number, planID, or remark...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -326,9 +338,9 @@ export default function MarketingPlanList() {
           onChange={(e) => setPlanTypeFilter(e.target.value)}
           className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
         >
-          <option value="">All Channels</option>
-          <option value="digital">Digital</option>
-          <option value="physical">Physical</option>
+          <option value="">{t('marketing.common.allChannels', 'All Channels')}</option>
+          <option value="digital">{t('marketing.common.digital', 'Digital')}</option>
+          <option value="physical">{t('marketing.common.physical', 'Physical')}</option>
         </select>
       </div>
 
@@ -343,28 +355,28 @@ export default function MarketingPlanList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Plan #</th>
-                <th className="py-3 px-4">Type / Period</th>
-                <th className="py-3 px-4">Goals & KPIs</th>
-                <th className="py-3 px-4">Budget</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Approval</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Created By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.plans.planCol', 'Plan #')}</th>
+                <th className="py-3 px-4">{t('marketing.plans.typePeriodCol', 'Type / Period')}</th>
+                <th className="py-3 px-4">{t('marketing.plans.goalsKpisCol', 'Goals & KPIs')}</th>
+                <th className="py-3 px-4">{t('marketing.plans.budgetCol', 'Budget')}</th>
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.common.approval', 'Approval')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4">{t('marketing.common.createdBy', 'Created By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    Loading plans...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : plans.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-8 text-center text-slate-400">
-                    No marketing plans found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (
@@ -382,11 +394,31 @@ export default function MarketingPlanList() {
                         {formatDate(p.startDate)} – {formatDate(p.endDate)}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-[200px]">
+                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-[240px]">
                       <div className="truncate font-semibold">{p.goal?.[0]?.title || '—'}</div>
                       <div className="text-[10px] text-slate-400">
                         {p.goal?.length || 0} goals • {p.kpi?.length || 0} KPIs
                       </div>
+                      {Array.isArray(p.kpi) && p.kpi.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {p.kpi.slice(0, 3).map((k, idx) => (
+                            <span
+                              key={idx}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#00ced1]/15 text-[#008b8e] dark:text-[#00ced1] text-[10px] font-bold"
+                            >
+                              <span>
+                                {k.name}
+                                {k.targetNumber ? `: ${k.targetNumber}` : ''}
+                              </span>
+                              {Number(k.performanceRating) > 0 && (
+                                <span className="px-1 rounded bg-amber-400/20 text-amber-600 dark:text-amber-300">
+                                  ★ {k.performanceRating}/5
+                                </span>
+                              )}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
                       {formatBirr(p.budget)}
@@ -408,59 +440,61 @@ export default function MarketingPlanList() {
                         <button
                           type="button"
                           onClick={() => openDetail(p)}
-                          title="View Details"
+                          title={t('marketing.common.viewDetails', 'View Details')}
                           className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                         >
                           <Eye className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setApprovalTarget(p)}
-                          title="Approval Workflow"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 cursor-pointer"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setEvidenceTarget(p)}
-                          title="Evidence (Attachments & Notes)"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#00ced1] cursor-pointer"
-                        >
-                          <Paperclip className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => openComments(p)}
-                          title="Comments"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-500 cursor-pointer"
-                        >
-                          <MessageSquare className="w-4 h-4" />
                         </button>
                         {isLead && (
                           <>
                             <button
                               type="button"
+                              onClick={() => setApprovalTarget(p)}
+                              title={t('marketing.common.approvalWorkflow', 'Approval Workflow')}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 cursor-pointer"
+                            >
+                              <ShieldCheck className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEvidenceTarget(p)}
+                              title={t('marketing.common.evidence', 'Evidence (Attachments & Notes)')}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                            >
+                              <Paperclip className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openComments(p)}
+                              title={t('marketing.common.comments', 'Comments')}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-blue-500 cursor-pointer"
+                            >
+                              <MessageSquare className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => openEdit(p)}
-                              title="Edit"
+                              title={t('marketing.common.edit', 'Edit')}
                               className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 cursor-pointer"
                             >
                               <Edit2 className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={async () => {
-                                if (window.confirm('Delete this marketing plan?')) {
-                                  await marketingService.plans.remove(p._id);
-                                  fetchPlans();
-                                }
-                              }}
-                              title="Delete"
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 cursor-pointer"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </>
+                        )}
+                        {canApprovePlan && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              if (window.confirm(t('marketing.plans.deleteConfirm', 'Delete this marketing plan?'))) {
+                                await marketingService.plans.remove(p._id);
+                                fetchPlans();
+                              }
+                            }}
+                            title="Delete"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-500 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         )}
                       </div>
                     </td>
@@ -478,7 +512,9 @@ export default function MarketingPlanList() {
           <div className="w-full max-w-4xl max-h-[92vh] overflow-y-auto bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl">
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-[#0e1626] z-10">
               <h3 className="text-sm font-extrabold text-slate-900 dark:text-white">
-                {editingPlan ? `Edit ${editingPlan.planNumber}` : 'Create Marketing Plan'}
+                {editingPlan
+                  ? t('marketing.plans.editTitle', { number: editingPlan.planNumber })
+                  : t('marketing.plans.createTitle', 'Create Marketing Plan')}
               </h3>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400">
                 <X className="w-4 h-4" />
@@ -489,11 +525,11 @@ export default function MarketingPlanList() {
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Plan ID (Optional)
+                    {t('marketing.plans.planIdLabel', 'Plan ID (Optional)')}
                   </label>
                   <input
                     type="text"
-                    placeholder="Auto-generated if blank"
+                    placeholder={t('marketing.plans.planIdLabel', 'Plan ID (Optional)')}
                     value={form.planID}
                     onChange={(e) => setForm({ ...form, planID: e.target.value })}
                     className="brand-input"
@@ -501,20 +537,20 @@ export default function MarketingPlanList() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Plan Type
+                    {t('marketing.plans.planTypeLabel', 'Plan Type')}
                   </label>
                   <select
                     value={form.planType}
                     onChange={(e) => setForm({ ...form, planType: e.target.value })}
                     className="brand-input"
                   >
-                    <option value="digital">Digital</option>
-                    <option value="physical">Physical</option>
+                    <option value="digital">{t('marketing.common.digital', 'Digital')}</option>
+                    <option value="physical">{t('marketing.common.physical', 'Physical')}</option>
                   </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Period Type
+                    {t('marketing.plans.periodTypeLabel', 'Period Type')}
                   </label>
                   <select
                     value={form.periodType}
@@ -523,35 +559,41 @@ export default function MarketingPlanList() {
                   >
                     {['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'].map((pt) => (
                       <option key={pt} value={pt}>
-                        {pt}
+                        {translateMarketingEnum(pt, i18n.language)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Status
+                    {t('marketing.common.status', 'Status')}
                   </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="brand-input"
-                  >
-                    {['draft', 'pending', 'started', 'in_progress', 'completed', 'cancelled'].map(
-                      (s) => (
-                        <option key={s} value={s}>
-                          {s.replace(/_/g, ' ')}
-                        </option>
-                      )
-                    )}
-                  </select>
+                  {canApprovePlan ? (
+                    <select
+                      value={form.status}
+                      onChange={(e) => setForm({ ...form, status: e.target.value })}
+                      className="brand-input"
+                    >
+                      {['draft', 'pending', 'started', 'in_progress', 'completed', 'cancelled'].map(
+                        (s) => (
+                          <option key={s} value={s}>
+                            {translateMarketingEnum(s, i18n.language)}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  ) : (
+                    <div className="brand-input bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 cursor-not-allowed">
+                      {translateMarketingEnum(editingPlan ? form.status : 'draft', i18n.language)}
+                    </div>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Priority
+                    {t('marketing.common.priority', 'Priority')}
                   </label>
                   <select
                     value={form.priority}
@@ -560,14 +602,14 @@ export default function MarketingPlanList() {
                   >
                     {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
                       <option key={pr} value={pr}>
-                        {pr}
+                        {translateMarketingEnum(pr, i18n.language)}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Start Date
+                    {t('marketing.plans.startDate', 'Start Date')}
                   </label>
                   <input
                     type="date"
@@ -578,7 +620,7 @@ export default function MarketingPlanList() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    End Date
+                    {t('marketing.plans.endDate', 'End Date')}
                   </label>
                   <input
                     type="date"
@@ -589,7 +631,7 @@ export default function MarketingPlanList() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Budget (ETB)
+                    {t('marketing.plans.budgetEtb', 'Budget (ETB)')}
                   </label>
                   <input
                     type="number"
@@ -605,7 +647,7 @@ export default function MarketingPlanList() {
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238] space-y-3 border border-slate-200/70 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-800 dark:text-slate-200">
-                    Goals, Main Tasks & Subtasks
+                    {t('marketing.plans.goalsSection', 'Goals, Main Tasks & Subtasks')}
                   </span>
                   <button
                     type="button"
@@ -614,43 +656,69 @@ export default function MarketingPlanList() {
                     }
                     className="text-[#00ced1] font-bold hover:underline cursor-pointer"
                   >
-                    + Add Goal
+                    {t('marketing.plans.addGoal', '+ Add Goal')}
                   </button>
                 </div>
 
-                {form.goal.map((g, gi) => (
+                {form.goal.map((g, gi) => {
+                  const goalOpen = openAccordions[`g-${gi}`] ?? gi === 0;
+                  return (
                   <div
                     key={gi}
-                    className="p-3 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 space-y-2.5"
+                    className="rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 overflow-hidden"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-[#00ced1]">Goal #{gi + 1}</span>
+                    <div
+                      onClick={() => toggleAccordion(`g-${gi}`)}
+                      className="flex items-center justify-between gap-2 px-3.5 py-2.5 bg-slate-50/80 dark:bg-[#152238]/70 cursor-pointer select-none hover:bg-slate-100/80 dark:hover:bg-[#152238]"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {goalOpen ? (
+                          <ChevronDown className="w-4 h-4 text-[#00ced1] shrink-0" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        <span className="font-bold text-[#00ced1] shrink-0">
+                          {t('marketing.plans.goalLabel', { num: gi + 1 })}
+                        </span>
+                        {g.title && (
+                          <span className="text-slate-700 dark:text-slate-200 font-semibold truncate">
+                            — {g.title}
+                          </span>
+                        )}
+                        <span className="px-1.5 py-0.5 rounded bg-slate-200/70 dark:bg-slate-800 text-[10px] text-slate-600 dark:text-slate-300 shrink-0">
+                          {(g.mainTasks || []).length} {t('marketing.plans.mainTasks', 'Tasks')}
+                        </span>
+                      </div>
                       {form.goal.length > 1 && (
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={(e) => {
+                            e.stopPropagation();
                             setForm((p) => ({
                               ...p,
                               goal: p.goal.filter((_, idx) => idx !== gi)
-                            }))
-                          }
-                          className="text-rose-500 text-[11px] font-bold cursor-pointer"
+                            }));
+                          }}
+                          className="text-rose-500 text-[11px] font-bold cursor-pointer shrink-0"
                         >
-                          Remove Goal
+                          {t('marketing.plans.removeGoal', 'Remove Goal')}
                         </button>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+
+                    {goalOpen && (
+                    <div className="p-3 space-y-2.5">
+                    <div className="space-y-2">
                       <input
                         type="text"
-                        placeholder="Goal Title"
+                        placeholder={t('marketing.plans.goalTitle', 'Goal Title')}
                         value={g.title}
                         onChange={(e) => updateGoal(gi, { title: e.target.value })}
                         className="brand-input"
                       />
-                      <input
-                        type="text"
-                        placeholder="Goal Description"
+                      <textarea
+                        rows={2}
+                        placeholder={t('marketing.plans.goalDesc', 'Goal Description')}
                         value={g.description}
                         onChange={(e) => updateGoal(gi, { description: e.target.value })}
                         className="brand-input"
@@ -659,210 +727,354 @@ export default function MarketingPlanList() {
 
                     <div className="pl-3 border-l-2 border-[#00ced1]/40 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-500">Main Tasks</span>
+                        <span className="text-[11px] font-bold text-slate-500">
+                          {t('marketing.plans.mainTasks', 'Main Tasks')}
+                        </span>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={() => {
+                            const nextIdx = g.mainTasks.length;
                             updateGoal(gi, {
-                              mainTasks: [...g.mainTasks, emptyTask(g.mainTasks.length + 1)]
-                            })
-                          }
+                              mainTasks: [...g.mainTasks, emptyTask(nextIdx + 1)]
+                            });
+                            setOpenAccordions((prev) => ({ ...prev, [`t-${gi}-${nextIdx}`]: true }));
+                          }}
                           className="text-[11px] text-[#00ced1] font-bold cursor-pointer"
                         >
-                          + Add Task
+                          {t('marketing.plans.addTask', '+ Add Task')}
                         </button>
                       </div>
 
-                      {g.mainTasks.map((t, ti) => (
+                      {g.mainTasks.map((tItem, ti) => {
+                        const taskOpen = openAccordions[`t-${gi}-${ti}`] ?? ti === 0;
+                        const subsOpen = openAccordions[`s-${gi}-${ti}`] ?? true;
+                        return (
                         <div
                           key={ti}
-                          className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#152238] space-y-2"
+                          className="rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200/70 dark:border-slate-800 overflow-hidden"
                         >
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div
+                            onClick={() => toggleAccordion(`t-${gi}-${ti}`)}
+                            className="flex items-center justify-between gap-2 px-2.5 py-2 cursor-pointer select-none hover:bg-slate-100/70 dark:hover:bg-slate-800/60"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              {taskOpen ? (
+                                <ChevronDown className="w-3.5 h-3.5 text-[#00ced1] shrink-0" />
+                              ) : (
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                              )}
+                              <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 shrink-0">
+                                {t('marketing.plans.mainTasks', 'Task')} #{ti + 1}
+                              </span>
+                              {tItem.title && (
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                  — {tItem.title}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-white dark:bg-[#0e1626] text-slate-500 shrink-0">
+                              {(tItem.subtasks || []).length} {t('marketing.plans.subtasks', 'Subtasks')}
+                            </span>
+                          </div>
+
+                          {taskOpen && (
+                          <div className="p-2.5 pt-1 space-y-2">
+                          <div className="space-y-2">
                             <input
                               type="text"
-                              placeholder={`Task #${ti + 1} Title`}
-                              value={t.title}
+                              placeholder={`${t('marketing.plans.mainTasks', 'Task')} #${ti + 1}`}
+                              value={tItem.title}
                               onChange={(e) => updateTask(gi, ti, { title: e.target.value })}
                               className="brand-input"
                             />
-                            <input
-                              type="text"
-                              placeholder="Task Description"
-                              value={t.description}
+                            <textarea
+                              rows={2}
+                              placeholder={t('marketing.plans.goalDesc', 'Description')}
+                              value={tItem.description}
                               onChange={(e) => updateTask(gi, ti, { description: e.target.value })}
                               className="brand-input"
                             />
                           </div>
 
-                          <div className="pl-3 space-y-1.5">
+                          <div className="pl-3 border-l border-slate-300 dark:border-slate-700 space-y-1.5">
                             <div className="flex items-center justify-between">
-                              <span className="text-[10px] font-bold text-slate-400">Subtasks</span>
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => toggleAccordion(`s-${gi}-${ti}`)}
+                                className="flex items-center gap-1 text-[10px] font-bold text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
+                              >
+                                {subsOpen ? (
+                                  <ChevronDown className="w-3 h-3 text-[#00ced1]" />
+                                ) : (
+                                  <ChevronRight className="w-3 h-3" />
+                                )}
+                                <span>
+                                  {t('marketing.plans.subtasks', 'Subtasks')} ({(tItem.subtasks || []).length})
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
                                   updateTask(gi, ti, {
-                                    subtasks: [...(t.subtasks || []), emptySubtask()]
-                                  })
-                                }
+                                    subtasks: [...(tItem.subtasks || []), emptySubtask()]
+                                  });
+                                  setOpenAccordions((prev) => ({ ...prev, [`s-${gi}-${ti}`]: true }));
+                                }}
                                 className="text-[10px] text-[#00ced1] font-bold cursor-pointer"
                               >
-                                + Add Subtask
+                                {t('marketing.plans.addSubtask', '+ Add Subtask')}
                               </button>
                             </div>
-                            {(t.subtasks || []).map((s, si) => (
-                              <div key={si} className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
-                                <input
-                                  type="text"
-                                  placeholder="Subtask Title"
-                                  value={s.title}
+                            {subsOpen && (tItem.subtasks || []).map((s, si) => (
+                              <div key={si} className="space-y-1.5 p-2 rounded-lg bg-white/70 dark:bg-[#0e1626]/70 border border-slate-200/60 dark:border-slate-800">
+                                <div className="grid grid-cols-1 sm:grid-cols-4 gap-1.5">
+                                  <input
+                                    type="text"
+                                    placeholder={t('marketing.plans.subtaskTitle', 'Subtask Title')}
+                                    value={s.title}
+                                    onChange={(e) =>
+                                      updateSubtask(gi, ti, si, { title: e.target.value })
+                                    }
+                                    className="brand-input"
+                                  />
+                                  {canApprovePlan ? (
+                                    <select
+                                      value={s.status}
+                                      onChange={(e) =>
+                                        updateSubtask(gi, ti, si, { status: e.target.value })
+                                      }
+                                      className="brand-input"
+                                    >
+                                      {['pending', 'started', 'in_progress', 'completed'].map((st) => (
+                                        <option key={st} value={st}>
+                                          {translateMarketingEnum(st, i18n.language)}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    <div className="brand-input bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 cursor-not-allowed">
+                                      {translateMarketingEnum('pending', i18n.language)}
+                                    </div>
+                                  )}
+                                  <input
+                                    type="date"
+                                    value={s.startDate}
+                                    onChange={(e) =>
+                                      updateSubtask(gi, ti, si, { startDate: e.target.value })
+                                    }
+                                    className="brand-input"
+                                  />
+                                  <input
+                                    type="date"
+                                    value={s.endDate}
+                                    onChange={(e) =>
+                                      updateSubtask(gi, ti, si, { endDate: e.target.value })
+                                    }
+                                    className="brand-input"
+                                  />
+                                </div>
+                                <textarea
+                                  rows={2}
+                                  placeholder={t('marketing.plans.goalDesc', 'Description')}
+                                  value={s.description || ''}
                                   onChange={(e) =>
-                                    updateSubtask(gi, ti, si, { title: e.target.value })
-                                  }
-                                  className="brand-input"
-                                />
-                                <select
-                                  value={s.status}
-                                  onChange={(e) =>
-                                    updateSubtask(gi, ti, si, { status: e.target.value })
-                                  }
-                                  className="brand-input"
-                                >
-                                  {['pending', 'started', 'in_progress', 'completed'].map((st) => (
-                                    <option key={st} value={st}>
-                                      {st}
-                                    </option>
-                                  ))}
-                                </select>
-                                <input
-                                  type="date"
-                                  value={s.startDate}
-                                  onChange={(e) =>
-                                    updateSubtask(gi, ti, si, { startDate: e.target.value })
-                                  }
-                                  className="brand-input"
-                                />
-                                <input
-                                  type="date"
-                                  value={s.endDate}
-                                  onChange={(e) =>
-                                    updateSubtask(gi, ti, si, { endDate: e.target.value })
+                                    updateSubtask(gi, ti, si, { description: e.target.value })
                                   }
                                   className="brand-input"
                                 />
                               </div>
                             ))}
                           </div>
+                          </div>
+                          )}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
+                    </div>
+                    )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* KPIs */}
-              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238] space-y-2 border border-slate-200/70 dark:border-slate-800">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#152238] space-y-3 border border-slate-200/70 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold text-slate-800 dark:text-slate-200">
-                    Plan KPIs
+                    {t('marketing.plans.kpiSection', 'Plan KPIs (Key Performance Indicators)')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setForm((p) => ({ ...p, kpi: [...p.kpi, emptyKpi()] }))}
                     className="text-[#00ced1] font-bold hover:underline cursor-pointer"
                   >
-                    + Add KPI
+                    {t('marketing.plans.addKpi', '+ Add KPI')}
                   </button>
                 </div>
                 {form.kpi.map((k, ki) => (
-                  <div key={ki} className="grid grid-cols-2 sm:grid-cols-7 gap-2">
-                    <input
-                      type="text"
-                      placeholder="KPI Name"
-                      value={k.name}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, name: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input sm:col-span-2"
-                    />
-                    <input
-                      type="text"
-                      placeholder="Unit"
-                      value={k.measurementUnit}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, measurementUnit: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Target"
-                      value={k.targetNumber}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, targetNumber: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Actual"
-                      value={k.actualNumber}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, actualNumber: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      min="0"
-                      max="5"
-                      step="0.5"
-                      placeholder="Rating (0-5)"
-                      value={k.performanceRating}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, performanceRating: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Revenue"
-                      value={k.revenueGenerated}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, idx) =>
-                            idx === ki ? { ...item, revenueGenerated: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
+                  <div
+                    key={ki}
+                    className="p-3 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold text-[#00ced1]">KPI #{ki + 1}</span>
+                      {form.kpi.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.filter((_, idx) => idx !== ki)
+                            }))
+                          }
+                          className="text-[11px] font-bold text-rose-500 cursor-pointer"
+                        >
+                          {t('marketing.common.remove', 'Remove')}
+                        </button>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                      <div className="sm:col-span-2">
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.kpiName', 'KPI Name *')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder={t('marketing.plans.kpiNamePlaceholder', 'e.g. Monthly Qualified Leads')}
+                          value={k.name}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, name: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input border-[#00ced1]/50"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.measurementUnit', 'Measurement Unit')}
+                        </label>
+                        <input
+                          type="text"
+                          placeholder="e.g. leads, %, ETB"
+                          value={k.measurementUnit}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, measurementUnit: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.rating', 'Rating (0–5)')}
+                        </label>
+                        {canApprovePlan ? (
+                          <input
+                            type="number"
+                            min="0"
+                            max="5"
+                            step="0.5"
+                            value={k.performanceRating}
+                            onChange={(e) =>
+                              setForm((p) => ({
+                                ...p,
+                                kpi: p.kpi.map((item, idx) =>
+                                  idx === ki ? { ...item, performanceRating: e.target.value } : item
+                                )
+                              }))
+                            }
+                            className="brand-input"
+                          />
+                        ) : (
+                          <div className="brand-input bg-slate-100 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 cursor-not-allowed">
+                            {k.performanceRating ? `${k.performanceRating} / 5` : 'COO'}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.targetNumber', 'Target Number')}
+                        </label>
+                        <input
+                          type="number"
+                          value={k.targetNumber}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, targetNumber: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.actualNumber', 'Actual Number')}
+                        </label>
+                        <input
+                          type="number"
+                          value={k.actualNumber}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, actualNumber: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.planAchieved', 'Plan Achieved (%)')}
+                        </label>
+                        <input
+                          type="number"
+                          value={k.planAchieved}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, planAchieved: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
+                          {t('marketing.plans.revenueGenerated', 'Revenue Generated (ETB)')}
+                        </label>
+                        <input
+                          type="number"
+                          value={k.revenueGenerated}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, idx) =>
+                                idx === ki ? { ...item, revenueGenerated: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                      </div>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -870,7 +1082,7 @@ export default function MarketingPlanList() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Remark
+                    {t('marketing.common.remark', 'Remark')}
                   </label>
                   <textarea
                     rows={2}
@@ -881,11 +1093,11 @@ export default function MarketingPlanList() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Evidence Note (Saved to Evidence Table)
+                    {t('marketing.common.evidenceNote', 'Evidence Note (Saved to Evidence Table)')}
                   </label>
                   <textarea
                     rows={2}
-                    placeholder="Optional note stored in Evidence..."
+                    placeholder={t('marketing.common.evidenceNote', 'Optional note stored in Evidence...')}
                     value={form.note}
                     onChange={(e) => setForm({ ...form, note: e.target.value })}
                     className="brand-input"
@@ -899,14 +1111,16 @@ export default function MarketingPlanList() {
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold"
                 >
-                  Cancel
+                  {t('marketing.common.cancel', 'Cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={saving}
                   className="px-4 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-bold cursor-pointer"
                 >
-                  {saving ? 'Saving...' : 'Save Plan'}
+                  {saving
+                    ? t('marketing.common.saving', 'Saving...')
+                    : t('marketing.plans.savePlan', 'Save Plan')}
                 </button>
               </div>
             </form>
@@ -918,50 +1132,109 @@ export default function MarketingPlanList() {
       <DetailModal
         isOpen={Boolean(detailTarget)}
         onClose={() => setDetailTarget(null)}
-        title={`Plan Details • ${detailTarget?.planNumber || ''}`}
+        title={`${t('marketing.common.viewDetails', 'Plan Details')} • ${detailTarget?.planNumber || ''}`}
       >
         {detailTarget && (
           <>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
               <div>
-                <span className="text-slate-400 block">Channel / Period</span>
+                <span className="text-slate-400 block">{t('marketing.plans.typePeriodCol', 'Channel / Period')}</span>
                 <span className="font-bold capitalize">
-                  {detailTarget.planType} • {detailTarget.periodType}
+                  {translateMarketingEnum(detailTarget.planType, i18n.language)} • {translateMarketingEnum(detailTarget.periodType, i18n.language)}
                 </span>
               </div>
               <div>
-                <span className="text-slate-400 block">Budget</span>
+                <span className="text-slate-400 block">{t('marketing.plans.budgetCol', 'Budget')}</span>
                 <span className="font-bold">{formatBirr(detailTarget.budget)}</span>
               </div>
               <div>
-                <span className="text-slate-400 block">Approval</span>
+                <span className="text-slate-400 block">{t('marketing.common.approval', 'Approval')}</span>
                 <StatusBadge value={detailTarget.approvalStatus} />
               </div>
               <div>
-                <span className="text-slate-400 block">Status</span>
+                <span className="text-slate-400 block">{t('marketing.common.status', 'Status')}</span>
                 <StatusBadge value={detailTarget.status} />
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.common.dates', 'Dates')}</span>
+                <span className="font-bold">
+                  {formatDate(detailTarget.startDate)} – {formatDate(detailTarget.endDate)}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.common.priority', 'Priority')}</span>
+                <StatusBadge value={detailTarget.priority} />
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.common.createdBy', 'Created By')}</span>
+                <span className="font-bold">{formatEmpName(detailTarget.createdBy)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.common.reviewedBy', 'Approved By')}</span>
+                <span className="font-bold">{formatEmpName(detailTarget.planApproval?.approvedBy)}</span>
               </div>
             </div>
 
+            {detailTarget.remark && (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200/70 dark:border-slate-800">
+                <span className="text-slate-400 block font-bold mb-0.5">
+                  {t('marketing.common.remark', 'Remark')}
+                </span>
+                <p className="text-slate-700 dark:text-slate-200 whitespace-pre-wrap">{detailTarget.remark}</p>
+              </div>
+            )}
+
             <div>
               <h4 className="font-extrabold text-slate-800 dark:text-slate-200 mb-2">
-                Goals & Tasks
+                {t('marketing.plans.goalsSection', 'Goals & Tasks')}
               </h4>
               {(detailTarget.goal || []).map((g, gi) => (
-                <div key={gi} className="mb-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800">
-                  <div className="font-bold">
-                    Goal #{g.goalNumber || gi + 1}: {g.title}
+                <div key={gi} className="mb-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div>
+                    <div className="font-bold text-[#00ced1]">
+                      {t('marketing.plans.goalLabel', { num: g.goalNumber || gi + 1 })}: {g.title}
+                    </div>
+                    {g.description && (
+                      <p className="text-slate-600 dark:text-slate-300 mt-1 whitespace-pre-wrap">
+                        {g.description}
+                      </p>
+                    )}
                   </div>
-                  {g.description && <p className="text-slate-500 mt-0.5">{g.description}</p>}
-                  {(g.mainTasks || []).map((t, ti) => (
-                    <div key={ti} className="mt-2 pl-3 border-l-2 border-[#00ced1]">
-                      <div className="font-semibold">
-                        Task #{t.taskNumber || ti + 1}: {t.title}
+                  {(g.mainTasks || []).map((tItem, ti) => (
+                    <div key={ti} className="mt-2 pl-3 border-l-2 border-[#00ced1] space-y-1.5">
+                      <div>
+                        <div className="font-semibold text-slate-800 dark:text-slate-100">
+                          {t('marketing.plans.mainTasks', 'Task')} #{tItem.taskNumber || ti + 1}: {tItem.title}
+                        </div>
+                        {tItem.description && (
+                          <p className="text-slate-600 dark:text-slate-300 text-[11px] mt-0.5 whitespace-pre-wrap">
+                            {tItem.description}
+                          </p>
+                        )}
                       </div>
-                      {(t.subtasks || []).map((s, si) => (
-                        <div key={si} className="mt-1 pl-3 flex items-center gap-2 text-[11px]">
-                          <StatusBadge value={s.status} />
-                          <span>{s.title}</span>
+                      {(tItem.subtasks || []).map((s, si) => (
+                        <div
+                          key={si}
+                          className="mt-1 p-2 rounded-lg bg-slate-50 dark:bg-[#152238] text-[11px] space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <StatusBadge value={s.status} />
+                              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                                {s.title}
+                              </span>
+                            </div>
+                            {(s.startDate || s.endDate) && (
+                              <span className="text-[10px] text-slate-400">
+                                {formatDate(s.startDate)} – {formatDate(s.endDate)}
+                              </span>
+                            )}
+                          </div>
+                          {s.description && (
+                            <p className="text-slate-600 dark:text-slate-300 pl-1 whitespace-pre-wrap">
+                              {s.description}
+                            </p>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -972,14 +1245,18 @@ export default function MarketingPlanList() {
 
             {detailTarget.kpi?.length > 0 && (
               <div>
-                <h4 className="font-extrabold text-slate-800 dark:text-slate-200 mb-2">KPIs</h4>
+                <h4 className="font-extrabold text-slate-800 dark:text-slate-200 mb-2">
+                  {t('marketing.plans.kpiSection', 'KPIs')}
+                </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {detailTarget.kpi.map((k, i) => (
                     <div key={i} className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#152238]">
                       <div className="font-bold">{k.name}</div>
                       <div className="text-[11px] text-slate-500">
-                        Target: {k.targetNumber} {k.measurementUnit} • Actual: {k.actualNumber} •
-                        Rating: {k.performanceRating}/5 • Rev: {formatBirr(k.revenueGenerated)}
+                        {t('marketing.kpi.plannedCol', 'Target')}: {k.targetNumber} {k.measurementUnit} •{' '}
+                        {t('marketing.kpi.actualCol', 'Actual')}: {k.actualNumber} •{' '}
+                        {t('marketing.kpi.ratingCol', 'Rating')}: {k.performanceRating}/5 •{' '}
+                        {formatBirr(k.revenueGenerated)}
                       </div>
                     </div>
                   ))}
@@ -989,7 +1266,7 @@ export default function MarketingPlanList() {
 
             <div>
               <h4 className="font-extrabold text-slate-800 dark:text-slate-200 mb-2">
-                Approval History
+                {t('marketing.common.approvalHistory', 'Approval History')}
               </h4>
               <ApprovalHistoryList history={detailTarget.planApproval?.approvalHistory} />
             </div>
@@ -1002,8 +1279,9 @@ export default function MarketingPlanList() {
         onClose={() => setApprovalTarget(null)}
         title={`Plan Approval: ${approvalTarget?.planNumber || ''}`}
         canDecide={canApprovePlan}
-        onSubmit={async ({ action, comment }) => {
-          await marketingService.plans.approve(approvalTarget._id, { action, comment });
+        kpis={approvalTarget?.kpi || []}
+        onSubmit={async ({ action, comment, kpiRatings }) => {
+          await marketingService.plans.approve(approvalTarget._id, { action, comment, kpiRatings });
           fetchPlans();
         }}
       />

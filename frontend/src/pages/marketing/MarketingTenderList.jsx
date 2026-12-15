@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Paperclip, MessageSquare, ShieldCheck, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -33,6 +34,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingTenderList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -88,9 +90,11 @@ export default function MarketingTenderList() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">Tenders</h1>
+          <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
+            {t('marketing.nav.tenders', 'Tenders')}
+          </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Bid opportunities, deadlines, document fees, CPO requirements, approvals & Evidence
+            {t('marketing.tenders.subtitle', 'Bid opportunities, deadlines, document fees, CPO requirements, approvals & Evidence')}
           </p>
         </div>
         <button
@@ -103,7 +107,7 @@ export default function MarketingTenderList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Tender</span>
+          <span>{t('marketing.tenders.newBtn', 'New Tender')}</span>
         </button>
       </div>
 
@@ -114,7 +118,7 @@ export default function MarketingTenderList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search tender code, title, source, or organization..."
+            placeholder={t('marketing.tenders.searchPlaceholder', 'Search tender code, title, source, or organization...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -125,26 +129,26 @@ export default function MarketingTenderList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Tender Code</th>
-                <th className="py-3 px-4">Title & Organization</th>
-                <th className="py-3 px-4">CPO / Est. Value</th>
-                <th className="py-3 px-4">Deadline</th>
-                <th className="py-3 px-4">Approval</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.tenders.codeCol', 'Tender Code')}</th>
+                <th className="py-3 px-4">{t('marketing.tenders.titleOrgCol', 'Title & Organization')}</th>
+                <th className="py-3 px-4">{t('marketing.tenders.cpoEstCol', 'CPO / Est. Value')}</th>
+                <th className="py-3 px-4">{t('marketing.tenders.deadlineCol', 'Deadline')}</th>
+                <th className="py-3 px-4">{t('marketing.common.approval', 'Approval')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    Loading tenders...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="py-8 text-center text-slate-400">
-                    No tenders found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

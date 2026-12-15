@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Paperclip, MessageSquare, ShieldCheck, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -28,6 +29,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingApprovalList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -88,10 +90,10 @@ export default function MarketingApprovalList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Activity Approval Requests
+            {t('marketing.nav.approvals', 'Activity Approval Requests')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Marketing Staff requests reviewed by Marketing Head / COO with history, comments & Evidence
+            {t('marketing.approvals.subtitle', 'Marketing Staff requests reviewed by Marketing Head / COO with history, comments & Evidence')}
           </p>
         </div>
         <button
@@ -104,7 +106,7 @@ export default function MarketingApprovalList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Approval Request</span>
+          <span>{t('marketing.approvals.newBtn', 'New Approval Request')}</span>
         </button>
       </div>
 
@@ -115,7 +117,7 @@ export default function MarketingApprovalList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search request number or task detail..."
+            placeholder={t('marketing.approvals.searchPlaceholder', 'Search request number or task detail...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -126,27 +128,27 @@ export default function MarketingApprovalList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Request #</th>
-                <th className="py-3 px-4">Channel / Period</th>
-                <th className="py-3 px-4">Task Detail</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Approval Status</th>
-                <th className="py-3 px-4">Requested By</th>
-                <th className="py-3 px-4">Reviewed By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.approvals.requestCol', 'Request #')}</th>
+                <th className="py-3 px-4">{t('marketing.common.channel', 'Channel')}</th>
+                <th className="py-3 px-4">{t('marketing.activities.taskDetailCol', 'Task Detail')}</th>
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.common.approval', 'Approval')}</th>
+                <th className="py-3 px-4">{t('marketing.common.requestedBy', 'Requested By')}</th>
+                <th className="py-3 px-4">{t('marketing.common.reviewedBy', 'Reviewed By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    Loading requests...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No approval requests found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

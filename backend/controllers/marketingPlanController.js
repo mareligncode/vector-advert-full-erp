@@ -22,14 +22,26 @@ import {
   addChatCommentToDoc,
   editChatCommentOnDoc,
   applyApprovalAction,
-  syncMarketingEvidence
+  syncMarketingEvidence,
+  isMarketingLeadUser,
+  isDocOwnedByEmployee,
+  buildStaffOwnFilter
 } from './marketingHelpers.js';
 
 const EMP_SELECT = 'employeeNumber name department jobTitle';
-const LEAD_ROLE_SET = new Set([ROLES.SUPER_ADMIN, ROLES.CEO, ROLES.COO, ROLES.MARKETING_HEAD]);
+const EXEC_ROLE_SET = new Set([ROLES.SUPER_ADMIN, ROLES.CEO, ROLES.COO]);
 
-const isMarketingLeadUser = (user) =>
-  Array.isArray(user?.roles) && user.roles.some((r) => LEAD_ROLE_SET.has(r));
+const isMarketingExecutiveUser = (user) =>
+  Array.isArray(user?.roles) && user.roles.some((r) => EXEC_ROLE_SET.has(r));
+
+const isOnlyCooUser = (user) =>
+  Array.isArray(user?.roles) &&
+  user.roles.includes(ROLES.COO) &&
+  !user.roles.some((r) => [ROLES.CEO, ROLES.SUPER_ADMIN, ROLES.MARKETING_HEAD].includes(r));
+
+const COO_VISIBLE_PLAN_FILTER = {
+  $or: [{ status: { $ne: 'draft' } }, { approvalStatus: { $ne: 'not_requested' } }]
+};
 
 const canAccessActivity = (activity, employeeId, user) => {
   if (isMarketingLeadUser(user)) return true;
@@ -70,6 +82,17 @@ export const getMarketingStaff = async (req, res) => {
 // ==========================================
 export const getMarketingDashboard = async (req, res) => {
   try {
+    const isLead = isMarketingLeadUser(req.user);
+    const staffEmpId = isLead ? null : await resolveEmployeeId(req.user);
+    const staffCreatedFilter = isLead ? {} : buildStaffOwnFilter(staffEmpId, ['createdBy']);
+    const staffCreatedOrReqFilter = isLead ? {} : buildStaffOwnFilter(staffEmpId, ['createdBy', 'requestedBy']);
+    const staffActivityFilter = isLead ? {} : buildStaffOwnFilter(staffEmpId, ['assignedTo']);
+    const staffBudgetFilter = isLead ? {} : buildStaffOwnFilter(staffEmpId, ['requestedBy']);
+
+    const planBaseFilter = {
+      isDeleted: false,
+      ...(isOnlyCooUser(req.user) ? COO_VISIBLE_PLAN_FILTER : {})
+    };
     const [
       totalPlans,
       approvedPlans,
@@ -88,22 +111,31 @@ export const getMarketingDashboard = async (req, res) => {
       wonTenders,
       totalCpoRecords
     ] = await Promise.all([
-      MarketingPlan.countDocuments({ isDeleted: false }),
+      MarketingPlan.countDocuments(planBaseFilter),
       MarketingPlan.countDocuments({ isDeleted: false, approvalStatus: 'approved' }),
       MarketingPlan.countDocuments({ isDeleted: false, approvalStatus: { $in: ['requested', 'pending'] } }),
-      MarketingActivity.countDocuments(),
-      MarketingActivity.countDocuments({ status: { $in: ['started', 'processing', 'in_progress'] } }),
-      MarketingActivityApprovalRequest.countDocuments({ approvalStatus: { $in: ['requested', 'pending'] } }),
-      MarketingActivityReport.countDocuments(),
-      MarketResearch.countDocuments(),
-      MarketingProposal.countDocuments(),
-      MarketingKPITracker.countDocuments(),
-      MarketingBudgetRequest.countDocuments(),
-      MarketingBudgetRequest.countDocuments({ approvalStatus: { $in: ['requested', 'pending'] } }),
-      MarketingProductSnapshot.countDocuments(),
-      Tender.countDocuments(),
-      Tender.countDocuments({ status: 'won' }),
-      TenderCPORecord.countDocuments()
+      MarketingActivity.countDocuments(staffActivityFilter),
+      MarketingActivity.countDocuments({
+        ...staffActivityFilter,
+        status: { $in: ['started', 'processing', 'in_progress'] }
+      }),
+      MarketingActivityApprovalRequest.countDocuments({
+        ...staffCreatedOrReqFilter,
+        approvalStatus: { $in: ['requested', 'pending'] }
+      }),
+      MarketingActivityReport.countDocuments(staffCreatedFilter),
+      MarketResearch.countDocuments(staffCreatedOrReqFilter),
+      MarketingProposal.countDocuments(staffCreatedOrReqFilter),
+      MarketingKPITracker.countDocuments(staffCreatedFilter),
+      MarketingBudgetRequest.countDocuments(staffBudgetFilter),
+      MarketingBudgetRequest.countDocuments({
+        ...staffBudgetFilter,
+        approvalStatus: { $in: ['requested', 'pending'] }
+      }),
+      MarketingProductSnapshot.countDocuments(staffCreatedFilter),
+      Tender.countDocuments(staffCreatedOrReqFilter),
+      Tender.countDocuments({ ...staffCreatedOrReqFilter, status: 'won' }),
+      TenderCPORecord.countDocuments(staffCreatedFilter)
     ]);
 
     return res.json({
@@ -136,13 +168,33 @@ export const createMarketingPlan = async (req, res) => {
     const planNumber =
       req.body.planNumber || (await generateMarketingNumber(MarketingPlan, 'planNumber', 'MKT-PLN'));
 
-    const plan = await MarketingPlan.create({
+    const isExec = isMarketingExecutiveUser(req.user);
+    const planData = {
       ...req.body,
       planNumber,
       planID: req.body.planID || planNumber,
       createdBy: req.body.createdBy || employeeId,
       isDeleted: false
-    });
+    };
+
+    if (!isExec) {
+      planData.status = 'draft';
+      planData.approvalStatus = 'not_requested';
+      if (Array.isArray(planData.goal)) {
+        planData.goal = planData.goal.map((g) => ({
+          ...g,
+          mainTasks: (g.mainTasks || []).map((t) => ({
+            ...t,
+            subtasks: (t.subtasks || []).map((s) => ({ ...s, status: 'pending' }))
+          }))
+        }));
+      }
+      if (Array.isArray(planData.kpi)) {
+        planData.kpi = planData.kpi.map(({ performanceRating, ...rest }) => rest);
+      }
+    }
+
+    const plan = await MarketingPlan.create(planData);
     await syncMarketingEvidence({ entityType: 'MarketingPlan', doc: plan, body: req.body, user: req.user });
 
     return res.status(201).json({ success: true, data: plan });
@@ -155,6 +207,10 @@ export const getMarketingPlans = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = { isDeleted: false };
+
+    if (isOnlyCooUser(req.user)) {
+      filter.$and = [...(filter.$and || []), COO_VISIBLE_PLAN_FILTER];
+    }
 
     if (req.query.planType) filter.planType = req.query.planType;
     if (req.query.periodType) filter.periodType = req.query.periodType;
@@ -203,7 +259,16 @@ export const getMarketingPlanById = async (req, res) => {
     if (!plan) {
       return res.status(404).json({ success: false, message: 'Marketing plan not found' });
     }
-    await syncMarketingEvidence({ entityType: 'MarketingPlan', doc: plan, body: req.body, user: req.user });
+    if (
+      isOnlyCooUser(req.user) &&
+      plan.status === 'draft' &&
+      plan.approvalStatus === 'not_requested'
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Draft plans are not visible to COO until submitted for approval'
+      });
+    }
     return res.json({ success: true, data: plan });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch marketing plan');
@@ -217,6 +282,29 @@ export const updateMarketingPlan = async (req, res) => {
     }
     const payload = { ...req.body };
     delete payload.isDeleted;
+
+    if (!isMarketingExecutiveUser(req.user)) {
+      if (payload.status && !['draft', 'pending'].includes(payload.status)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: only COO/CEO can set plan status to started, in_progress, completed, or cancelled'
+        });
+      }
+      delete payload.approvalStatus;
+      delete payload.planApproval;
+      if (Array.isArray(payload.goal)) {
+        payload.goal = payload.goal.map((g) => ({
+          ...g,
+          mainTasks: (g.mainTasks || []).map((t) => ({
+            ...t,
+            subtasks: (t.subtasks || []).map((s) => ({ ...s, status: 'pending' }))
+          }))
+        }));
+      }
+      if (Array.isArray(payload.kpi)) {
+        payload.kpi = payload.kpi.map(({ performanceRating, ...rest }) => rest);
+      }
+    }
 
     const plan = await MarketingPlan.findOneAndUpdate(
       { _id: req.params.id, isDeleted: false },
@@ -262,7 +350,7 @@ export const processMarketingPlanApproval = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Marketing plan not found' });
     }
 
-    const { action = 'requested', comment, attachments } = req.body || {};
+    const { action = 'requested', comment, attachments, kpiRatings } = req.body || {};
     const actorEmployeeId = await resolveEmployeeId(req.user);
 
     const { error } = applyApprovalAction({
@@ -274,6 +362,19 @@ export const processMarketingPlanApproval = async (req, res) => {
       isPlan: true
     });
     if (error) return res.status(400).json({ success: false, message: error });
+
+    if (isMarketingExecutiveUser(req.user) && Array.isArray(kpiRatings) && Array.isArray(plan.kpi)) {
+      kpiRatings.forEach(({ index, kpiId, performanceRating }) => {
+        const ratingNum = Number(performanceRating);
+        if (Number.isNaN(ratingNum) || ratingNum < 0 || ratingNum > 5) return;
+        if (kpiId) {
+          const item = plan.kpi.id(kpiId);
+          if (item) item.performanceRating = ratingNum;
+        } else if (typeof index === 'number' && plan.kpi[index]) {
+          plan.kpi[index].performanceRating = ratingNum;
+        }
+      });
+    }
 
     await plan.save();
     return res.json({ success: true, data: plan });
@@ -431,7 +532,12 @@ export const updateMarketingActivity = async (req, res) => {
       });
     }
 
-    const activity = await MarketingActivity.findByIdAndUpdate(req.params.id, req.body, {
+    const updatePayload = { ...req.body };
+    if (!isMarketingLeadUser(req.user)) {
+      delete updatePayload.status;
+    }
+
+    const activity = await MarketingActivity.findByIdAndUpdate(req.params.id, updatePayload, {
       new: true,
       runValidators: true
     });
@@ -456,6 +562,27 @@ export const updateMarketingActivityStatus = async (req, res) => {
     }
 
     const { status } = req.body || {};
+    if (
+      !isMarketingLeadUser(req.user) &&
+      ['started', 'processing', 'in_progress', 'completed'].includes(status)
+    ) {
+      const latestApproval = await MarketingActivityApprovalRequest.findOne({
+        activityID: existing._id
+      })
+        .sort({ createdAt: -1 })
+        .lean();
+
+      if (
+        (latestApproval && latestApproval.approvalStatus !== 'approved') ||
+        (existing.isOutOfPlan && (!latestApproval || latestApproval.approvalStatus !== 'approved'))
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Activity cannot be started or progressed until its approval request is approved'
+        });
+      }
+    }
+
     const activity = await MarketingActivity.findByIdAndUpdate(
       req.params.id,
       { status },
@@ -561,6 +688,11 @@ export const getActivityApprovalRequests = async (req, res) => {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
 
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy', 'requestedBy']));
+    }
+
     if (req.query.approvalStatus) filter.approvalStatus = req.query.approvalStatus;
     if (req.query.status) filter.status = req.query.status;
     if (req.query.channelType) filter.channelType = req.query.channelType;
@@ -611,12 +743,12 @@ export const getActivityApprovalRequestById = async (req, res) => {
     if (!doc) {
       return res.status(404).json({ success: false, message: 'Activity approval request not found' });
     }
-    await syncMarketingEvidence({
-      entityType: 'MarketingActivityApprovalRequest',
-      doc,
-      body: req.body,
-      user: req.user
-    });
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      if (!isDocOwnedByEmployee(doc, empId, ['createdBy', 'requestedBy'])) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you can only view your own approval requests' });
+      }
+    }
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch activity approval request');
@@ -625,13 +757,20 @@ export const getActivityApprovalRequestById = async (req, res) => {
 
 export const updateActivityApprovalRequest = async (req, res) => {
   try {
+    const existing = await MarketingActivityApprovalRequest.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Activity approval request not found' });
+    }
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      if (!isDocOwnedByEmployee(existing, empId, ['createdBy', 'requestedBy'])) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you can only update your own approval requests' });
+      }
+    }
     const doc = await MarketingActivityApprovalRequest.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!doc) {
-      return res.status(404).json({ success: false, message: 'Activity approval request not found' });
-    }
     await syncMarketingEvidence({
       entityType: 'MarketingActivityApprovalRequest',
       doc,
@@ -666,6 +805,19 @@ export const reviewActivityApprovalRequest = async (req, res) => {
 
     doc.status = doc.approvalStatus;
     await doc.save();
+
+    if (doc.activityID) {
+      if (action === 'approved') {
+        await MarketingActivity.findOneAndUpdate(
+          { _id: doc.activityID, status: 'pending' },
+          { status: 'started' }
+        );
+      } else if (action === 'rejected') {
+        await MarketingActivity.findByIdAndUpdate(doc.activityID, { status: 'cancelled' });
+      } else if (['returned_for_revision', 'requested', 'resubmitted'].includes(action)) {
+        await MarketingActivity.findByIdAndUpdate(doc.activityID, { status: 'pending' });
+      }
+    }
 
     return res.json({ success: true, data: doc });
   } catch (err) {
@@ -731,6 +883,17 @@ export const createActivityReport = async (req, res) => {
       body: req.body,
       user: req.user
     });
+    if (report.activityID) {
+      const nextActStatus =
+        report.status === 'in_progress'
+          ? 'in_progress'
+          : ['completed', 'submitted', 'reviewed'].includes(report.status)
+          ? 'completed'
+          : null;
+      if (nextActStatus) {
+        await MarketingActivity.findByIdAndUpdate(report.activityID, { status: nextActStatus });
+      }
+    }
     return res.status(201).json({ success: true, data: report });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to create activity report');
@@ -741,6 +904,11 @@ export const getActivityReports = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
+
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+    }
 
     if (req.query.planID) filter.planID = req.query.planID;
     if (req.query.activityID) filter.activityID = req.query.activityID;
@@ -788,12 +956,12 @@ export const getActivityReportById = async (req, res) => {
       .populate('evidenceId');
 
     if (!report) return res.status(404).json({ success: false, message: 'Activity report not found' });
-    await syncMarketingEvidence({
-      entityType: 'MarketingActivityReport',
-      doc: report,
-      body: req.body,
-      user: req.user
-    });
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      if (!isDocOwnedByEmployee(report, empId, ['createdBy'])) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you can only view your own reports' });
+      }
+    }
     return res.json({ success: true, data: report });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch activity report');
@@ -802,17 +970,35 @@ export const getActivityReportById = async (req, res) => {
 
 export const updateActivityReport = async (req, res) => {
   try {
+    const existing = await MarketingActivityReport.findById(req.params.id);
+    if (!existing) return res.status(404).json({ success: false, message: 'Activity report not found' });
+    if (!isMarketingLeadUser(req.user)) {
+      const empId = await resolveEmployeeId(req.user);
+      if (!isDocOwnedByEmployee(existing, empId, ['createdBy'])) {
+        return res.status(403).json({ success: false, message: 'Forbidden: you can only update your own reports' });
+      }
+    }
     const report = await MarketingActivityReport.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
-    if (!report) return res.status(404).json({ success: false, message: 'Activity report not found' });
     await syncMarketingEvidence({
       entityType: 'MarketingActivityReport',
       doc: report,
       body: req.body,
       user: req.user
     });
+    if (report.activityID && report.status) {
+      const nextActStatus =
+        report.status === 'in_progress'
+          ? 'in_progress'
+          : ['completed', 'submitted', 'reviewed'].includes(report.status)
+          ? 'completed'
+          : null;
+      if (nextActStatus) {
+        await MarketingActivity.findByIdAndUpdate(report.activityID, { status: nextActStatus });
+      }
+    }
     return res.json({ success: true, data: report });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update activity report');
@@ -837,6 +1023,17 @@ export const updateActivityReportStatus = async (req, res) => {
       body: req.body,
       user: req.user
     });
+    if (report.activityID && status) {
+      const nextActStatus =
+        status === 'in_progress'
+          ? 'in_progress'
+          : ['completed', 'submitted', 'reviewed'].includes(status)
+          ? 'completed'
+          : null;
+      if (nextActStatus) {
+        await MarketingActivity.findByIdAndUpdate(report.activityID, { status: nextActStatus });
+      }
+    }
     return res.json({ success: true, data: report });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update activity report status');

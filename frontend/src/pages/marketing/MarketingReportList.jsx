@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Paperclip, MessageSquare, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -38,6 +39,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingReportList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -112,10 +114,10 @@ export default function MarketingReportList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Activity Reports
+            {t('marketing.nav.reports', 'Activity Reports')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Execution reports, period dates, KPIs, hours, cost (ETB) & Evidence attachments
+            {t('marketing.reports.subtitle', 'Execution reports, period dates, KPIs, hours, cost (ETB) & Evidence attachments')}
           </p>
         </div>
         <button
@@ -128,7 +130,7 @@ export default function MarketingReportList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Activity Report</span>
+          <span>{t('marketing.reports.newBtn', 'New Activity Report')}</span>
         </button>
       </div>
 
@@ -139,7 +141,7 @@ export default function MarketingReportList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search report number, location, or description..."
+            placeholder={t('marketing.reports.searchPlaceholder', 'Search report number, location, or description...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -150,27 +152,27 @@ export default function MarketingReportList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Report #</th>
-                <th className="py-3 px-4">Channel / Period</th>
-                <th className="py-3 px-4">Description</th>
-                <th className="py-3 px-4">Hours</th>
-                <th className="py-3 px-4">Cost</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Created By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.reports.reportCol', 'Report #')}</th>
+                <th className="py-3 px-4">{t('marketing.common.channel', 'Channel')}</th>
+                <th className="py-3 px-4">{t('marketing.reports.descriptionCol', 'Description')}</th>
+                <th className="py-3 px-4">{t('marketing.reports.hoursCol', 'Hours')}</th>
+                <th className="py-3 px-4">{t('marketing.reports.costCol', 'Cost')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4">{t('marketing.common.createdBy', 'Created By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    Loading reports...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No activity reports found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

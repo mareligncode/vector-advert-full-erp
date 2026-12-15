@@ -140,15 +140,16 @@ router
   .route('/plans/:id')
   .get(getMarketingPlanById)
   .put(authorizeRoles(...MARKETING_LEAD_ROLES), updateMarketingPlan)
-  .delete(authorizeRoles(...MARKETING_LEAD_ROLES), deleteMarketingPlan);
+  .delete(authorizeRoles(...MARKETING_EXECUTIVE_APPROVERS), deleteMarketingPlan);
 
 router.post(
   '/plans/:id/approval',
+  authorizeRoles(...MARKETING_LEAD_ROLES),
   requireRolesForDecision(MARKETING_EXECUTIVE_APPROVERS),
   processMarketingPlanApproval
 );
-router.post('/plans/:id/comments', addMarketingPlanComment);
-router.patch('/plans/:id/comments/:commentId', editMarketingPlanComment);
+router.post('/plans/:id/comments', authorizeRoles(...MARKETING_LEAD_ROLES), addMarketingPlanComment);
+router.patch('/plans/:id/comments/:commentId', authorizeRoles(...MARKETING_LEAD_ROLES), editMarketingPlanComment);
 
 // 2. Marketing Activities
 router.route('/activities').get(getMarketingActivities).post(createMarketingActivity);
@@ -157,7 +158,11 @@ router
   .get(getMarketingActivityById)
   .put(updateMarketingActivity)
   .delete(authorizeRoles(...MARKETING_LEAD_ROLES), deleteMarketingActivity);
-router.patch('/activities/:id/status', updateMarketingActivityStatus);
+router.patch(
+  '/activities/:id/status',
+  authorizeRoles(...MARKETING_LEAD_ROLES),
+  updateMarketingActivityStatus
+);
 router.post('/activities/:id/comments', addMarketingActivityComment);
 router.patch('/activities/:id/comments/:commentId', editMarketingActivityComment);
 

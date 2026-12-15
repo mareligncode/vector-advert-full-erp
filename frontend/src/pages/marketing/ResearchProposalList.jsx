@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Paperclip, MessageSquare, ShieldCheck, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -15,6 +16,7 @@ import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 
 function ResearchProposalPage({ mode }) {
+  const { t } = useTranslation();
   const isResearch = mode === 'research';
   const service = isResearch ? marketingService.research : marketingService.proposals;
   const entityType = isResearch ? 'MarketResearch' : 'MarketingProposal';
@@ -97,12 +99,14 @@ function ResearchProposalPage({ mode }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            {isResearch ? 'Market Research' : 'Marketing Proposals'}
+            {isResearch
+              ? t('marketing.nav.research', 'Market Research')
+              : t('marketing.nav.proposals', 'Marketing Proposals')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             {isResearch
-              ? 'Market research studies, findings, cost, approval & Evidence'
-              : 'Campaign & sponsorship proposals, approval & Evidence'}
+              ? t('marketing.research.subtitle', 'Market research studies, findings, cost, approval & Evidence')
+              : t('marketing.proposals.subtitle', 'Campaign & sponsorship proposals, approval & Evidence')}
           </p>
         </div>
         <button
@@ -127,7 +131,11 @@ function ResearchProposalPage({ mode }) {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>{isResearch ? 'New Research' : 'New Proposal'}</span>
+          <span>
+            {isResearch
+              ? t('marketing.research.newBtn', 'New Research')
+              : t('marketing.proposals.newBtn', 'New Proposal')}
+          </span>
         </button>
       </div>
 
@@ -138,7 +146,7 @@ function ResearchProposalPage({ mode }) {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by number, code, title, or objective..."
+            placeholder={t('marketing.research.searchPlaceholder', 'Search by number, code, title, or objective...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -149,28 +157,28 @@ function ResearchProposalPage({ mode }) {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Code #</th>
-                <th className="py-3 px-4">Title</th>
-                <th className="py-3 px-4">Type</th>
-                {isResearch && <th className="py-3 px-4">Cost</th>}
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Approval</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4">Created By</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.research.codeCol', 'Code #')}</th>
+                <th className="py-3 px-4">{t('marketing.research.titleCol', 'Title')}</th>
+                <th className="py-3 px-4">{t('marketing.research.typeCol', 'Type')}</th>
+                {isResearch && <th className="py-3 px-4">{t('marketing.research.costCol', 'Cost')}</th>}
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.common.approval', 'Approval')}</th>
+                <th className="py-3 px-4">{t('marketing.common.status', 'Status')}</th>
+                <th className="py-3 px-4">{t('marketing.common.createdBy', 'Created By')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={isResearch ? 9 : 8} className="py-8 text-center text-slate-400">
-                    Loading...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={isResearch ? 9 : 8} className="py-8 text-center text-slate-400">
-                    No records found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (

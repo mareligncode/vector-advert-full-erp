@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
@@ -18,6 +19,7 @@ const EMPTY_FORM = {
 };
 
 export default function MarketingProductList() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -67,10 +69,10 @@ export default function MarketingProductList() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            Product Snapshots
+            {t('marketing.nav.products', 'Product Snapshots')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Available stock & VAT-inclusive pricing snapshots for marketing campaigns
+            {t('marketing.products.subtitle', 'Available stock & VAT-inclusive pricing snapshots for marketing campaigns')}
           </p>
         </div>
         <button
@@ -83,7 +85,7 @@ export default function MarketingProductList() {
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          <span>New Snapshot</span>
+          <span>{t('marketing.products.newBtn', 'New Snapshot')}</span>
         </button>
       </div>
 
@@ -94,7 +96,7 @@ export default function MarketingProductList() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search product code, name, or description..."
+            placeholder={t('marketing.products.searchPlaceholder', 'Search product code, name, or description...')}
             className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
           />
         </div>
@@ -105,27 +107,27 @@ export default function MarketingProductList() {
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238] text-slate-500 dark:text-slate-400 uppercase text-[11px]">
               <tr>
-                <th className="py-3 px-4">Code</th>
-                <th className="py-3 px-4">Product Name</th>
-                <th className="py-3 px-4">Unit</th>
-                <th className="py-3 px-4">Stock / Available</th>
-                <th className="py-3 px-4">Price (VAT Incl.)</th>
-                <th className="py-3 px-4">Priority</th>
-                <th className="py-3 px-4">Snapshot Date</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('marketing.products.codeCol', 'Code')}</th>
+                <th className="py-3 px-4">{t('marketing.products.nameCol', 'Product Name')}</th>
+                <th className="py-3 px-4">{t('marketing.products.unitCol', 'Unit')}</th>
+                <th className="py-3 px-4">{t('marketing.products.stockCol', 'Stock / Available')}</th>
+                <th className="py-3 px-4">{t('marketing.products.priceVatCol', 'Price (VAT Incl.)')}</th>
+                <th className="py-3 px-4">{t('marketing.common.priority', 'Priority')}</th>
+                <th className="py-3 px-4">{t('marketing.products.dateCol', 'Snapshot Date')}</th>
+                <th className="py-3 px-4 text-right">{t('marketing.common.actions', 'Actions')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    Loading snapshots...
+                    {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
               ) : items.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
-                    No product snapshots found.
+                    {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (
