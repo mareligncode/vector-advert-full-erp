@@ -80,14 +80,16 @@ export default function MarketingLayout() {
       <div className="shrink-0 w-full border-b border-slate-200/80 dark:border-slate-800/90 bg-white/95 dark:bg-[#0e1626]/95 backdrop-blur-md z-20 relative">
         <div className="w-full relative flex items-center">
           {canScrollLeft && (
-            <button
-              type="button"
-              onClick={() => scrollByAmount(-1)}
-              aria-label="Scroll navigation left"
-              className="hidden sm:flex items-center justify-center absolute left-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-white/95 dark:bg-[#0e1626]/95 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shadow-md hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-            </button>
+            <div className="absolute left-0 inset-y-0 z-10 flex items-center pl-2 pr-6 bg-gradient-to-r from-white via-white/95 to-transparent dark:from-[#0e1626] dark:via-[#0e1626]/95 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => scrollByAmount(-1)}
+                aria-label="Scroll navigation left"
+                className="pointer-events-auto p-1.5 rounded-xl bg-white dark:bg-[#152238] border border-slate-200 dark:border-slate-700 shadow-md hover:border-[#00ced1] transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4 text-[#00ced1]" />
+              </button>
+            </div>
           )}
 
           <div
@@ -120,14 +122,16 @@ export default function MarketingLayout() {
           </div>
 
           {canScrollRight && (
-            <button
-              type="button"
-              onClick={() => scrollByAmount(1)}
-              aria-label="Scroll navigation right"
-              className="hidden sm:flex items-center justify-center absolute right-2 top-1/2 -translate-y-1/2 z-10 w-8 h-8 rounded-lg bg-white/95 dark:bg-[#0e1626]/95 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 shadow-md hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
-            >
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            <div className="absolute right-0 inset-y-0 z-10 flex items-center pr-2 pl-6 bg-gradient-to-l from-white via-white/95 to-transparent dark:from-[#0e1626] dark:via-[#0e1626]/95 pointer-events-none">
+              <button
+                type="button"
+                onClick={() => scrollByAmount(1)}
+                aria-label="Scroll navigation right"
+                className="pointer-events-auto p-1.5 rounded-xl bg-white dark:bg-[#152238] border border-slate-200 dark:border-slate-700 shadow-md hover:border-[#00ced1] transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4 text-[#00ced1]" />
+              </button>
+            </div>
           )}
         </div>
       </div>
