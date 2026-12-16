@@ -56,6 +56,7 @@ import {
   editMarketingProposalComment,
   createKPITracker,
   getKPITrackers,
+  getKPIPlanAchievementSummary,
   getKPITrackerById,
   updateKPITracker,
   deleteKPITracker,
@@ -225,12 +226,16 @@ router.post(
 router.post('/proposals/:id/comments', addMarketingProposalComment);
 router.patch('/proposals/:id/comments/:commentId', editMarketingProposalComment);
 
-// 7. KPI Trackers
-router.route('/kpi-trackers').get(getKPITrackers).post(createKPITracker);
+// 7. KPI Trackers (Staff cannot record/edit KPIs manually; auto-generated from Activity Reports)
+router
+  .route('/kpi-trackers')
+  .get(getKPITrackers)
+  .post(authorizeRoles(...MARKETING_LEAD_ROLES), createKPITracker);
+router.get('/kpi-trackers/summary', getKPIPlanAchievementSummary);
 router
   .route('/kpi-trackers/:id')
   .get(getKPITrackerById)
-  .put(updateKPITracker)
+  .put(authorizeRoles(...MARKETING_LEAD_ROLES), updateKPITracker)
   .delete(authorizeRoles(...MARKETING_LEAD_ROLES), deleteKPITracker);
 
 // 8. Budget Requests

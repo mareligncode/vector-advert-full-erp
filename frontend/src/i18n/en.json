@@ -1396,7 +1396,15 @@
       "resubmit": "Resubmit After Revision",
       "remove": "Remove",
       "linkedPlan": "Linked Plan (Optional)",
-      "linkedActivity": "Linked Activity (Optional)"
+      "linkedActivity": "Linked Activity (Optional)",
+      "approvalTitle": "Approval: {{number}}",
+      "commentsTitle": "Comments • {{number}}",
+      "draftOnlyStaff": "Starts as draft; submit via Approval workflow",
+      "evidenceSummary": "Evidence Summary",
+      "attachmentsCount": "{{count}} attachment(s)",
+      "notesCount": "{{count}} note(s)",
+      "noEvidence": "No evidence attached yet.",
+      "actionFailed": "Failed to submit approval action"
     },
     "cards": {
       "plansSub": "{{approved}} approved • {{pending}} pending",
@@ -1508,6 +1516,7 @@
       "costCol": "Cost",
       "codePlaceholder": "Research Code (Optional)",
       "typePlaceholder": "Research Type",
+      "dateLabel": "Research Date",
       "objective": "Objective",
       "problemsFound": "Problems Found",
       "correctiveAction": "Corrective Action",
@@ -1518,7 +1527,8 @@
       "newBtn": "New Proposal",
       "createTitle": "New Marketing Proposal",
       "codePlaceholder": "Proposal Code (Optional)",
-      "typePlaceholder": "Proposal Type"
+      "typePlaceholder": "Proposal Type",
+      "dateLabel": "Proposal Date"
     },
     "kpi": {
       "subtitle": "Track planned vs actual metrics with automatic variance calculation",
@@ -1532,9 +1542,32 @@
       "varianceCol": "Variance",
       "ratingCol": "Rating",
       "recordedByCol": "Recorded By",
+      "achievedCol": "Achieved %",
       "analysisNotes": "Analysis Notes",
       "saveKpi": "Save KPI",
-      "deleteConfirm": "Delete KPI record?"
+      "deleteConfirm": "Delete KPI record?",
+      "editTitle": "Edit {{number}}",
+      "planAchievement": "Plan Achievement Overview",
+      "overallAchieved": "Final Achieved",
+      "kpiAchieved": "KPI Achieved",
+      "tasksCompleted": "Subtasks Completed",
+      "linkedPlanKpi": "Linked Plan KPI (Auto-fills Target)",
+      "selectPlanKpi": "Select Plan KPI (Optional)",
+      "selectMainTask": "Pick Plan Main Task (Optional)",
+      "measurementUnit": "Measurement Unit",
+      "revenueEtb": "Revenue Generated (ETB)",
+      "recordedDate": "Recorded Date",
+      "customDate": "Custom Date",
+      "allPlans": "All Plans",
+      "trackerEntries": "{{count}} entry(ies)",
+      "noPlanKpis": "Create or link a Marketing Plan with KPIs to track final achievement.",
+      "planSummaryTitle": "Plan Achievement Rollup",
+      "staffAutoNotice": "Marketing staff KPIs are automatically generated from your completed/submitted Activity Reports.",
+      "sourceCol": "Source",
+      "fromReport": "Report: {{number}}",
+      "manualEntry": "Manual (Lead)",
+      "linkedActivity": "Linked Activity",
+      "reportSyncHint": "Completed or submitted report KPIs automatically update KPI Tracker and Marketing Plan achievement."
     },
     "budgets": {
       "subtitle": "Itemized budget requests with automatic ETB subtotal, VAT, approval & Evidence",

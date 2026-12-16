@@ -1396,7 +1396,15 @@
       "resubmit": "ከማስተካከያ በኋላ ድጋሚ ላክ",
       "remove": "አስወግድ",
       "linkedPlan": "የተሳሰረ እቅድ (አማራጭ)",
-      "linkedActivity": "የተሳሰረ ተግባር (አማራጭ)"
+      "linkedActivity": "የተሳሰረ ተግባር (አማራጭ)",
+      "approvalTitle": "ማጽደቂያ፡ {{number}}",
+      "commentsTitle": "አስተያየቶች • {{number}}",
+      "draftOnlyStaff": "በረቂቅ ይጀምራል፤ ለማጽደቅ በማጽደቂያ ሂደት ይላኩ",
+      "evidenceSummary": "የማስረጃ ማጠቃለያ",
+      "attachmentsCount": "{{count}} ፋይል(ሎች)",
+      "notesCount": "{{count}} ማስታወሻ(ዎች)",
+      "noEvidence": "እስካሁን ማስረጃ አልተያያዘም።",
+      "actionFailed": "የማጽደቅ ድርጊቱን መላክ አልተቻለም"
     },
     "cards": {
       "plansSub": "{{approved}} የጸደቁ • {{pending}} በመጠባበቅ ላይ",
@@ -1508,6 +1516,7 @@
       "costCol": "ወጪ",
       "codePlaceholder": "የጥናት ኮድ (አማራጭ)",
       "typePlaceholder": "የጥናት አይነት",
+      "dateLabel": "የጥናት ቀን",
       "objective": "ዓላማ",
       "problemsFound": "የተገኙ ችግሮች",
       "correctiveAction": "የማስተካከያ እርምጃ",
@@ -1518,7 +1527,8 @@
       "newBtn": "አዲስ ፕሮፖዛል",
       "createTitle": "አዲስ የማርኬቲንግ ፕሮፖዛል",
       "codePlaceholder": "የፕሮፖዛል ኮድ (አማራጭ)",
-      "typePlaceholder": "የፕሮፖዛል አይነት"
+      "typePlaceholder": "የፕሮፖዛል አይነት",
+      "dateLabel": "የፕሮፖዛል ቀን"
     },
     "kpi": {
       "subtitle": "የታቀደ ከተከናወነ ጋር በራስ-ሰር ልዩነት ስሌት ይከታተሉ",
@@ -1532,9 +1542,32 @@
       "varianceCol": "ልዩነት",
       "ratingCol": "ደረጃ",
       "recordedByCol": "የመዘገበው",
+      "achievedCol": "የተሳካ %",
       "analysisNotes": "የትንታኔ ማስታወሻዎች",
       "saveKpi": "KPI አስቀምጥ",
-      "deleteConfirm": "የKPI መዝገቡን መሰረዝ ይፈልጋሉ?"
+      "deleteConfirm": "የKPI መዝገቡን መሰረዝ ይፈልጋሉ?",
+      "editTitle": "{{number}} አርትዕ",
+      "planAchievement": "የእቅድ አፈጻጸም ማጠቃለያ",
+      "overallAchieved": "ጠቅላላ የተሳካ",
+      "kpiAchieved": "የKPI ስኬት",
+      "tasksCompleted": "የተጠናቀቁ ንዑስ ተግባራት",
+      "linkedPlanKpi": "የተሳሰረ የእቅድ KPI (ዒላማውን በራስ-ሰር ይሞላል)",
+      "selectPlanKpi": "የእቅድ KPI ይምረጡ (አማራጭ)",
+      "selectMainTask": "የእቅድ ዋና ተግባር ይምረጡ (አማራጭ)",
+      "measurementUnit": "መለኪያ",
+      "revenueEtb": "የተገኘ ገቢ (ብር)",
+      "recordedDate": "የተመዘገበበት ቀን",
+      "customDate": "ልዩ ቀን",
+      "allPlans": "ሁሉም እቅዶች",
+      "trackerEntries": "{{count}} መዝገብ(ዎች)",
+      "noPlanKpis": "የመጨረሻውን ስኬት ለመከታተል KPI ያለው የማርኬቲንግ እቅድ ያገናኙ።",
+      "planSummaryTitle": "የእቅድ አፈጻጸም ድምር",
+      "staffAutoNotice": "የማርኬቲንግ ሰራተኞች KPI ከተጠናቀቁ ወይም ከቀረቡ የተግባር ሪፖርቶች በራስ-ሰር ይፈጠራሉ።",
+      "sourceCol": "ምንጭ",
+      "fromReport": "ሪፖርት፡ {{number}}",
+      "manualEntry": "በእጅ የተመዘገበ",
+      "linkedActivity": "የተሳሰረ ተግባር",
+      "reportSyncHint": "የተጠናቀቁ ወይም የቀረቡ የሪፖርት KPIዎች የKPI መከታተያ እና የእቅድ አፈጻጸምን በራስ-ሰር ያዘምናሉ።"
     },
     "budgets": {
       "subtitle": "ዝርዝር የበጀት ጥያቄዎች ከራስ-ሰር ድምር፣ VAT፣ ማጽደቂያ እና ማስረጃ ጋር",

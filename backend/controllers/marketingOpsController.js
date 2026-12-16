@@ -1,6 +1,7 @@
 import MarketResearch from '../models/MarketResearch.js';
 import MarketingProposal from '../models/MarketingProposal.js';
 import MarketingKPITracker from '../models/MarketingKPITracker.js';
+import MarketingPlan from '../models/MarketingPlan.js';
 import MarketingBudgetRequest from '../models/MarketingBudgetRequest.js';
 import MarketingProductSnapshot from '../models/MarketingProductSnapshot.js';
 import Tender from '../models/Tender.js';
@@ -10,21 +11,45 @@ import {
   generateMarketingNumber,
   parsePagination,
   buildSearchFilter,
+  isValidObjectId,
   handleMarketingError,
   addChatCommentToDoc,
   editChatCommentOnDoc,
   applyApprovalAction,
   syncMarketingEvidence,
   isMarketingLeadUser,
+  isOnlyCooUser,
+  COO_VISIBLE_PLAN_FILTER,
   buildStaffOwnFilter,
-  assertStaffOwnership
+  assertStaffOwnership,
+  computePlanAchievementSummary
 } from './marketingHelpers.js';
+import {
+  recalculateMarketingPlanFromTrackers
+} from './marketingKpiSync.js';
 
 const EMP_SELECT = 'employeeNumber name department jobTitle';
 
 // ==========================================
 // 5. MarketResearch
 // ==========================================
+const buildStaffSafePayload = (body = {}, user, { isCreate = false } = {}) => {
+  const payload = { ...body };
+  if (isMarketingLeadUser(user)) return payload;
+
+  delete payload.status;
+  delete payload.approvalStatus;
+  delete payload.requestedBy;
+  delete payload.reviewedBy;
+  delete payload.createdBy;
+
+  if (isCreate) {
+    payload.status = 'draft';
+    payload.approvalStatus = 'not_requested';
+  }
+  return payload;
+};
+
 export const createMarketResearch = async (req, res) => {
   try {
     const employeeId = await resolveEmployeeId(req.user);
@@ -32,11 +57,12 @@ export const createMarketResearch = async (req, res) => {
       req.body.researchNumber ||
       (await generateMarketingNumber(MarketResearch, 'researchNumber', 'MKT-RES'));
 
+    const payload = buildStaffSafePayload(req.body, req.user, { isCreate: true });
     const doc = await MarketResearch.create({
-      ...req.body,
+      ...payload,
       researchNumber,
-      researchCode: req.body.researchCode || researchNumber,
-      createdBy: req.body.createdBy || employeeId
+      researchCode: payload.researchCode || researchNumber,
+      createdBy: isMarketingLeadUser(req.user) ? payload.createdBy || employeeId : employeeId
     });
     await syncMarketingEvidence({ entityType: 'MarketResearch', doc, body: req.body, user: req.user });
     return res.status(201).json({ success: true, data: doc });
@@ -105,7 +131,8 @@ export const updateMarketResearch = async (req, res) => {
     const existing = await MarketResearch.findById(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: 'Market research not found' });
     if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
-    const doc = await MarketResearch.findByIdAndUpdate(req.params.id, req.body, {
+    const updatePayload = buildStaffSafePayload(req.body, req.user);
+    const doc = await MarketResearch.findByIdAndUpdate(req.params.id, updatePayload, {
       new: true,
       runValidators: true
     });
@@ -120,6 +147,7 @@ export const processMarketResearchApproval = async (req, res) => {
   try {
     const doc = await MarketResearch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Market research not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
 
     const { action = 'requested', comment, attachments } = req.body || {};
     const actorEmployeeId = await resolveEmployeeId(req.user);
@@ -160,6 +188,7 @@ export const addMarketResearchComment = async (req, res) => {
   try {
     const doc = await MarketResearch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Market research not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return addChatCommentToDoc({ doc, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to add market research comment');
@@ -170,6 +199,7 @@ export const editMarketResearchComment = async (req, res) => {
   try {
     const doc = await MarketResearch.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Market research not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return editChatCommentOnDoc({ doc, commentId: req.params.commentId, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to edit market research comment');
@@ -186,11 +216,12 @@ export const createMarketingProposal = async (req, res) => {
       req.body.proposalNumber ||
       (await generateMarketingNumber(MarketingProposal, 'proposalNumber', 'MKT-PRP'));
 
+    const payload = buildStaffSafePayload(req.body, req.user, { isCreate: true });
     const doc = await MarketingProposal.create({
-      ...req.body,
+      ...payload,
       proposalNumber,
-      proposalCode: req.body.proposalCode || proposalNumber,
-      createdBy: req.body.createdBy || employeeId
+      proposalCode: payload.proposalCode || proposalNumber,
+      createdBy: isMarketingLeadUser(req.user) ? payload.createdBy || employeeId : employeeId
     });
     await syncMarketingEvidence({ entityType: 'MarketingProposal', doc, body: req.body, user: req.user });
     return res.status(201).json({ success: true, data: doc });
@@ -259,7 +290,8 @@ export const updateMarketingProposal = async (req, res) => {
     const existing = await MarketingProposal.findById(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
     if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
-    const doc = await MarketingProposal.findByIdAndUpdate(req.params.id, req.body, {
+    const updatePayload = buildStaffSafePayload(req.body, req.user);
+    const doc = await MarketingProposal.findByIdAndUpdate(req.params.id, updatePayload, {
       new: true,
       runValidators: true
     });
@@ -274,6 +306,7 @@ export const processMarketingProposalApproval = async (req, res) => {
   try {
     const doc = await MarketingProposal.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
 
     const { action = 'requested', comment, attachments } = req.body || {};
     const actorEmployeeId = await resolveEmployeeId(req.user);
@@ -314,6 +347,7 @@ export const addMarketingProposalComment = async (req, res) => {
   try {
     const doc = await MarketingProposal.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return addChatCommentToDoc({ doc, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to add proposal comment');
@@ -324,6 +358,7 @@ export const editMarketingProposalComment = async (req, res) => {
   try {
     const doc = await MarketingProposal.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Marketing proposal not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return editChatCommentOnDoc({ doc, commentId: req.params.commentId, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to edit proposal comment');
@@ -333,19 +368,84 @@ export const editMarketingProposalComment = async (req, res) => {
 // ==========================================
 // 7. MarketingKPITracker
 // ==========================================
+const KPI_POPULATE_PLAN_SELECT = 'planNumber planID planType periodType status startDate endDate kpi goal';
+
+const prepareKPITrackerPayload = async (body = {}, user, { isCreate = false } = {}) => {
+  const payload = { ...body };
+  delete payload.varianceValue;
+  delete payload.achievedPercentage;
+  if (!isMarketingLeadUser(user)) {
+    delete payload.createdBy;
+    delete payload.trackerNumber;
+  }
+
+  let planDoc = null;
+  if (payload.planID) {
+    if (!isValidObjectId(payload.planID)) {
+      return { error: 'Invalid marketing plan ID', status: 400 };
+    }
+    planDoc = await MarketingPlan.findOne({ _id: payload.planID, isDeleted: false }).lean();
+    if (!planDoc) {
+      return { error: 'Linked marketing plan not found', status: 404 };
+    }
+    if (!payload.planType && planDoc.periodType) {
+      payload.planType = planDoc.periodType;
+    }
+    if (payload.planKpiId) {
+      const matchedKpi = (planDoc.kpi || []).find(
+        (k) => String(k._id) === String(payload.planKpiId)
+      );
+      if (matchedKpi) {
+        payload.kpiName = matchedKpi.name;
+        if (!payload.measurementUnit && matchedKpi.measurementUnit) {
+          payload.measurementUnit = matchedKpi.measurementUnit;
+        }
+        if (
+          (payload.plannedValue === undefined || payload.plannedValue === '' || Number(payload.plannedValue) === 0) &&
+          Number(matchedKpi.targetNumber || 0) > 0
+        ) {
+          payload.plannedValue = Number(matchedKpi.targetNumber);
+        }
+        if (!payload.mainTask || !String(payload.mainTask).trim()) {
+          payload.mainTask = matchedKpi.name;
+        }
+      }
+    }
+  } else if (isCreate || 'planID' in body) {
+    payload.planID = isCreate ? undefined : null;
+    payload.planKpiId = null;
+  }
+
+  return { payload, planDoc };
+};
+
 export const createKPITracker = async (req, res) => {
   try {
+    if (!isMarketingLeadUser(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: marketing staff KPIs come automatically from completed/submitted Activity Reports'
+      });
+    }
     const employeeId = await resolveEmployeeId(req.user);
+    const { payload, error, status } = await prepareKPITrackerPayload(req.body, req.user, {
+      isCreate: true
+    });
+    if (error) return res.status(status).json({ success: false, message: error });
+
     const trackerNumber =
-      req.body.trackerNumber ||
+      payload.trackerNumber ||
       (await generateMarketingNumber(MarketingKPITracker, 'trackerNumber', 'MKT-KPI'));
 
     const doc = await MarketingKPITracker.create({
-      ...req.body,
+      ...payload,
+      sourceType: payload.reportID ? 'activity_report' : 'manual',
       trackerNumber,
-      createdBy: req.body.createdBy || employeeId
+      createdBy: payload.createdBy || employeeId
     });
-    return res.status(201).json({ success: true, data: doc });
+
+    const planSummary = await recalculateMarketingPlanFromTrackers(doc.planID, [doc.planKpiId]);
+    return res.status(201).json({ success: true, data: doc, planSummary });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to create KPI tracker');
   }
@@ -366,6 +466,7 @@ export const getKPITrackers = async (req, res) => {
     const searchFilter = buildSearchFilter(req.query.search, [
       'trackerNumber',
       'mainTask',
+      'kpiName',
       'analysisNotes'
     ]);
     if (searchFilter) Object.assign(filter, searchFilter);
@@ -373,7 +474,9 @@ export const getKPITrackers = async (req, res) => {
     const [items, total] = await Promise.all([
       MarketingKPITracker.find(filter)
         .populate('createdBy', EMP_SELECT)
-        .populate('planID', 'planNumber planType periodType')
+        .populate('planID', KPI_POPULATE_PLAN_SELECT)
+        .populate('activityID', 'activityNumber taskDetail mainTaskReference')
+        .populate('reportID', 'reportNumber reportDate status')
         .sort({ recordedDate: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -390,11 +493,84 @@ export const getKPITrackers = async (req, res) => {
   }
 };
 
+export const getKPIPlanAchievementSummary = async (req, res) => {
+  try {
+    const planFilter = {
+      isDeleted: false,
+      ...(isOnlyCooUser(req.user) ? COO_VISIBLE_PLAN_FILTER : {})
+    };
+    if (req.query.planID && isValidObjectId(req.query.planID)) {
+      planFilter._id = req.query.planID;
+    }
+
+    const plans = await MarketingPlan.find(planFilter)
+      .select('planNumber planID planType periodType status approvalStatus startDate endDate budget goal kpi')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
+
+    const planIds = plans.map((p) => p._id);
+    const trackerAgg = planIds.length
+      ? await MarketingKPITracker.aggregate([
+          { $match: { planID: { $in: planIds } } },
+          {
+            $group: {
+              _id: '$planID',
+              entriesCount: { $sum: 1 },
+              totalPlanned: { $sum: '$plannedValue' },
+              totalActual: { $sum: '$actualValue' },
+              totalRevenue: { $sum: '$revenueGenerated' },
+              lastRecordedAt: { $max: '$recordedDate' }
+            }
+          }
+        ])
+      : [];
+
+    const trackerMap = new Map(trackerAgg.map((row) => [String(row._id), row]));
+    const summaryRows = plans.map((plan) => {
+      const summary = computePlanAchievementSummary(plan);
+      const tStats = trackerMap.get(String(plan._id)) || {
+        entriesCount: 0,
+        totalPlanned: 0,
+        totalActual: 0,
+        totalRevenue: 0,
+        lastRecordedAt: null
+      };
+      return {
+        _id: plan._id,
+        planNumber: plan.planNumber,
+        planID: plan.planID,
+        planType: plan.planType,
+        periodType: plan.periodType,
+        status: plan.status,
+        approvalStatus: plan.approvalStatus,
+        startDate: plan.startDate,
+        endDate: plan.endDate,
+        kpi: plan.kpi || [],
+        summary,
+        trackerStats: {
+          entriesCount: tStats.entriesCount,
+          totalPlanned: tStats.totalPlanned,
+          totalActual: tStats.totalActual,
+          totalRevenue: tStats.totalRevenue,
+          lastRecordedAt: tStats.lastRecordedAt
+        }
+      };
+    });
+
+    return res.json({ success: true, data: summaryRows });
+  } catch (err) {
+    return handleMarketingError(res, err, 'Failed to fetch KPI plan achievement summary');
+  }
+};
+
 export const getKPITrackerById = async (req, res) => {
   try {
     const doc = await MarketingKPITracker.findById(req.params.id)
       .populate('createdBy', EMP_SELECT)
-      .populate('planID', 'planNumber planType periodType');
+      .populate('planID', KPI_POPULATE_PLAN_SELECT)
+      .populate('activityID', 'activityNumber taskDetail mainTaskReference')
+      .populate('reportID', 'reportNumber reportDate status');
     if (!doc) return res.status(404).json({ success: false, message: 'KPI tracker not found' });
     if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     return res.json({ success: true, data: doc });
@@ -405,18 +581,35 @@ export const getKPITrackerById = async (req, res) => {
 
 export const updateKPITracker = async (req, res) => {
   try {
+    if (!isMarketingLeadUser(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: marketing staff cannot edit KPI tracker records directly; update your Activity Report instead'
+      });
+    }
     const doc = await MarketingKPITracker.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'KPI tracker not found' });
-    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
-    Object.assign(doc, req.body);
+
+    const prevPlanId = doc.planID ? String(doc.planID) : null;
+    const prevKpiId = doc.planKpiId ? String(doc.planKpiId) : null;
+
+    const { payload, error, status } = await prepareKPITrackerPayload(req.body, req.user);
+    if (error) return res.status(status).json({ success: false, message: error });
+
+    Object.assign(doc, payload);
     await doc.save();
-    await syncMarketingEvidence({
-      entityType: 'MarketingBudgetRequest',
-      doc,
-      body: req.body,
-      user: req.user
-    });
-    return res.json({ success: true, data: doc });
+
+    const nextPlanId = doc.planID ? String(doc.planID) : null;
+    const nextKpiId = doc.planKpiId ? String(doc.planKpiId) : null;
+
+    if (prevPlanId && prevPlanId !== nextPlanId) {
+      await recalculateMarketingPlanFromTrackers(prevPlanId, [prevKpiId]);
+    }
+    const planSummary = nextPlanId
+      ? await recalculateMarketingPlanFromTrackers(nextPlanId, [prevKpiId, nextKpiId])
+      : null;
+
+    return res.json({ success: true, data: doc, planSummary });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update KPI tracker');
   }
@@ -426,7 +619,8 @@ export const deleteKPITracker = async (req, res) => {
   try {
     const doc = await MarketingKPITracker.findByIdAndDelete(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'KPI tracker not found' });
-    return res.json({ success: true, message: 'KPI tracker deleted' });
+    const planSummary = await recalculateMarketingPlanFromTrackers(doc.planID, [doc.planKpiId]);
+    return res.json({ success: true, message: 'KPI tracker deleted', planSummary });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to delete KPI tracker');
   }
@@ -575,6 +769,7 @@ export const addBudgetRequestComment = async (req, res) => {
   try {
     const doc = await MarketingBudgetRequest.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Budget request not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['requestedBy']))) return;
     return addChatCommentToDoc({ doc, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to add budget request comment');
@@ -585,6 +780,7 @@ export const editBudgetRequestComment = async (req, res) => {
   try {
     const doc = await MarketingBudgetRequest.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Budget request not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['requestedBy']))) return;
     return editChatCommentOnDoc({ doc, commentId: req.params.commentId, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to edit budget request comment');
@@ -844,6 +1040,7 @@ export const addTenderComment = async (req, res) => {
   try {
     const doc = await Tender.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Tender not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return addChatCommentToDoc({ doc, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to add tender comment');
@@ -854,6 +1051,7 @@ export const editTenderComment = async (req, res) => {
   try {
     const doc = await Tender.findById(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Tender not found' });
+    if (!(await assertStaffOwnership(doc, req, res, ['createdBy', 'requestedBy']))) return;
     return editChatCommentOnDoc({ doc, commentId: req.params.commentId, req, res });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to edit tender comment');

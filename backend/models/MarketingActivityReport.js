@@ -7,8 +7,11 @@ import {
 
 const reportKpiSchema = new mongoose.Schema(
   {
+    planKpiId: { type: mongoose.Schema.Types.ObjectId, default: null },
+    kpiName: { type: String, trim: true },
     measurementUnit: { type: String, trim: true },
     targetNumber: { type: Number, default: 0 },
+    actualValue: { type: Number, default: 0 },
     achievedPercentage: { type: Number, default: 0 },
     amountBirr: { type: Number, default: 0 }
   },

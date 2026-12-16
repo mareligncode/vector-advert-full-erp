@@ -28,7 +28,8 @@ import {
   formatDate,
   formatBirr,
   formatEmpName,
-  translateMarketingEnum
+  translateMarketingEnum,
+  computeClientPlanAchievement
 } from './components/MarketingBadges';
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
@@ -291,7 +292,9 @@ export default function MarketingPlanList() {
 
   const openDetail = async (plan) => {
     const res = await marketingService.plans.get(plan._id);
-    if (res.success) setDetailTarget(res.data);
+    if (res.success) {
+      setDetailTarget({ ...res.data, _achievementSummary: res.achievementSummary });
+    }
   };
 
   const openComments = async (plan) => {
@@ -408,7 +411,12 @@ export default function MarketingPlanList() {
                             >
                               <span>
                                 {k.name}
-                                {k.targetNumber ? `: ${k.targetNumber}` : ''}
+                                {k.targetNumber
+                                  ? `: ${k.actualNumber || 0}/${k.targetNumber} (${
+                                      k.planAchieved ??
+                                      Math.round(((k.actualNumber || 0) / k.targetNumber) * 100)
+                                    }%)`
+                                  : ''}
                               </span>
                               {Number(k.performanceRating) > 0 && (
                                 <span className="px-1 rounded bg-amber-400/20 text-amber-600 dark:text-amber-300">
@@ -1243,6 +1251,44 @@ export default function MarketingPlanList() {
               ))}
             </div>
 
+            {(() => {
+              const summary =
+                detailTarget._achievementSummary || computeClientPlanAchievement(detailTarget);
+              return (
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200/70 dark:border-slate-800 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-extrabold text-slate-800 dark:text-slate-200">
+                      {t('marketing.kpi.planSummaryTitle', 'Plan Achievement Rollup')}
+                    </span>
+                    <span className="font-extrabold text-[#00ced1]">
+                      {t('marketing.kpi.overallAchieved', 'Final Achieved')}: {summary.overallAchievedPct}%
+                    </span>
+                  </div>
+                  <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                    <div
+                      className="h-full bg-[#00ced1] transition-all"
+                      style={{ width: `${Math.min(100, Math.max(0, summary.overallAchievedPct))}%` }}
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-4 text-[11px] text-slate-500 dark:text-slate-400">
+                    <span>
+                      {t('marketing.kpi.kpiAchieved', 'KPI Achieved')}: <strong>{summary.kpiAchievedPct}%</strong>
+                    </span>
+                    <span>
+                      {t('marketing.kpi.tasksCompleted', 'Subtasks Completed')}:{' '}
+                      <strong>
+                        {summary.completedSubtasks}/{summary.totalSubtasks} ({summary.taskCompletionPct}%)
+                      </strong>
+                    </span>
+                    <span>
+                      {t('marketing.kpi.revenueEtb', 'Revenue Generated (ETB)')}:{' '}
+                      <strong>{formatBirr(summary.revenueTotal)}</strong>
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
+
             {detailTarget.kpi?.length > 0 && (
               <div>
                 <h4 className="font-extrabold text-slate-800 dark:text-slate-200 mb-2">
@@ -1251,11 +1297,20 @@ export default function MarketingPlanList() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {detailTarget.kpi.map((k, i) => (
                     <div key={i} className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#152238]">
-                      <div className="font-bold">{k.name}</div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold">{k.name}</span>
+                        <span className="text-[11px] font-extrabold text-[#00ced1]">
+                          {k.planAchieved ??
+                            (k.targetNumber > 0
+                              ? Number(((Number(k.actualNumber || 0) / k.targetNumber) * 100).toFixed(2))
+                              : 0)}
+                          %
+                        </span>
+                      </div>
                       <div className="text-[11px] text-slate-500">
                         {t('marketing.kpi.plannedCol', 'Target')}: {k.targetNumber} {k.measurementUnit} •{' '}
                         {t('marketing.kpi.actualCol', 'Actual')}: {k.actualNumber} •{' '}
-                        {t('marketing.kpi.ratingCol', 'Rating')}: {k.performanceRating}/5 •{' '}
+                        {t('marketing.kpi.ratingCol', 'Rating')}: {k.performanceRating || 0}/5 •{' '}
                         {formatBirr(k.revenueGenerated)}
                       </div>
                     </div>

@@ -10,6 +10,7 @@ import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 
 const EMPTY_FORM = {
   planID: '',
+  planKpiId: '',
   planType: 'monthly',
   channelType: 'digital',
   isOutOfPlan: false,
@@ -80,6 +81,7 @@ export default function MarketingActivityList() {
     const payload = {
       ...form,
       planID: form.planID || undefined,
+      planKpiId: form.planKpiId || null,
       mainActivityNumber: form.mainActivityNumber ? Number(form.mainActivityNumber) : undefined,
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
@@ -276,6 +278,7 @@ export default function MarketingActivityList() {
                             setEditing(item);
                             setForm({
                               planID: item.planID?._id || item.planID || '',
+                              planKpiId: item.planKpiId || '',
                               planType: item.planType || 'monthly',
                               channelType: item.channelType || 'digital',
                               isOutOfPlan: Boolean(item.isOutOfPlan),
@@ -334,7 +337,17 @@ export default function MarketingActivityList() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <select
                   value={form.planID}
-                  onChange={(e) => setForm({ ...form, planID: e.target.value })}
+                  onChange={(e) => {
+                    const nextPlanId = e.target.value;
+                    const chosenPlan = plans.find((p) => String(p._id) === String(nextPlanId));
+                    setForm((p) => ({
+                      ...p,
+                      planID: nextPlanId,
+                      planKpiId: '',
+                      planType: chosenPlan?.periodType || p.planType,
+                      channelType: chosenPlan?.planType || p.channelType
+                    }));
+                  }}
                   className="brand-input"
                 >
                   <option value="">Linked Plan (Optional)</option>
@@ -364,6 +377,33 @@ export default function MarketingActivityList() {
                   ))}
                 </select>
               </div>
+              {(() => {
+                const chosenPlan = plans.find((p) => String(p._id) === String(form.planID));
+                if (!chosenPlan?.kpi?.length) return null;
+                return (
+                  <select
+                    value={form.planKpiId}
+                    onChange={(e) => {
+                      const nextKpiId = e.target.value;
+                      const kpiItem = chosenPlan.kpi.find((k) => String(k._id) === String(nextKpiId));
+                      setForm((p) => ({
+                        ...p,
+                        planKpiId: nextKpiId,
+                        mainTaskReference:
+                          p.mainTaskReference || !kpiItem?.name ? p.mainTaskReference : kpiItem.name
+                      }));
+                    }}
+                    className="brand-input"
+                  >
+                    <option value="">{t('marketing.kpi.selectPlanKpi', 'Select Plan KPI (Optional)')}</option>
+                    {chosenPlan.kpi.map((k) => (
+                      <option key={k._id} value={k._id}>
+                        {k.name} ({k.targetNumber || 0} {k.measurementUnit || ''})
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <input
                   type="number"

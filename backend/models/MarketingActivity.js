@@ -12,6 +12,7 @@ const marketingActivitySchema = new mongoose.Schema(
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     createdDate: { type: Date, default: Date.now },
     planID: { type: mongoose.Schema.Types.ObjectId, ref: 'MarketingPlan' },
+    planKpiId: { type: mongoose.Schema.Types.ObjectId, default: null },
     planType: {
       type: String,
       enum: MARKETING_PERIOD_ENUM

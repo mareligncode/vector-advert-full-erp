@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { X, CheckCircle2, XCircle, RotateCcw, Send } from 'lucide-react';
 
@@ -115,6 +115,64 @@ export const formatEmpName = (emp) => {
   return full || emp.employeeNumber || '—';
 };
 
+export const computeClientPlanAchievement = (plan) => {
+  if (!plan) {
+    return {
+      kpiAchievedPct: 0,
+      revenueTotal: 0,
+      totalSubtasks: 0,
+      completedSubtasks: 0,
+      taskCompletionPct: 0,
+      overallAchievedPct: 0
+    };
+  }
+  const kpis = Array.isArray(plan.kpi) ? plan.kpi : [];
+  const pctValues = [];
+  let revenueTotal = 0;
+  for (const k of kpis) {
+    const target = Number(k?.targetNumber || 0);
+    const actual = Number(k?.actualNumber || 0);
+    revenueTotal += Number(k?.revenueGenerated || 0);
+    if (target > 0) pctValues.push((actual / target) * 100);
+    else if (Number(k?.planAchieved || 0) > 0) pctValues.push(Number(k.planAchieved));
+  }
+  const kpiAchievedPct =
+    pctValues.length > 0
+      ? Number((pctValues.reduce((s, v) => s + v, 0) / pctValues.length).toFixed(2))
+      : 0;
+
+  let totalSubtasks = 0;
+  let completedSubtasks = 0;
+  for (const g of Array.isArray(plan.goal) ? plan.goal : []) {
+    for (const mt of Array.isArray(g?.mainTasks) ? g.mainTasks : []) {
+      for (const st of Array.isArray(mt?.subtasks) ? mt.subtasks : []) {
+        totalSubtasks += 1;
+        if (st?.status === 'completed') completedSubtasks += 1;
+      }
+    }
+  }
+  const taskCompletionPct =
+    totalSubtasks > 0 ? Number(((completedSubtasks / totalSubtasks) * 100).toFixed(2)) : 0;
+
+  let overallAchievedPct = 0;
+  if (pctValues.length > 0 && totalSubtasks > 0) {
+    overallAchievedPct = Number(((kpiAchievedPct + taskCompletionPct) / 2).toFixed(2));
+  } else if (pctValues.length > 0) {
+    overallAchievedPct = kpiAchievedPct;
+  } else if (totalSubtasks > 0) {
+    overallAchievedPct = taskCompletionPct;
+  }
+
+  return {
+    kpiAchievedPct,
+    revenueTotal,
+    totalSubtasks,
+    completedSubtasks,
+    taskCompletionPct,
+    overallAchievedPct
+  };
+};
+
 export function ApprovalHistoryList({ history = [] }) {
   const { t } = useTranslation();
   if (!Array.isArray(history) || history.length === 0) {
@@ -179,6 +237,14 @@ export function ApprovalActionModal({
   const [comment, setComment] = useState('');
   const [ratings, setRatings] = useState({});
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isOpen) {
+      setAction(canDecide ? 'approved' : 'requested');
+      setError('');
+    }
+  }, [canDecide, isOpen]);
 
   if (!isOpen) return null;
 
@@ -194,10 +260,14 @@ export function ApprovalActionModal({
         { value: 'resubmitted', label: t('marketing.common.resubmit', 'Resubmit After Revision'), icon: RotateCcw, cls: 'text-amber-600' }
       ];
 
+  const validActionValues = actions.map((a) => a.value);
+  const activeAction = validActionValues.includes(action) ? action : actions[0]?.value;
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
       setSubmitting(true);
+      setError('');
       const kpiRatings =
         canDecide && Array.isArray(kpis)
           ? kpis
@@ -209,10 +279,16 @@ export function ApprovalActionModal({
               }))
               .filter((r) => r.performanceRating !== undefined && r.performanceRating !== '')
           : undefined;
-      await onSubmit({ action, comment, kpiRatings });
+      await onSubmit({ action: activeAction, comment, kpiRatings });
       setComment('');
       setRatings({});
       onClose();
+    } catch (err) {
+      setError(
+        err?.response?.data?.message ||
+          err?.message ||
+          t('marketing.common.actionFailed', 'Failed to submit approval action')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -242,7 +318,7 @@ export function ApprovalActionModal({
             <div className="grid grid-cols-1 gap-2">
               {actions.map((item) => {
                 const Icon = item.icon;
-                const active = action === item.value;
+                const active = activeAction === item.value;
                 return (
                   <button
                     key={item.value}
@@ -299,6 +375,12 @@ export function ApprovalActionModal({
               className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
             />
           </div>
+
+          {error && (
+            <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400 text-xs font-semibold">
+              {error}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2">
             <button

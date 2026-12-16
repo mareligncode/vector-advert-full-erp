@@ -17,7 +17,16 @@ import MarketingBudgetRequest from '../models/MarketingBudgetRequest.js';
 import MarketingProductSnapshot from '../models/MarketingProductSnapshot.js';
 import Tender from '../models/Tender.js';
 import TenderCPORecord from '../models/TenderCPORecord.js';
-import { applyApprovalAction } from '../controllers/marketingHelpers.js';
+import {
+  applyApprovalAction,
+  isMarketingLeadUser,
+  computePlanAchievementSummary,
+  normalizePlanKpiPercentages
+} from '../controllers/marketingHelpers.js';
+import {
+  normalizeReportKpis,
+  deriveKpiActivityStatus
+} from '../controllers/marketingKpiSync.js';
 
 function runUnitTests() {
   console.log('Running Marketing Backend Unit & Schema Tests...');
@@ -86,35 +95,83 @@ function runUnitTests() {
   assert.equal(plan.planApproval.approvalHistory.length, 2);
 
   // 4. Verify MarketingActivity, ApprovalRequest, Report, Research, Proposal
-  assert.equal(
-    new MarketingActivity({ planType: 'weekly', channelType: 'physical', taskDetail: 'Distribute flyers' }).validateSync(),
-    undefined
-  );
+  const act = new MarketingActivity({
+    planID: plan._id,
+    planKpiId: plan.kpi[0]._id,
+    planType: 'weekly',
+    channelType: 'physical',
+    taskDetail: 'Distribute flyers'
+  });
+  assert.equal(act.validateSync(), undefined);
   assert.equal(
     new MarketingActivityApprovalRequest({ activityNumber: 'MKT-ACT-2026-0001', taskDetail: 'Ad boost' }).validateSync(),
     undefined
   );
-  assert.equal(
-    new MarketingActivityReport({
-      channelType: 'physical',
-      timeSpentHours: 4,
-      costBirr: 800,
-      kpi: [{ measurementUnit: 'flyers', targetNumber: 500, achievedPercentage: 90, amountBirr: 800 }]
-    }).validateSync(),
-    undefined
-  );
+  const report = new MarketingActivityReport({
+    planID: plan._id,
+    activityID: act._id,
+    channelType: 'physical',
+    timeSpentHours: 4,
+    costBirr: 800,
+    kpi: [
+      {
+        planKpiId: plan.kpi[0]._id,
+        kpiName: 'Impressions',
+        measurementUnit: 'flyers',
+        targetNumber: 500,
+        actualValue: 450,
+        achievedPercentage: 90,
+        amountBirr: 800
+      }
+    ]
+  });
+  assert.equal(report.validateSync(), undefined);
   assert.equal(new MarketResearch({ title: 'Competitor Audit' }).validateSync(), undefined);
   assert.equal(new MarketingProposal({ title: 'Expo Sponsorship' }).validateSync(), undefined);
 
-  // 5. Verify MarketingKPITracker schema
+  // 5. Verify MarketingKPITracker schema & achievement helpers
   const tracker = new MarketingKPITracker({
+    planID: plan._id,
+    planKpiId: plan.kpi[0]._id,
+    activityID: act._id,
+    reportID: report._id,
+    sourceType: 'activity_report',
+    kpiName: 'Impressions',
+    measurementUnit: 'views',
     planType: 'monthly',
     mainTask: 'Leads',
     plannedValue: 100,
     actualValue: 120,
+    revenueGenerated: 5000,
     activityStatus: 'very_good'
   });
   assert.equal(tracker.validateSync(), undefined);
+
+  const normalizedRptKpis = normalizeReportKpis([
+    { measurementUnit: 'leads', targetNumber: 100, actualValue: 75, amountBirr: 2000 },
+    { measurementUnit: 'calls', targetNumber: 50, achievedPercentage: 80, amountBirr: 500 }
+  ]);
+  assert.equal(normalizedRptKpis[0].achievedPercentage, 75);
+  assert.equal(normalizedRptKpis[1].actualValue, 40);
+  assert.equal(deriveKpiActivityStatus(105), 'excellent');
+  assert.equal(deriveKpiActivityStatus(85), 'very_good');
+  assert.equal(deriveKpiActivityStatus(65), 'good');
+  assert.equal(deriveKpiActivityStatus(45), 'fair');
+  assert.equal(deriveKpiActivityStatus(20), 'poor');
+
+  const normalizedKpis = normalizePlanKpiPercentages([
+    { name: 'Impressions', targetNumber: 1000, actualNumber: 750, revenueGenerated: 4000 }
+  ]);
+  assert.equal(normalizedKpis[0].planAchieved, 75);
+
+  const planSummary = computePlanAchievementSummary({
+    kpi: normalizedKpis,
+    goal: [{ mainTasks: [{ subtasks: [{ status: 'completed' }, { status: 'pending' }] }] }]
+  });
+  assert.equal(planSummary.kpiAchievedPct, 75);
+  assert.equal(planSummary.taskCompletionPct, 50);
+  assert.equal(planSummary.overallAchievedPct, 62.5);
+  assert.equal(planSummary.revenueTotal, 4000);
 
   // 6. Verify MarketingBudgetRequest schema
   const budgetReq = new MarketingBudgetRequest({
@@ -173,6 +230,29 @@ function runUnitTests() {
   const app = express();
   app.use('/api/marketing', marketingRoutes);
   assert.ok(app);
+
+  // 10. Verify isMarketingLeadUser handles roles array, role fallback, and casing
+  assert.equal(isMarketingLeadUser({ roles: [ROLES.MARKETING_HEAD] }), true);
+  assert.equal(isMarketingLeadUser({ roles: ['COO'] }), true);
+  assert.equal(isMarketingLeadUser({ role: 'marketinghead' }), true);
+  assert.equal(isMarketingLeadUser({ roles: [ROLES.MARKETING_STAFF] }), false);
+  assert.equal(isMarketingLeadUser({ roles: [ROLES.CAO] }), false);
+
+  // 11. Verify KPI manual create/update routes guard against marketingstaff
+  const kpiBaseLayer = marketingRoutes.stack.find((l) => l.route?.path === '/kpi-trackers');
+  const kpiItemLayer = marketingRoutes.stack.find((l) => l.route?.path === '/kpi-trackers/:id');
+  const postHandlers = kpiBaseLayer?.route?.stack.filter((s) => s.method === 'post') || [];
+  const putHandlers = kpiItemLayer?.route?.stack.filter((s) => s.method === 'put') || [];
+  assert.ok(postHandlers.length >= 2, 'POST /kpi-trackers must include role authorization middleware');
+  assert.ok(putHandlers.length >= 2, 'PUT /kpi-trackers/:id must include role authorization middleware');
+
+  let deniedStatus = null;
+  postHandlers[0].handle(
+    { user: { roles: [ROLES.MARKETING_STAFF] } },
+    { status: (code) => ({ json: () => { deniedStatus = code; } }) },
+    () => {}
+  );
+  assert.equal(deniedStatus, 403, 'marketingstaff must receive 403 on manual POST /kpi-trackers');
 
   console.log('All Marketing Backend Unit & Schema Tests PASSED!');
 }

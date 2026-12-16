@@ -9,10 +9,21 @@ import {
   DetailModal,
   formatDate,
   formatBirr,
-  formatEmpName
+  formatEmpName,
+  translateMarketingEnum
 } from './components/MarketingBadges';
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+
+const EMPTY_REPORT_KPI = () => ({
+  planKpiId: '',
+  kpiName: '',
+  measurementUnit: '',
+  targetNumber: 0,
+  actualValue: 0,
+  achievedPercentage: 0,
+  amountBirr: 0
+});
 
 const EMPTY_FORM = {
   reportCode: '',
@@ -35,11 +46,11 @@ const EMPTY_FORM = {
   managementComments: '',
   note: '',
   status: 'submitted',
-  kpi: [{ measurementUnit: '', targetNumber: 0, achievedPercentage: 0, amountBirr: 0 }]
+  kpi: [EMPTY_REPORT_KPI()]
 };
 
 export default function MarketingReportList() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
 
@@ -89,10 +100,13 @@ export default function MarketingReportList() {
       timeSpentHours: Number(form.timeSpentHours || 0),
       costBirr: Number(form.costBirr || 0),
       kpi: (form.kpi || [])
-        .filter((k) => k.measurementUnit.trim())
+        .filter((k) => k.measurementUnit?.trim() || k.kpiName?.trim() || k.planKpiId)
         .map((k) => ({
-          measurementUnit: k.measurementUnit,
+          planKpiId: k.planKpiId || null,
+          kpiName: k.kpiName || undefined,
+          measurementUnit: k.measurementUnit || '',
           targetNumber: Number(k.targetNumber || 0),
+          actualValue: Number(k.actualValue || 0),
           achievedPercentage: Number(k.achievedPercentage || 0),
           amountBirr: Number(k.amountBirr || 0)
         })),
@@ -278,8 +292,16 @@ export default function MarketingReportList() {
                               status: item.status || 'submitted',
                               kpi:
                                 item.kpi?.length > 0
-                                  ? item.kpi
-                                  : [{ measurementUnit: '', targetNumber: 0, achievedPercentage: 0, amountBirr: 0 }]
+                                  ? item.kpi.map((k) => ({
+                                      planKpiId: k.planKpiId || '',
+                                      kpiName: k.kpiName || '',
+                                      measurementUnit: k.measurementUnit || '',
+                                      targetNumber: k.targetNumber ?? 0,
+                                      actualValue: k.actualValue ?? 0,
+                                      achievedPercentage: k.achievedPercentage ?? 0,
+                                      amountBirr: k.amountBirr ?? 0
+                                    }))
+                                  : [EMPTY_REPORT_KPI()]
                             });
                             setModalOpen(true);
                           }}
@@ -326,31 +348,76 @@ export default function MarketingReportList() {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <select
                   value={form.planID}
-                  onChange={(e) => setForm({ ...form, planID: e.target.value })}
+                  onChange={(e) => {
+                    const nextPlanId = e.target.value;
+                    const chosenPlan = plans.find((p) => String(p._id) === String(nextPlanId));
+                    setForm((p) => ({
+                      ...p,
+                      planID: nextPlanId,
+                      planType: chosenPlan?.periodType || p.planType,
+                      channelType: chosenPlan?.planType || p.channelType
+                    }));
+                  }}
                   className="brand-input"
                 >
-                  <option value="">Linked Plan (Optional)</option>
+                  <option value="">{t('marketing.common.linkedPlan', 'Linked Plan (Optional)')}</option>
                   {plans.map((p) => (
                     <option key={p._id} value={p._id}>
-                      {p.planNumber}
+                      {p.planNumber} ({translateMarketingEnum(p.planType, i18n.language)})
                     </option>
                   ))}
                 </select>
                 <select
                   value={form.activityID}
-                  onChange={(e) => setForm({ ...form, activityID: e.target.value })}
+                  onChange={(e) => {
+                    const nextActId = e.target.value;
+                    const act = activities.find((a) => String(a._id) === String(nextActId));
+                    if (!act) {
+                      setForm((p) => ({ ...p, activityID: '' }));
+                      return;
+                    }
+                    const actPlanId = act.planID?._id || act.planID || '';
+                    const actPlan = plans.find((pl) => String(pl._id) === String(actPlanId));
+                    const linkedKpi = act.planKpiId
+                      ? (actPlan?.kpi || []).find((k) => String(k._id) === String(act.planKpiId))
+                      : null;
+
+                    setForm((p) => {
+                      const nextKpis = [...(p.kpi || [EMPTY_REPORT_KPI()])];
+                      if (linkedKpi && !nextKpis[0]?.planKpiId) {
+                        nextKpis[0] = {
+                          ...EMPTY_REPORT_KPI(),
+                          ...nextKpis[0],
+                          planKpiId: linkedKpi._id,
+                          kpiName: linkedKpi.name || '',
+                          measurementUnit: linkedKpi.measurementUnit || nextKpis[0]?.measurementUnit || '',
+                          targetNumber: Number(linkedKpi.targetNumber || 0)
+                        };
+                      }
+                      return {
+                        ...p,
+                        activityID: nextActId,
+                        planID: actPlanId || p.planID,
+                        planType: act.planType || actPlan?.periodType || p.planType,
+                        channelType: act.channelType || p.channelType,
+                        isOutOfPlan: Boolean(act.isOutOfPlan),
+                        mainActivityNumber: act.mainActivityNumber ?? p.mainActivityNumber,
+                        kpi: nextKpis
+                      };
+                    });
+                  }}
                   className="brand-input"
                 >
-                  <option value="">Linked Activity (Optional)</option>
+                  <option value="">{t('marketing.common.linkedActivity', 'Linked Activity (Optional)')}</option>
                   {activities.map((a) => (
                     <option key={a._id} value={a._id}>
-                      {a.activityNumber}
+                      {a.activityNumber} {a.taskDetail ? `• ${a.taskDetail.slice(0, 28)}` : ''}
                     </option>
                   ))}
                 </select>
                 <input
                   type="text"
-                  placeholder="Report Code (Optional)"
+                  placeholder={t('marketing.reports.reportCode', 'Report Code (Optional)')}
                   value={form.reportCode}
                   onChange={(e) => setForm({ ...form, reportCode: e.target.value })}
                   className="brand-input"
@@ -466,97 +533,223 @@ export default function MarketingReportList() {
               </div>
 
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] space-y-2">
-                <div className="flex items-center justify-between font-bold">
-                  <span>Report KPIs</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-bold">
+                  <div>
+                    <span>{t('marketing.reports.reportKpis', 'Report KPIs')}</span>
+                    <p className="text-[10px] font-normal text-slate-500 dark:text-slate-400">
+                      {t(
+                        'marketing.kpi.reportSyncHint',
+                        'Completed or submitted report KPIs automatically update KPI Tracker and Marketing Plan achievement.'
+                      )}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() =>
                       setForm((p) => ({
                         ...p,
-                        kpi: [
-                          ...p.kpi,
-                          { measurementUnit: '', targetNumber: 0, achievedPercentage: 0, amountBirr: 0 }
-                        ]
+                        kpi: [...p.kpi, EMPTY_REPORT_KPI()]
                       }))
                     }
                     className="text-[#00ced1] cursor-pointer"
                   >
-                    + Add KPI
+                    {t('marketing.plans.addKpi', '+ Add KPI')}
                   </button>
                 </div>
-                {form.kpi.map((k, idx) => (
-                  <div key={idx} className="grid grid-cols-4 gap-2">
-                    <input
-                      type="text"
-                      placeholder="Unit"
-                      value={k.measurementUnit}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, i) =>
-                            i === idx ? { ...item, measurementUnit: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Target"
-                      value={k.targetNumber}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, i) =>
-                            i === idx ? { ...item, targetNumber: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Achieved %"
-                      value={k.achievedPercentage}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, i) =>
-                            i === idx ? { ...item, achievedPercentage: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                    <input
-                      type="number"
-                      placeholder="Amount ETB"
-                      value={k.amountBirr}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          kpi: p.kpi.map((item, i) =>
-                            i === idx ? { ...item, amountBirr: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="brand-input"
-                    />
-                  </div>
-                ))}
+                {(() => {
+                  const linkedPlan = plans.find((pl) => String(pl._id) === String(form.planID));
+                  const planKpis = linkedPlan?.kpi || [];
+                  return form.kpi.map((k, idx) => (
+                    <div
+                      key={idx}
+                      className="p-2.5 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200/70 dark:border-slate-800 space-y-2"
+                    >
+                      {planKpis.length > 0 && (
+                        <select
+                          value={k.planKpiId || ''}
+                          onChange={(e) => {
+                            const nextId = e.target.value;
+                            const matched = planKpis.find((pk) => String(pk._id) === String(nextId));
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) =>
+                                i === idx
+                                  ? {
+                                      ...item,
+                                      planKpiId: nextId,
+                                      kpiName: matched?.name || '',
+                                      measurementUnit:
+                                        matched?.measurementUnit || item.measurementUnit || '',
+                                      targetNumber: matched
+                                        ? Number(matched.targetNumber || 0)
+                                        : item.targetNumber
+                                    }
+                                  : item
+                              )
+                            }));
+                          }}
+                          className="brand-input"
+                        >
+                          <option value="">
+                            {t('marketing.kpi.selectPlanKpi', 'Select Plan KPI (Optional)')}
+                          </option>
+                          {planKpis.map((pk) => (
+                            <option key={pk._id} value={pk._id}>
+                              {pk.name} ({pk.targetNumber || 0} {pk.measurementUnit || ''})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 items-center">
+                        <input
+                          type="text"
+                          placeholder={t('marketing.kpi.measurementUnit', 'Unit')}
+                          value={k.measurementUnit}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) =>
+                                i === idx ? { ...item, measurementUnit: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                        <input
+                          type="number"
+                          placeholder={t('marketing.kpi.plannedCol', 'Target')}
+                          title={t('marketing.kpi.plannedCol', 'Target')}
+                          value={k.targetNumber}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) => {
+                                if (i !== idx) return item;
+                                const nextTarget = Number(e.target.value || 0);
+                                const nextActual = Number(item.actualValue || 0);
+                                return {
+                                  ...item,
+                                  targetNumber: e.target.value,
+                                  achievedPercentage:
+                                    nextTarget > 0 && nextActual > 0
+                                      ? Number(((nextActual / nextTarget) * 100).toFixed(2))
+                                      : item.achievedPercentage
+                                };
+                              })
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                        <input
+                          type="number"
+                          placeholder={t('marketing.kpi.actualCol', 'Actual')}
+                          title={t('marketing.kpi.actualCol', 'Actual')}
+                          value={k.actualValue}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) => {
+                                if (i !== idx) return item;
+                                const target = Number(item.targetNumber || 0);
+                                const actual = Number(e.target.value || 0);
+                                return {
+                                  ...item,
+                                  actualValue: e.target.value,
+                                  achievedPercentage:
+                                    target > 0
+                                      ? Number(((actual / target) * 100).toFixed(2))
+                                      : item.achievedPercentage
+                                };
+                              })
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                        <input
+                          type="number"
+                          placeholder={t('marketing.kpi.achievedCol', 'Achieved %')}
+                          title={t('marketing.kpi.achievedCol', 'Achieved %')}
+                          value={k.achievedPercentage}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) => {
+                                if (i !== idx) return item;
+                                const target = Number(item.targetNumber || 0);
+                                const pct = Number(e.target.value || 0);
+                                return {
+                                  ...item,
+                                  achievedPercentage: e.target.value,
+                                  actualValue:
+                                    target > 0
+                                      ? Number(((target * pct) / 100).toFixed(2))
+                                      : item.actualValue
+                                };
+                              })
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                        <input
+                          type="number"
+                          placeholder={t('marketing.kpi.revenueEtb', 'Amount ETB')}
+                          title={t('marketing.kpi.revenueEtb', 'Revenue Generated (ETB)')}
+                          value={k.amountBirr}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              kpi: p.kpi.map((item, i) =>
+                                i === idx ? { ...item, amountBirr: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="brand-input"
+                        />
+                        {form.kpi.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setForm((p) => ({
+                                ...p,
+                                kpi: p.kpi.filter((_, i) => i !== idx)
+                              }))
+                            }
+                            className="text-rose-500 font-bold text-xs hover:underline cursor-pointer"
+                          >
+                            {t('marketing.common.remove', 'Remove')}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ));
+                })()}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <select
+                  value={form.status}
+                  onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  className="brand-input"
+                >
+                  {(isLead
+                    ? ['started', 'in_progress', 'completed', 'submitted', 'reviewed']
+                    : ['started', 'in_progress', 'completed', 'submitted']
+                  ).map((s) => (
+                    <option key={s} value={s}>
+                      {translateMarketingEnum(s, i18n.language)}
+                    </option>
+                  ))}
+                </select>
                 <input
                   type="text"
-                  placeholder="Remark"
+                  placeholder={t('marketing.common.remark', 'Remark')}
                   value={form.remark}
                   onChange={(e) => setForm({ ...form, remark: e.target.value })}
                   className="brand-input"
                 />
                 <input
                   type="text"
-                  placeholder="Evidence Note (optional)"
+                  placeholder={t('marketing.common.evidenceNote', 'Evidence Note (optional)')}
                   value={form.note}
                   onChange={(e) => setForm({ ...form, note: e.target.value })}
                   className="brand-input"
@@ -635,6 +828,31 @@ export default function MarketingReportList() {
                 <p>{detailTarget.correctiveAction || '—'}</p>
               </div>
             </div>
+            {detailTarget.kpi?.length > 0 && (
+              <div>
+                <span className="text-slate-400 block mb-1.5 font-bold">
+                  {t('marketing.reports.reportKpis', 'Report KPIs')}
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {detailTarget.kpi.map((k, idx) => (
+                    <div
+                      key={k._id || idx}
+                      className="p-2.5 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200/70 dark:border-slate-800"
+                    >
+                      <div className="flex items-center justify-between gap-2 font-bold">
+                        <span>{k.kpiName || k.measurementUnit || `KPI #${idx + 1}`}</span>
+                        <span className="text-[#00ced1]">{k.achievedPercentage ?? 0}%</span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 mt-0.5">
+                        {t('marketing.kpi.actualCol', 'Actual')}: {k.actualValue ?? 0} /{' '}
+                        {t('marketing.kpi.plannedCol', 'Target')}: {k.targetNumber ?? 0}{' '}
+                        {k.measurementUnit} • {formatBirr(k.amountBirr)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             {detailTarget.managementComments && (
               <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/30">
                 <span className="text-amber-700 dark:text-amber-300 font-bold block">

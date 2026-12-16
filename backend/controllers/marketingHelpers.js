@@ -6,8 +6,26 @@ import { MARKETING_APPROVAL_ACTION_ENUM } from '../models/marketing/sharedSubsch
 
 const LEAD_ROLE_SET = new Set([ROLES.SUPER_ADMIN, ROLES.CEO, ROLES.COO, ROLES.MARKETING_HEAD]);
 
+export const extractNormalizedRoles = (user) => {
+  if (!user) return [];
+  const raw = Array.isArray(user.roles) ? user.roles : user.role ? [user.role] : [];
+  return raw.map((r) => String(r).toLowerCase().trim()).filter(Boolean);
+};
+
 export const isMarketingLeadUser = (user) =>
-  Array.isArray(user?.roles) && user.roles.some((r) => LEAD_ROLE_SET.has(r));
+  extractNormalizedRoles(user).some((r) => LEAD_ROLE_SET.has(r));
+
+export const isOnlyCooUser = (user) => {
+  const roles = extractNormalizedRoles(user);
+  return (
+    roles.includes(ROLES.COO) &&
+    !roles.some((r) => [ROLES.CEO, ROLES.SUPER_ADMIN, ROLES.MARKETING_HEAD].includes(r))
+  );
+};
+
+export const COO_VISIBLE_PLAN_FILTER = {
+  $or: [{ status: { $ne: 'draft' } }, { approvalStatus: { $ne: 'not_requested' } }]
+};
 
 export const isDocOwnedByEmployee = (doc, employeeId, fields = ['createdBy', 'requestedBy']) => {
   if (!doc || !employeeId) return false;
@@ -320,4 +338,89 @@ export const syncMarketingEvidence = async ({ entityType, doc, body = {}, user }
   }
 
   return doc;
+};
+
+export const normalizePlanKpiPercentages = (kpis = []) =>
+  (Array.isArray(kpis) ? kpis : []).map((k) => {
+    const target = Number(k?.targetNumber || 0);
+    const actual = Number(k?.actualNumber || 0);
+    return {
+      ...k,
+      planAchieved: target > 0 ? Number(((actual / target) * 100).toFixed(2)) : Number(k?.planAchieved || 0)
+    };
+  });
+
+export const computePlanAchievementSummary = (plan) => {
+  if (!plan) {
+    return {
+      kpiCount: 0,
+      kpiTargetTotal: 0,
+      kpiActualTotal: 0,
+      kpiAchievedPct: 0,
+      revenueTotal: 0,
+      totalSubtasks: 0,
+      completedSubtasks: 0,
+      taskCompletionPct: 0,
+      overallAchievedPct: 0
+    };
+  }
+
+  const kpis = Array.isArray(plan.kpi) ? plan.kpi : [];
+  let kpiTargetTotal = 0;
+  let kpiActualTotal = 0;
+  let revenueTotal = 0;
+  const pctValues = [];
+
+  for (const k of kpis) {
+    const target = Number(k?.targetNumber || 0);
+    const actual = Number(k?.actualNumber || 0);
+    kpiTargetTotal += target;
+    kpiActualTotal += actual;
+    revenueTotal += Number(k?.revenueGenerated || 0);
+    if (target > 0) {
+      pctValues.push((actual / target) * 100);
+    } else if (Number(k?.planAchieved || 0) > 0) {
+      pctValues.push(Number(k.planAchieved));
+    }
+  }
+
+  const kpiAchievedPct =
+    pctValues.length > 0
+      ? Number((pctValues.reduce((sum, v) => sum + v, 0) / pctValues.length).toFixed(2))
+      : 0;
+
+  let totalSubtasks = 0;
+  let completedSubtasks = 0;
+  for (const g of Array.isArray(plan.goal) ? plan.goal : []) {
+    for (const mt of Array.isArray(g?.mainTasks) ? g.mainTasks : []) {
+      for (const st of Array.isArray(mt?.subtasks) ? mt.subtasks : []) {
+        totalSubtasks += 1;
+        if (st?.status === 'completed') completedSubtasks += 1;
+      }
+    }
+  }
+
+  const taskCompletionPct =
+    totalSubtasks > 0 ? Number(((completedSubtasks / totalSubtasks) * 100).toFixed(2)) : 0;
+
+  let overallAchievedPct = 0;
+  if (pctValues.length > 0 && totalSubtasks > 0) {
+    overallAchievedPct = Number(((kpiAchievedPct + taskCompletionPct) / 2).toFixed(2));
+  } else if (pctValues.length > 0) {
+    overallAchievedPct = kpiAchievedPct;
+  } else if (totalSubtasks > 0) {
+    overallAchievedPct = taskCompletionPct;
+  }
+
+  return {
+    kpiCount: kpis.length,
+    kpiTargetTotal,
+    kpiActualTotal,
+    kpiAchievedPct,
+    revenueTotal,
+    totalSubtasks,
+    completedSubtasks,
+    taskCompletionPct,
+    overallAchievedPct
+  };
 };

@@ -49,7 +49,10 @@ export const marketingService = {
     approve: (id, data) => api.post(`/marketing/proposals/${id}/approval`, data).then(unwrap)
   },
 
-  kpiTrackers: buildCrud('kpi-trackers'),
+  kpiTrackers: {
+    ...buildCrud('kpi-trackers'),
+    getSummary: (params) => api.get('/marketing/kpi-trackers/summary', { params }).then(unwrap)
+  },
 
   budgetRequests: {
     ...buildCrud('budget-requests'),
