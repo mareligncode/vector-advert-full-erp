@@ -3,40 +3,57 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Vector ERP — Master Control Switch</title>
+  <title>Vector ERP — Control &amp; Gateway Monitor</title>
   <style>
     :root {
       --bg: #070b12;
-      --card: #0e1626;
+      --surface: #0e1626;
+      --surface-2: #142036;
       --border: #1e293b;
       --text: #f8fafc;
       --muted: #94a3b8;
       --accent: #00ced1;
       --green: #10b981;
       --red: #f43f5e;
+      --amber: #f59e0b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
     body {
       min-height: 100vh;
       background: radial-gradient(circle at top, #0f172a, var(--bg));
       color: var(--text);
+      padding: 24px;
+    }
+    .container { max-width: 1180px; margin: 0 auto; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 20px 40px -15px rgba(0,0,0,0.55);
+    }
+    .unlock-wrap {
+      min-height: calc(100vh - 48px);
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 20px;
     }
-    .card {
-      width: 100%;
-      max-width: 480px;
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      padding: 28px;
-      box-shadow: 0 25px 50px -12px rgba(0,0,0,0.6);
+    .unlock-card { width: 100%; max-width: 430px; }
+    .hidden { display: none !important; }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
     }
-    .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; }
-    .brand { font-size: 18px; font-weight: 900; letter-spacing: -0.02em; }
+    .brand { font-size: 20px; font-weight: 900; letter-spacing: -0.02em; }
     .brand span { color: var(--accent); }
+    .sub-brand { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
     .badge {
       padding: 6px 12px;
       border-radius: 999px;
@@ -44,58 +61,68 @@
       font-weight: 800;
       text-transform: uppercase;
       letter-spacing: 0.05em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    .badge.live { background: rgba(16, 185, 129, 0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.3); }
-    .badge.paused { background: rgba(244, 63, 94, 0.15); color: var(--red); border: 1px solid rgba(244,63,94,0.3); }
+    .badge.ok { background: rgba(16,185,129,0.15); color: var(--green); border: 1px solid rgba(16,185,129,0.35); }
+    .badge.danger { background: rgba(244,63,94,0.15); color: var(--red); border: 1px solid rgba(244,63,94,0.35); }
+    .badge.warn { background: rgba(245,158,11,0.15); color: var(--amber); border: 1px solid rgba(245,158,11,0.35); }
+    .badge.info { background: rgba(0,206,209,0.12); color: var(--accent); border: 1px solid rgba(0,206,209,0.3); }
+
+    .alerts { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+    .alert {
+      padding: 12px 16px;
+      border-radius: 14px;
+      font-size: 13px;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+    .alert.danger { background: rgba(244,63,94,0.12); border-color: rgba(244,63,94,0.4); color: #fecdd3; }
+    .alert.warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.35); color: #fde68a; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 18px; margin-bottom: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 18px; }
+
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 24px; font-weight: 900; margin-top: 6px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 4px; }
 
     .toggle-box {
-      background: #152238;
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 22px;
+      border-radius: 16px;
+      padding: 18px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 20px;
+      gap: 14px;
+      margin-bottom: 16px;
     }
     .toggle-info h2 { font-size: 16px; font-weight: 800; margin-bottom: 4px; }
     .toggle-info p { font-size: 12px; color: var(--muted); }
 
-    .switch {
-      position: relative;
-      display: inline-block;
-      width: 68px;
-      height: 36px;
-      flex-shrink: 0;
-    }
+    .switch { position: relative; display: inline-block; width: 64px; height: 34px; flex-shrink: 0; }
+    .switch.sm { width: 48px; height: 26px; }
     .switch input { opacity: 0; width: 0; height: 0; }
     .slider {
-      position: absolute;
-      cursor: pointer;
-      inset: 0;
-      background-color: var(--red);
-      transition: 0.3s;
-      border-radius: 999px;
+      position: absolute; cursor: pointer; inset: 0;
+      background-color: var(--red); transition: 0.25s; border-radius: 999px;
     }
     .slider:before {
-      position: absolute;
-      content: "";
-      height: 28px;
-      width: 28px;
-      left: 4px;
-      bottom: 4px;
-      background-color: white;
-      transition: 0.3s;
-      border-radius: 50%;
+      position: absolute; content: ""; height: 26px; width: 26px;
+      left: 4px; bottom: 4px; background: #fff; transition: 0.25s; border-radius: 50%;
     }
+    .switch.sm .slider:before { height: 18px; width: 18px; left: 4px; bottom: 4px; }
     input:checked + .slider { background-color: var(--green); }
-    input:checked + .slider:before { transform: translateX(32px); }
+    input:checked + .slider:before { transform: translateX(30px); }
+    .switch.sm input:checked + .slider:before { transform: translateX(22px); }
 
-    .field { margin-bottom: 16px; }
-    label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
-    input[type="password"], textarea {
+    .field { margin-bottom: 14px; }
+    label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+    input[type="password"], input[type="text"], input[type="url"], textarea {
       width: 100%;
-      padding: 10px 14px;
+      padding: 10px 13px;
       border-radius: 12px;
       border: 1px solid var(--border);
       background: #070b12;
@@ -103,130 +130,596 @@
       font-size: 13px;
       outline: none;
     }
+    input:disabled { opacity: 0.6; cursor: not-allowed; }
     input:focus, textarea:focus { border-color: var(--accent); }
+
     .btn {
-      width: 100%;
-      padding: 12px;
+      padding: 10px 16px;
       border-radius: 12px;
       border: none;
       background: var(--accent);
       color: #070b12;
-      font-weight: 900;
+      font-weight: 800;
       font-size: 13px;
       cursor: pointer;
       transition: opacity 0.2s;
     }
+    .btn.secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn.full { width: 100%; }
     .btn:hover { opacity: 0.9; }
-    .meta { margin-top: 16px; font-size: 11px; color: var(--muted); text-align: center; }
-    .error { margin-top: 10px; font-size: 12px; color: var(--red); text-align: center; font-weight: 700; display: none; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+    .section-title { font-size: 14px; font-weight: 800; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+
+    .modules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .module-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .module-name { font-size: 13px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; }
+    .module-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--muted); font-weight: 700; font-size: 11px; text-transform: uppercase; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .copy-box {
+      display: flex; gap: 8px; align-items: center;
+      background: #070b12; border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
+      margin-bottom: 14px;
+    }
+    .copy-box code { flex: 1; font-size: 12px; color: var(--accent); overflow: hidden; text-overflow: ellipsis; }
+    .error-msg { margin-top: 10px; font-size: 12px; color: var(--red); font-weight: 700; }
+    .meta-footer { margin-top: 12px; font-size: 11px; color: var(--muted); }
   </style>
 </head>
 <body>
-  <div class="card">
-    <div class="header">
-      <div class="brand">VECTOR <span>CONTROL</span></div>
-      <div id="statusBadge" class="badge live">SYSTEM LIVE</div>
-    </div>
-
-    <div class="toggle-box">
-      <div class="toggle-info">
-        <h2 id="toggleTitle">Application Online</h2>
-        <p id="toggleSub">All ERP modules & APIs are active</p>
+  <!-- Auth Gate -->
+  <div id="unlockScreen" class="unlock-wrap">
+    <div class="card unlock-card">
+      <div class="topbar" style="margin-bottom: 16px;">
+        <div>
+          <div class="brand">VECTOR <span>CONTROL</span></div>
+          <div class="sub-brand">Master Gateway &amp; Telemetry Console</div>
+        </div>
+        <span class="badge info">LOCKED</span>
       </div>
-      <label class="switch">
-        <input type="checkbox" id="masterToggle" checked />
-        <span class="slider"></span>
-      </label>
+      <form id="unlockForm">
+        <div class="field">
+          <label for="unlockKeyInput">Master Control Secret Key</label>
+          <input type="password" id="unlockKeyInput" placeholder="Enter CONTROL_SECRET" required autocomplete="current-password" />
+        </div>
+        <button type="submit" class="btn full">Unlock Control Plane</button>
+        <div id="unlockError" class="error-msg hidden"></div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main Dashboard -->
+  <div id="dashboard" class="container hidden">
+    <div class="topbar">
+      <div>
+        <div class="brand">VECTOR <span>CONTROL &amp; MONITOR</span></div>
+        <div class="sub-brand" id="lastSyncText">Syncing...</div>
+      </div>
+      <div class="actions">
+        <span id="healthBadge" class="badge info">CHECKING</span>
+        <span id="systemBadge" class="badge ok">SYSTEM LIVE</span>
+        <button type="button" class="btn secondary" id="probeBtn">Run Active Probe</button>
+        <button type="button" class="btn secondary" id="refreshBtn">Refresh</button>
+        <button type="button" class="btn secondary" id="lockBtn">Lock</button>
+      </div>
     </div>
 
-    <div class="field">
-      <label for="secretKey">Master Control Secret Key</label>
-      <input type="password" id="secretKey" placeholder="Enter control key (default: vector-master-key-2026)" />
+    <div id="alertsBox" class="alerts"></div>
+
+    <!-- KPIs -->
+    <div class="grid-4">
+      <div class="card">
+        <div class="kpi-label">Backend Probe</div>
+        <div class="kpi-val" id="kpiBackendStatus">—</div>
+        <div class="kpi-sub" id="kpiBackendSub">No probe yet</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Gateway Requests</div>
+        <div class="kpi-val" id="kpiGwTotal">0</div>
+        <div class="kpi-sub" id="kpiGwSub">0 blocked · avg 0ms</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Gateway Errors</div>
+        <div class="kpi-val" id="kpiGwErrors">0</div>
+        <div class="kpi-sub" id="kpiGwErrSub">0 4xx · 0 5xx</div>
+      </div>
+      <div class="card">
+        <div class="kpi-label">Backend Status Polls</div>
+        <div class="kpi-val" id="kpiPolls">0</div>
+        <div class="kpi-sub" id="kpiPollSub">Waiting for pings</div>
+      </div>
     </div>
 
-    <div class="field">
-      <label for="maintenanceMsg">Maintenance Message (Shown when OFF)</label>
-      <textarea id="maintenanceMsg" rows="2"></textarea>
+    <!-- Master Switch + Gateway Upstream Config -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Master Kill Switch</div>
+        <div class="toggle-box">
+          <div class="toggle-info">
+            <h2 id="toggleTitle">Application Online</h2>
+            <p id="toggleSub">All ERP modules &amp; gateway traffic active</p>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="masterToggle" checked />
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="field">
+          <label for="maintenanceMsg">Maintenance / Lock Message (503 Response)</label>
+          <textarea id="maintenanceMsg" rows="3"></textarea>
+        </div>
+        <button type="button" class="btn full" id="saveMsgBtn">Save Message &amp; Sync</button>
+        <div id="controlError" class="error-msg hidden"></div>
+        <div id="updatedAtMeta" class="meta-footer"></div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">
+          <span>Gateway &amp; Target Configuration</span>
+          <span id="storageBadge" class="badge info">STORAGE</span>
+        </div>
+
+        <label>Gateway API URL (Set this as VITE_API_URL in Frontend / Mobile)</label>
+        <div class="copy-box">
+          <code id="gatewayUrlCode"></code>
+          <button type="button" class="btn secondary" id="copyGatewayBtn" style="padding: 6px 10px; font-size: 11px;">Copy</button>
+        </div>
+
+        <div class="field">
+          <label for="backendUrlInput">
+            <span>ERP Backend URL (Upstream)</span>
+            <span id="backendEnvLock" class="hidden" style="color: var(--amber);">ENV LOCKED</span>
+          </label>
+          <input type="url" id="backendUrlInput" placeholder="https://your-erp-backend.example.com" />
+        </div>
+
+        <div class="field">
+          <label for="frontendUrlInput">
+            <span>ERP Frontend URL (Optional Probe)</span>
+            <span id="frontendEnvLock" class="hidden" style="color: var(--amber);">ENV LOCKED</span>
+          </label>
+          <input type="url" id="frontendUrlInput" placeholder="https://your-erp-frontend.example.com" />
+        </div>
+
+        <div class="btn-row">
+          <button type="button" class="btn" id="saveTargetsBtn">Save Target URLs</button>
+        </div>
+        <div id="probeDetails" class="meta-footer"></div>
+      </div>
     </div>
 
-    <button class="btn" id="saveMsgBtn">Update Message & Sync</button>
-    <div id="errorBox" class="error"></div>
-    <div id="updatedAt" class="meta">Connecting...</div>
+    <!-- Per-Module Kill Switches & Stats -->
+    <div class="card" style="margin-bottom: 18px;">
+      <div class="section-title">
+        <span>Per-Module Gate &amp; Traffic Monitor</span>
+        <span style="font-size: 11px; color: var(--muted);">Pausing a module returns 503 SYSTEM_PAUSED at the gateway</span>
+      </div>
+      <div id="modulesGrid" class="modules-grid"></div>
+    </div>
+
+    <!-- Logs -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="section-title">Recent Gateway Traffic &amp; Blocks</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Method</th>
+                <th>Path</th>
+                <th>Mod</th>
+                <th>Status</th>
+                <th>ms</th>
+              </tr>
+            </thead>
+            <tbody id="eventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Backend Status Poll Sources</div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>IP</th>
+                <th>Polls</th>
+                <th>Last Seen</th>
+                <th>Agent</th>
+              </tr>
+            </thead>
+            <tbody id="pollsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script>
-    const toggleEl = document.getElementById('masterToggle');
-    const badgeEl = document.getElementById('statusBadge');
-    const titleEl = document.getElementById('toggleTitle');
-    const subEl = document.getElementById('toggleSub');
-    const keyEl = document.getElementById('secretKey');
-    const msgEl = document.getElementById('maintenanceMsg');
-    const errEl = document.getElementById('errorBox');
-    const updatedEl = document.getElementById('updatedAt');
-    const saveBtn = document.getElementById('saveMsgBtn');
+    const SESSION_KEY_NAME = 'vector_control_session_key';
+    const MODULE_LABELS = {
+      auth: 'Authentication',
+      hr: 'HR & Payroll',
+      inventory: 'Store & Purchasing',
+      crm: 'CRM & Field',
+      orders: 'Orders & Design',
+      billing: 'Billing & Support',
+      production: 'Production & Maint.',
+      marketing: 'Marketing'
+    };
 
-    keyEl.value = localStorage.getItem('vector_control_key') || 'vector-master-key-2026';
-    keyEl.addEventListener('input', () => localStorage.setItem('vector_control_key', keyEl.value));
+    let controlKey = sessionStorage.getItem(SESSION_KEY_NAME) || '';
+    let pollTimer = null;
+    let currentData = null;
 
-    function renderState(data) {
-      const enabled = Boolean(data.systemEnabled);
-      toggleEl.checked = enabled;
-      badgeEl.textContent = enabled ? 'SYSTEM LIVE' : 'SYSTEM PAUSED';
-      badgeEl.className = 'badge ' + (enabled ? 'live' : 'paused');
-      titleEl.textContent = enabled ? 'Application Online' : 'Application Paused';
-      subEl.textContent = enabled
-        ? 'All ERP modules & APIs are active'
-        : 'Users see Maintenance Screen (503)';
-      if (data.message && document.activeElement !== msgEl) {
-        msgEl.value = data.message;
+    const el = (id) => document.getElementById(id);
+
+    const apiFetch = async (url, options = {}) => {
+      const res = await fetch(url, {
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          'x-control-key': controlKey,
+          ...(options.headers || {})
+        }
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.message || `Request failed (${res.status})`);
+        err.status = res.status;
+        throw err;
       }
-      updatedEl.textContent = 'Last updated: ' + new Date(data.updatedAt).toLocaleString();
-      errEl.style.display = 'none';
-    }
+      return data;
+    };
 
-    async function loadStatus() {
-      try {
-        const res = await fetch('/api/control/status');
-        const data = await res.json();
-        renderState(data);
-      } catch (e) {
-        errEl.textContent = 'Failed to reach control server';
-        errEl.style.display = 'block';
+    const showUnlock = (msg) => {
+      if (pollTimer) clearInterval(pollTimer);
+      el('dashboard').classList.add('hidden');
+      el('unlockScreen').classList.remove('hidden');
+      const errBox = el('unlockError');
+      if (msg) {
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+      } else {
+        errBox.classList.add('hidden');
       }
-    }
+    };
 
-    async function pushToggle(systemEnabled) {
-      try {
-        errEl.style.display = 'none';
-        const res = await fetch('/api/control/toggle', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'x-control-key': keyEl.value.trim()
-          },
-          body: JSON.stringify({
-            systemEnabled,
-            message: msgEl.value.trim()
-          })
+    const renderAlerts = (data) => {
+      const box = el('alertsBox');
+      box.replaceChildren();
+      const addAlert = (cls, text) => {
+        const div = document.createElement('div');
+        div.className = `alert ${cls}`;
+        div.textContent = text;
+        box.appendChild(div);
+      };
+
+      if (data.telemetry?.lastProbe?.bypassDetected) {
+        addAlert('danger', data.telemetry.lastProbe.details);
+      }
+      if (data.security?.usingDefaultSecret) {
+        addAlert(
+          'warn',
+          'SECURITY WARNING: CONTROL_SECRET environment variable is not set. Set CONTROL_SECRET in your server / Vercel Environment Variables immediately.'
+        );
+      }
+      if (data.security?.storageMode === 'tmp') {
+        addAlert(
+          'warn',
+          'STORAGE WARNING: Running on Vercel with ephemeral /tmp storage. Configure UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN so toggle state and telemetry persist across deployments.'
+        );
+      }
+    };
+
+    const renderModules = (data) => {
+      const grid = el('modulesGrid');
+      grid.replaceChildren();
+      const modules = data.state?.modules || {};
+      const stats = data.telemetry?.gateway?.byModule || {};
+
+      Object.keys(MODULE_LABELS).forEach((key) => {
+        const enabled = modules[key] !== false;
+        const modStat = stats[key] || { total: 0, blocked: 0, errors: 0 };
+
+        const card = document.createElement('div');
+        card.className = 'module-item';
+
+        const left = document.createElement('div');
+        const name = document.createElement('div');
+        name.className = 'module-name';
+        name.textContent = MODULE_LABELS[key];
+        const meta = document.createElement('div');
+        meta.className = 'module-meta';
+        meta.textContent = `${modStat.total} req · ${modStat.blocked} blocked · ${modStat.errors} err`;
+        left.append(name, meta);
+
+        const label = document.createElement('label');
+        label.className = 'switch sm';
+        const input = document.createElement('input');
+        input.type = 'checkbox';
+        input.checked = enabled;
+        input.addEventListener('change', () => updateControl({ modules: { [key]: input.checked } }));
+        const slider = document.createElement('span');
+        slider.className = 'slider';
+        label.append(input, slider);
+
+        card.append(left, label);
+        grid.appendChild(card);
+      });
+    };
+
+    const renderTables = (data) => {
+      const eventsBody = el('eventsBody');
+      eventsBody.replaceChildren();
+      const events = data.telemetry?.gateway?.recentEvents || [];
+      if (events.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 6;
+        td.style.color = 'var(--muted)';
+        td.textContent = 'No gateway requests recorded yet.';
+        tr.appendChild(td);
+        eventsBody.appendChild(tr);
+      } else {
+        events.slice(0, 20).forEach((ev) => {
+          const tr = document.createElement('tr');
+          const cells = [
+            new Date(ev.at).toLocaleTimeString(),
+            ev.method,
+            ev.path,
+            ev.module,
+            ev.blocked ? `${ev.statusCode} PAUSED` : String(ev.statusCode),
+            `${ev.durationMs}ms`
+          ];
+          cells.forEach((val, idx) => {
+            const td = document.createElement('td');
+            if (idx === 2) td.className = 'mono';
+            if (idx === 4) {
+              td.style.color = ev.blocked || ev.statusCode >= 500
+                ? 'var(--red)'
+                : ev.statusCode >= 400
+                ? 'var(--amber)'
+                : 'var(--green)';
+            }
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          eventsBody.appendChild(tr);
         });
-        const data = await res.json();
-        if (!res.ok) {
-          errEl.textContent = data.message || 'Toggle failed';
-          errEl.style.display = 'block';
-          await loadStatus();
+      }
+
+      const pollsBody = el('pollsBody');
+      pollsBody.replaceChildren();
+      const sources = data.telemetry?.statusPolls?.recentSources || [];
+      if (sources.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = 4;
+        td.style.color = 'var(--muted)';
+        td.textContent = 'No /api/control/status polls recorded yet.';
+        tr.appendChild(td);
+        pollsBody.appendChild(tr);
+      } else {
+        sources.forEach((src) => {
+          const tr = document.createElement('tr');
+          [
+            src.ip,
+            String(src.count),
+            new Date(src.lastSeenAt).toLocaleTimeString(),
+            src.userAgent
+          ].forEach((val, idx) => {
+            const td = document.createElement('td');
+            if (idx === 0) td.className = 'mono';
+            td.textContent = val;
+            tr.appendChild(td);
+          });
+          pollsBody.appendChild(tr);
+        });
+      }
+    };
+
+    const renderDashboard = (data) => {
+      currentData = data;
+      const { state, config, security, health, telemetry } = data;
+      const enabled = Boolean(state.systemEnabled);
+
+      el('masterToggle').checked = enabled;
+      el('systemBadge').textContent = enabled ? 'SYSTEM LIVE' : 'SYSTEM PAUSED';
+      el('systemBadge').className = `badge ${enabled ? 'ok' : 'danger'}`;
+      el('toggleTitle').textContent = enabled ? 'Application Online' : 'Application Paused';
+      el('toggleSub').textContent = enabled
+        ? 'Gateway and status endpoint report ONLINE'
+        : 'All gateway requests return 503 SYSTEM_PAUSED';
+
+      const overall = health?.overall || 'WAITING';
+      const healthEl = el('healthBadge');
+      healthEl.textContent = overall;
+      healthEl.className =
+        overall === 'ONLINE' || overall === 'POLLING_ACTIVE' || overall === 'GATEWAY_ACTIVE'
+          ? 'badge ok'
+          : overall === 'BYPASS_DETECTED' || overall === 'BACKEND_DOWN' || overall === 'PAUSED'
+          ? 'badge danger'
+          : 'badge warn';
+
+      if (document.activeElement !== el('maintenanceMsg')) {
+        el('maintenanceMsg').value = state.message || '';
+      }
+      el('updatedAtMeta').textContent = `State updated: ${new Date(state.updatedAt).toLocaleString()}`;
+      el('lastSyncText').textContent = `Monitor synced ${new Date().toLocaleTimeString()}`;
+
+      el('gatewayUrlCode').textContent = `${window.location.origin}/api`;
+      el('storageBadge').textContent = `STORE: ${String(security?.storageMode || 'file').toUpperCase()}`;
+
+      const beInput = el('backendUrlInput');
+      const feInput = el('frontendUrlInput');
+      if (document.activeElement !== beInput) {
+        beInput.value = config?.effectiveBackendUrl || '';
+      }
+      if (document.activeElement !== feInput) {
+        feInput.value = config?.effectiveFrontendUrl || '';
+      }
+      beInput.disabled = Boolean(config?.envLockedBackend);
+      feInput.disabled = Boolean(config?.envLockedFrontend);
+      el('backendEnvLock').classList.toggle('hidden', !config?.envLockedBackend);
+      el('frontendEnvLock').classList.toggle('hidden', !config?.envLockedFrontend);
+
+      const probe = telemetry?.lastProbe;
+      el('kpiBackendStatus').textContent = probe ? probe.status : 'UNCONFIGURED';
+      el('kpiBackendSub').textContent = probe
+        ? `${probe.backendLatencyMs ?? '—'}ms · Gate: ${probe.gateStatus}`
+        : 'Configure Backend URL & run probe';
+      el('probeDetails').textContent = probe?.details
+        ? `Last probe (${new Date(probe.checkedAt).toLocaleTimeString()}): ${probe.details}`
+        : 'Probe verifies direct backend reachability and whether direct calls are locked when paused.';
+
+      const gw = telemetry?.gateway || {};
+      el('kpiGwTotal').textContent = String(gw.totalRequests || 0);
+      el('kpiGwSub').textContent = `${gw.blockedRequests || 0} blocked · avg ${gw.avgLatencyMs || 0}ms`;
+      const errTotal = (gw.error4xx || 0) + (gw.error5xx || 0);
+      el('kpiGwErrors').textContent = String(errTotal);
+      el('kpiGwErrSub').textContent = `${gw.error4xx || 0} 4xx · ${gw.error5xx || 0} 5xx`;
+
+      const polls = telemetry?.statusPolls || {};
+      el('kpiPolls').textContent = String(polls.total || 0);
+      el('kpiPollSub').textContent = polls.lastAt
+        ? `Last: ${health?.pollAgeSeconds ?? 0}s ago (${polls.lastIp})`
+        : 'No backend status polls yet';
+
+      el('controlError').classList.add('hidden');
+      renderAlerts(data);
+      renderModules(data);
+      renderTables(data);
+    };
+
+    const loadMonitor = async (withProbe = false) => {
+      try {
+        const data = await apiFetch(`/api/control/monitor${withProbe ? '?probe=1' : ''}`);
+        el('unlockScreen').classList.add('hidden');
+        el('dashboard').classList.remove('hidden');
+        renderDashboard(data);
+      } catch (err) {
+        if (err.status === 401 || err.status === 429) {
+          sessionStorage.removeItem(SESSION_KEY_NAME);
+          controlKey = '';
+          showUnlock(err.message);
           return;
         }
-        renderState(data);
-      } catch (e) {
-        errEl.textContent = 'Network error toggling state';
-        errEl.style.display = 'block';
+        el('controlError').textContent = err.message;
+        el('controlError').classList.remove('hidden');
       }
+    };
+
+    const updateControl = async (payload) => {
+      try {
+        el('controlError').classList.add('hidden');
+        await apiFetch('/api/control/toggle', {
+          method: 'POST',
+          body: JSON.stringify(payload)
+        });
+        await loadMonitor(false);
+      } catch (err) {
+        el('controlError').textContent = err.message;
+        el('controlError').classList.remove('hidden');
+        if (err.status === 401) showUnlock(err.message);
+      }
+    };
+
+    const startSession = async (key) => {
+      controlKey = key.trim();
+      sessionStorage.setItem(SESSION_KEY_NAME, controlKey);
+      await loadMonitor(false);
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => loadMonitor(false), 5000);
+    };
+
+    el('unlockForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await startSession(el('unlockKeyInput').value);
+    });
+
+    el('masterToggle').addEventListener('change', (e) => {
+      updateControl({
+        systemEnabled: e.target.checked,
+        message: el('maintenanceMsg').value.trim()
+      });
+    });
+
+    el('saveMsgBtn').addEventListener('click', () => {
+      updateControl({
+        systemEnabled: el('masterToggle').checked,
+        message: el('maintenanceMsg').value.trim()
+      });
+    });
+
+    el('saveTargetsBtn').addEventListener('click', () => {
+      const payload = {};
+      if (!currentData?.config?.envLockedBackend) {
+        payload.backendUrl = el('backendUrlInput').value.trim();
+      }
+      if (!currentData?.config?.envLockedFrontend) {
+        payload.frontendUrl = el('frontendUrlInput').value.trim();
+      }
+      updateControl(payload);
+    });
+
+    el('probeBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('/api/control/probe', { method: 'POST', body: '{}' });
+        await loadMonitor(false);
+      } catch (err) {
+        el('controlError').textContent = err.message;
+        el('controlError').classList.remove('hidden');
+      }
+    });
+
+    el('refreshBtn').addEventListener('click', () => loadMonitor(false));
+
+    el('lockBtn').addEventListener('click', () => {
+      sessionStorage.removeItem(SESSION_KEY_NAME);
+      controlKey = '';
+      el('unlockKeyInput').value = '';
+      showUnlock('');
+    });
+
+    el('copyGatewayBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(el('gatewayUrlCode').textContent);
+        el('copyGatewayBtn').textContent = 'Copied';
+        setTimeout(() => { el('copyGatewayBtn').textContent = 'Copy'; }, 1500);
+      } catch {
+        // Clipboard permission unavailable
+      }
+    });
+
+    if (controlKey) {
+      startSession(controlKey);
     }
-
-    toggleEl.addEventListener('change', (e) => pushToggle(e.target.checked));
-    saveBtn.addEventListener('click', () => pushToggle(toggleEl.checked));
-
-    loadStatus();
   </script>
 </body>
 </html>

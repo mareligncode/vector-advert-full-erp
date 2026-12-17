@@ -2,93 +2,66 @@ import http from 'http';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { readState, writeState } from './lib/store.js';
+import { sendJson } from './lib/auth.js';
+import {
+  handleControlMonitor,
+  handleControlProbe,
+  handleControlStatus,
+  handleControlToggle
+} from './lib/controlHandlers.js';
+import { handleGatewayRequest } from './lib/gateway.js';
+import { getEffectiveBackendUrl, readState } from './lib/store.js';
+import { runActiveProbe } from './lib/telemetry.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const PORT = process.env.CONTROL_PORT || process.env.PORT || 5050;
-const CONTROL_SECRET = process.env.CONTROL_SECRET || 'vector-master-key-2026';
 const HTML_FILE = path.join(__dirname, 'index.html');
+const PROBE_INTERVAL_MS = Number(process.env.PROBE_INTERVAL_MS || 30000);
 
-const sendJson = (res, statusCode, payload) => {
-  res.writeHead(statusCode, {
-    'Content-Type': 'application/json',
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, x-control-key'
-  });
-  res.end(JSON.stringify(payload));
-};
+export const createControlServer = () =>
+  http.createServer(async (req, res) => {
+    const pathname = new URL(req.url || '/', 'http://localhost').pathname;
 
-const server = http.createServer(async (req, res) => {
-  if (req.method === 'OPTIONS') {
-    res.writeHead(204, {
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, x-control-key'
-    });
-    return res.end();
-  }
-
-  // 1. Serve Single-File HTML Control UI
-  if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
-    const html = fs.readFileSync(HTML_FILE, 'utf-8');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-    return res.end(html);
-  }
-
-  // 2. Public/ERP Status Endpoint
-  if (req.method === 'GET' && req.url === '/api/control/status') {
-    const state = await readState();
-    return sendJson(res, 200, { success: true, ...state });
-  }
-
-  // 3. Master Toggle Endpoint (Protected by x-control-key)
-  if (req.method === 'POST' && req.url === '/api/control/toggle') {
-    const providedKey = req.headers['x-control-key'];
-    if (providedKey !== CONTROL_SECRET) {
-      return sendJson(res, 401, {
-        success: false,
-        message: 'Unauthorized: Invalid Control Secret Key'
-      });
+    // 1. Control UI
+    if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+      const html = fs.readFileSync(HTML_FILE, 'utf-8');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(html);
     }
 
-    let body = '';
-    req.on('data', (chunk) => {
-      body += chunk.toString();
-    });
+    // 2. Control & Monitoring Endpoints
+    if (pathname === '/api/control/status') return handleControlStatus(req, res);
+    if (pathname === '/api/control/toggle') return handleControlToggle(req, res);
+    if (pathname === '/api/control/monitor') return handleControlMonitor(req, res);
+    if (pathname === '/api/control/probe') return handleControlProbe(req, res);
 
-    req.on('end', async () => {
+    // 3. Reverse-Proxy Gateway for all ERP API & Upload traffic
+    if (pathname.startsWith('/api/') || pathname.startsWith('/uploads/')) {
+      return handleGatewayRequest(req, res);
+    }
+
+    return sendJson(res, 404, { success: false, message: 'Not Found' });
+  });
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
+if (isMain) {
+  const server = createControlServer();
+  server.listen(PORT, () => {
+    console.log(`Vector Control & Gateway Microservice running on http://localhost:${PORT}`);
+  });
+
+  if (PROBE_INTERVAL_MS > 0) {
+    setInterval(async () => {
       try {
-        const parsed = body ? JSON.parse(body) : {};
-        const current = await readState();
-        const nextEnabled =
-          typeof parsed.systemEnabled === 'boolean'
-            ? parsed.systemEnabled
-            : !current.systemEnabled;
-
-        const nextState = {
-          systemEnabled: nextEnabled,
-          message:
-            typeof parsed.message === 'string' && parsed.message.trim()
-              ? parsed.message.trim()
-              : current.message,
-          updatedAt: new Date().toISOString()
-        };
-
-        await writeState(nextState);
-        return sendJson(res, 200, { success: true, ...nextState });
+        const state = await readState();
+        if (getEffectiveBackendUrl(state)) {
+          await runActiveProbe(state);
+        }
       } catch (err) {
-        return sendJson(res, 400, { success: false, message: 'Invalid JSON body' });
+        console.error('Background probe error:', err.message);
       }
-    });
-    return;
+    }, PROBE_INTERVAL_MS).unref();
   }
-
-  sendJson(res, 404, { success: false, message: 'Not Found' });
-});
-
-server.listen(PORT, () => {
-  console.log(`Vector Control Microservice running on http://localhost:${PORT}`);
-});
+}

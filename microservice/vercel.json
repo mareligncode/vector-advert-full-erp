@@ -1,6 +1,14 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/", "destination": "/index.html" }
+    { "source": "/", "destination": "/index.html" },
+    {
+      "source": "/api/:__vwApi((?!control(?:/|$)).*)",
+      "destination": "/api/gateway"
+    },
+    {
+      "source": "/uploads/:__vwUpload*",
+      "destination": "/api/gateway"
+    }
   ]
 }
