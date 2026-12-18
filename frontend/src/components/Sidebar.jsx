@@ -60,126 +60,126 @@ export const ERP_MODULES = [
     status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.purchaser
   },
-  // {
-  //   id: '04',
-  //   key: 'frontdesk',
-  //   name: 'Front Desk',
-  //   func: 'Client intake & job tracking',
-  //   path: '/front-desk',
-  //   icon: Headphones,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
-  // },
-  // {
-  //   id: '05',
-  //   key: 'design',
-  //   name: 'Design',
-  //   func: 'Briefs, proofs & approvals',
-  //   path: '/design',
-  //   icon: Palette,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.design
-  // },
-  // {
-  //   id: '06',
-  //   key: 'creative',
-  //   name: 'Creative',
-  //   func: 'Concepts, assets & brand library',
-  //   path: '/creative',
-  //   icon: Lightbulb,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.creative
-  // },
-  // {
-  //   id: '07',
-  //   key: 'machine',
-  //   name: 'Machine',
-  //   func: 'Press scheduling & maintenance',
-  //   path: '/machine',
-  //   icon: Printer,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.machine
-  // },
-  // {
-  //   id: '08',
-  //   key: 'finishing',
-  //   name: 'Finishing',
-  //   func: 'Lamination, binding & QC',
-  //   path: '/finishing',
-  //   icon: Scissors,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.finishing
-  // },
-  // {
-  //   id: '09',
-  //   key: 'logistics',
-  //   name: 'Logistics',
-  //   func: 'Dispatch, delivery & fleet',
-  //   path: '/logistics',
-  //   icon: Truck,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.logistics
-  // },
-  // {
-  //   id: '10',
-  //   key: 'marketing',
-  //   name: 'Marketing',
-  //   func: 'Leads, campaigns & pipeline',
-  //   path: '/marketing',
-  //   icon: Megaphone,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.marketing
-  // },
-  // {
-  //   id: '11',
-  //   key: 'it',
-  //   name: 'IT',
-  //   func: 'Systems, users & access control',
-  //   path: '/it',
-  //   icon: ShieldCheck,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.it
-  // },
-  // {
-  //   id: '12',
-  //   key: 'finance',
-  //   name: 'Finance',
-  //   func: 'Invoices, expenses & reporting',
-  //   path: '/finance',
-  //   icon: Banknote,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.finance
-  // },
-  // {
-  //   id: '13',
-  //   key: 'reports',
-  //   name: 'Reports',
-  //   func: 'Cross-module analytics & KPIs',
-  //   path: '/reports',
-  //   icon: BarChart3,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.reports
-  // },
-  // {
-  //   id: '14',
-  //   key: 'communication',
-  //   name: 'Communication',
-  //   func: 'Internal chat, notices & threads',
-  //   path: '/communication',
-  //   icon: MessageSquare,
-  //   status: 'development',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.communication
-  // },
-  // {
-  //   id: '15',
-  //   key: 'settings',
-  //   name: 'Settings',
-  //   func: 'System preferences & configuration',
-  //   path: '/settings',
-  //   icon: Settings,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.settings
-  // }
+  {
+    id: '04',
+    key: 'frontdesk',
+    name: 'Front Desk',
+    func: 'Client intake & job tracking',
+    path: '/front-desk',
+    icon: Headphones,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.frontdesk
+  },
+  {
+    id: '05',
+    key: 'design',
+    name: 'Design',
+    func: 'Briefs, proofs & approvals',
+    path: '/design',
+    icon: Palette,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.design
+  },
+  {
+    id: '06',
+    key: 'creative',
+    name: 'Creative',
+    func: 'Concepts, assets & brand library',
+    path: '/creative',
+    icon: Lightbulb,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.creative
+  },
+  {
+    id: '07',
+    key: 'machine',
+    name: 'Machine',
+    func: 'Press scheduling & maintenance',
+    path: '/machine',
+    icon: Printer,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.machine
+  },
+  {
+    id: '08',
+    key: 'finishing',
+    name: 'Finishing',
+    func: 'Lamination, binding & QC',
+    path: '/finishing',
+    icon: Scissors,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.finishing
+  },
+  {
+    id: '09',
+    key: 'logistics',
+    name: 'Logistics',
+    func: 'Dispatch, delivery & fleet',
+    path: '/logistics',
+    icon: Truck,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.logistics
+  },
+  {
+    id: '10',
+    key: 'marketing',
+    name: 'Marketing',
+    func: 'Leads, campaigns & pipeline',
+    path: '/marketing',
+    icon: Megaphone,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.marketing
+  },
+  {
+    id: '11',
+    key: 'it',
+    name: 'IT',
+    func: 'Systems, users & access control',
+    path: '/it',
+    icon: ShieldCheck,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.it
+  },
+  {
+    id: '12',
+    key: 'finance',
+    name: 'Finance',
+    func: 'Invoices, expenses & reporting',
+    path: '/finance',
+    icon: Banknote,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.finance
+  },
+  {
+    id: '13',
+    key: 'reports',
+    name: 'Reports',
+    func: 'Cross-module analytics & KPIs',
+    path: '/reports',
+    icon: BarChart3,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.reports
+  },
+  {
+    id: '14',
+    key: 'communication',
+    name: 'Communication',
+    func: 'Internal chat, notices & threads',
+    path: '/communication',
+    icon: MessageSquare,
+    status: 'development',
+    allowedRoles: MODULE_ALLOWED_ROLES.communication
+  },
+  {
+    id: '15',
+    key: 'settings',
+    name: 'Settings',
+    func: 'System preferences & configuration',
+    path: '/settings',
+    icon: Settings,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.settings
+  }
 ];
 
 export default function Sidebar() {
