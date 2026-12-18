@@ -170,16 +170,16 @@ export const ERP_MODULES = [
   //   status: 'development',
   //   allowedRoles: MODULE_ALLOWED_ROLES.communication
   // },
-  // {
-  //   id: '15',
-  //   key: 'settings',
-  //   name: 'Settings',
-  //   func: 'System preferences & configuration',
-  //   path: '/settings',
-  //   icon: Settings,
-  //   status: 'active',
-  //   allowedRoles: MODULE_ALLOWED_ROLES.settings
-  // }
+  {
+    id: '15',
+    key: 'settings',
+    name: 'Settings',
+    func: 'System preferences & configuration',
+    path: '/settings',
+    icon: Settings,
+    status: 'active',
+    allowedRoles: MODULE_ALLOWED_ROLES.settings
+  }
 ];
 
 export default function Sidebar() {
