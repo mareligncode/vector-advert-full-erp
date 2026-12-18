@@ -141,6 +141,24 @@ export const ERP_MODULES = [
     allowedRoles: MODULE_ALLOWED_ROLES.it
   },
   {
+    id: '16',
+    key: 'proctor',
+    name: 'Proctor',
+    func: 'Exam & assessment monitoring',
+    path: '/proctor',
+    icon: ShieldCheck,
+    status: 'development'
+  },
+  {
+    id: '17',
+    key: 'cleaner',
+    name: 'Cleaner',
+    func: 'Facility & janitorial operations',
+    path: '/cleaner',
+    icon: Sparkles,
+    status: 'development'
+  },
+  {
     id: '12',
     key: 'finance',
     name: 'Finance',
