@@ -108,6 +108,12 @@ const staffReturnSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    creativeFabricationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CreativeProductFabrication',
+      default: null,
+      index: true
+    },
     sivId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'StoreIssueVoucher',

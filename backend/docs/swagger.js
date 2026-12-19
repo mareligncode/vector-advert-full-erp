@@ -11,6 +11,7 @@ import { payrollPaths } from './paths/payrollPaths.js';
 import { inventoryPaths } from './paths/inventoryPaths.js';
 import { supplyChainPaths } from './paths/supplyChainPaths.js';
 import { operationsTags, operationsPaths } from './operationsSwagger.js';
+import { creativeTags, creativePaths } from './creativeSwagger.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -53,7 +54,8 @@ export const swaggerSpec = {
     { name: 'Procurement', description: 'Purchase requests, buyer assignments, price comparisons, Purchase Orders & auctions' },
     { name: 'Supplier Credits', description: 'Supplier master records, payable credit balances, settlements & tax rules' },
     { name: 'Uploads & Evidence', description: 'Multer file uploads and the polymorphic Evidence attachment/note hub' },
-    ...operationsTags
+    ...operationsTags,
+    ...creativeTags
   ],
   security: [{ bearerAuth: [] }],
   components,
@@ -69,7 +71,8 @@ export const swaggerSpec = {
     ...payrollPaths,
     ...inventoryPaths,
     ...supplyChainPaths,
-    ...operationsPaths
+    ...operationsPaths,
+    ...creativePaths
   }
 };
 

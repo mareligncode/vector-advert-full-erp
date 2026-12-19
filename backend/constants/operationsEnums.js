@@ -254,7 +254,12 @@ export const MACHINE_TYPE_ENUM = [
   'uv_flatbed_printer',
   'eco_solvent_roll_printer',
   'roll_laminator_cold_hot',
-  'acrylic_strip_heat_bender'
+  'acrylic_strip_heat_bender',
+  'fiber_marking',
+  'uv_dtf',
+  '3d_printing',
+  'welding',
+  'other'
 ];
 
 export const MACHINE_OPERATION_STATUS_ENUM = [

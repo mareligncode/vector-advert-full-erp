@@ -117,6 +117,12 @@ const purchaseRequestSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       default: null
     },
+    creativePrototypeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CreativeProductPrototype',
+      default: null,
+      index: true
+    },
     requestDate: {
       type: Date,
       default: Date.now

@@ -81,6 +81,12 @@ const productionWastageSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    creativeFabricationId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CreativeProductFabrication',
+      default: null,
+      index: true
+    },
     reportedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
