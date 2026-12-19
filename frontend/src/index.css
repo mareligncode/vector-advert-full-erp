@@ -448,3 +448,14 @@ a[style*="backgroundColor: #00ced1"] * {
   color: var(--brand-primary);
   border: 1px solid rgba(0, 206, 209, 0.3);
 }
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgba(2, 6, 23, 0.65);
+  backdrop-filter: blur(4px);
+}

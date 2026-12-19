@@ -126,6 +126,14 @@ import MarketingProductList from './pages/marketing/MarketingProductList';
 import MarketingTenderList from './pages/marketing/MarketingTenderList';
 import MarketingCPOList from './pages/marketing/MarketingCPOList';
 
+// Creative Department Subsystem Pages (Module 06)
+import CreativeLayout from './pages/creative/CreativeLayout';
+import CreativeDashboard from './pages/creative/CreativeDashboard';
+import CreativeIdeasPage from './pages/creative/CreativeIdeasPage';
+import CreativeDesignsPage from './pages/creative/CreativeDesignsPage';
+import CreativePrototypesPage from './pages/creative/CreativePrototypesPage';
+import CreativeFabricationsPage from './pages/creative/CreativeFabricationsPage';
+
 function StoreIndexRoute() {
   const { user } = useAuth();
   if (hasAnyRole(user, STORE_ADMIN_ROLES)) {
@@ -598,6 +606,22 @@ export default function App() {
                       <Route path="cpo" element={<MarketingCPOList />} />
                     </Route>
 
+                    {/* Protected Creative Department Subsystem Routes (Module 06) */}
+                    <Route
+                      path="/creative"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.creative}>
+                          <CreativeLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<CreativeDashboard />} />
+                      <Route path="ideas" element={<CreativeIdeasPage />} />
+                      <Route path="designs" element={<CreativeDesignsPage />} />
+                      <Route path="prototypes" element={<CreativePrototypesPage />} />
+                      <Route path="fabrications" element={<CreativeFabricationsPage />} />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -616,6 +640,7 @@ export default function App() {
                         m.path !== '/store' &&
                         m.path !== '/purchaser' &&
                         m.path !== '/design' &&
+                        m.path !== '/creative' &&
                         m.path !== '/marketing' &&
                         m.path !== '/settings'
                     ).map((mod) => (

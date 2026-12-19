@@ -76,7 +76,7 @@
       },
       "creative": {
         "name": "ክሬቲቭ (ፈጠራ)",
-        "func": "ሀሳቦች፣ ዲዛይኖች እና የብራንድ ማህደር"
+        "func": "ሀሳቦች፣ ዲዛይኖች፣ ፕሮቶታይፖች እና ምርምር"
       },
       "logistics": {
         "name": "ሎጂስቲክስ",
@@ -1643,6 +1643,15 @@
       "bankName": "የባንክ ስም",
       "saveCpo": "CPO አስቀምጥ",
       "deleteConfirm": "የCPO መዝገቡን መሰረዝ ይፈልጋሉ?"
+    }
+  },
+  "creative": {
+    "nav": {
+      "overview": "አጠቃላይ እይታ",
+      "ideas": "የምርት ሀሳቦች",
+      "designs": "የምርት ዲዛይኖች",
+      "prototypes": "ፕሮቶታይፖች እና BOM",
+      "fabrications": "ማምረት (Fabrications)"
     }
   }
 }

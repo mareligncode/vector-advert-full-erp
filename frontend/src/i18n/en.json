@@ -76,7 +76,7 @@
       },
       "creative": {
         "name": "Creative",
-        "func": "Concepts, assets & brand library"
+        "func": "Ideas, designs, prototypes & R&D"
       },
       "logistics": {
         "name": "Logistics",
@@ -1643,6 +1643,15 @@
       "bankName": "Bank Name",
       "saveCpo": "Save CPO",
       "deleteConfirm": "Delete CPO record?"
+    }
+  },
+  "creative": {
+    "nav": {
+      "overview": "Overview",
+      "ideas": "Product Ideas",
+      "designs": "Product Designs",
+      "prototypes": "Prototypes & BOM",
+      "fabrications": "Fabrications"
     }
   }
 }
