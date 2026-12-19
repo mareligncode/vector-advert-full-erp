@@ -1,0 +1,105 @@
+# Creative Product Ideas
+- _id
+- idea no
+- registration date
+- product name
+- product category: Advertising & signage; LED & lighting; Acrylic; Metal fabrication; Wood & MDF; 3D printed products; UV printed products; Exhibition & displays; Corporate gifts; Interior decoration; Smart products; Other
+- type: New product; Existing product improvement; Import substitution; Customization; Cost reduction; Other
+- source: Employee idea; Customer request; Market observation; Competitor reference; Online inspiration; Other
+- description
+- customer need or problem
+- unique features or benefits
+- potential customers
+- reference links: [string]
+- status: in review, approved, rejected
+- reviewed by
+- review summary
+
+
+# Creative Product Designs
+- _id
+- design no
+- idea: refer CreativeProductIdeas._id
+- title
+- description
+- type: [string] - 2D graphic; 2D technical drawing; 3D model; CAD assembly; Electrical design; Other. - Select all applicable.
+- design software: AutoCAD; SolidWorks; Fusion; FreeCAD; SketchUp; CorelDRAW; Illustrator; Blender; Other
+- registration date
+- due date
+- status: Draft; In progress; Submitted; Revision required
+- dimensions: {} - length, width, height - mm, cm or m, or N/A with reason.
+- materials: [string]
+- finishing checklists: []
+  - title
+  - is checked
+- technical requirements: [string]
+- versions: []
+  - version no
+  - source files: []
+    - label
+    - url
+    - size
+    - mime type
+  - preview files: []
+    - label
+    - url
+    - size
+    - mime type
+  - machine ready files: []
+    - label
+    - url
+    - size
+    - mime type
+  - status: in review, approved, rejected
+  - reviewed by
+  - review summary
+
+# Creative Product Prototypes
+- _id
+- prototype no
+- idea: refer CreativeProductIdeas._id
+- design: CreativeProductDesigns._id
+- planned quantity
+- estimated started date
+- estimated end date
+- bill of materials: []
+  - material name
+  - description
+  - unit: pcs; sheet; m; m²; kg; g; L; roll; set; Other
+  - quantity per prototype
+  - wast allowance percentage
+  - required quantity - Quantity per prototype × planned quantity × (1 + waste allowance % / 100). Round to valid issue unit.
+  - stock availability: shortage, available, purchase request
+  - source: In stock; Purchase; Customer supplied; Reuse; Outsource
+  - estimated unit cost
+- status: in review, approved, rejected
+- reviewed by
+- review summary
+
+# Creative Product Fabrications
+- _id
+- prototype: refer CreativeProductPrototypes._id
+- fabrications: []
+  - version no
+  - method: In-house; Outsourced; Mixed
+  - machines: [string] - CNC router; CO₂ laser; Fiber laser cutting; Fiber marking; UV flatbed; UV DTF; 3D printing; Welding; Assembly; Other.
+  - tasks: []
+    - title
+    - assigned employee
+    - machine
+    - planned hours
+    - actual hours
+    - deadline
+    - status
+    - remarks
+  - usages:
+    - material
+    - issued quantity
+    - returned unused quantity
+    - good product usage
+    - waste quantity
+    - other usage
+    - actual unit cost
+  - status: Testing; Rework; Hold; Completed, Canceled
+  - reviewed by
+  - review summary
