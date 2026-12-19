@@ -1,6 +1,6 @@
 import express from 'express';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
-import { ROLES } from '../constants/roles.js';
+import { ROLES, STORE_MARKETING_ROLES } from '../constants/roles.js';
 import {
   getMarketingStaff,
   getMarketingDashboard,
@@ -124,8 +124,25 @@ const requireRolesForDecision = (allowedDecisionRoles) => (req, res, next) => {
 
 const router = express.Router();
 
-// All marketing endpoints require authentication + Marketing/COO/CEO access (never CAO)
-router.use(protect, authorizeRoles(...MARKETING_ACCESS_ROLES));
+// All marketing endpoints require authentication
+router.use(protect);
+
+// Shared Product Snapshots / Store Marketing Stock (accessible by Storekeeper, CEO, CAO, COO, Marketing Head, Marketing Staff)
+router
+  .route('/product-snapshots')
+  .get(authorizeRoles(...STORE_MARKETING_ROLES), getProductSnapshots)
+  .post(authorizeRoles(...STORE_MARKETING_ROLES), createProductSnapshot);
+router
+  .route('/product-snapshots/:id')
+  .get(authorizeRoles(...STORE_MARKETING_ROLES), getProductSnapshotById)
+  .put(authorizeRoles(...STORE_MARKETING_ROLES), updateProductSnapshot)
+  .delete(
+    authorizeRoles(...MARKETING_LEAD_ROLES, ROLES.STOREKEEPER, ROLES.CAO),
+    deleteProductSnapshot
+  );
+
+// All remaining marketing endpoints require Marketing/COO/CEO access (never CAO or Storekeeper)
+router.use(authorizeRoles(...MARKETING_ACCESS_ROLES));
 
 // 0. Dashboard & Marketing Staff Directory
 router.get('/dashboard', getMarketingDashboard);
@@ -252,14 +269,6 @@ router.post(
 );
 router.post('/budget-requests/:id/comments', addBudgetRequestComment);
 router.patch('/budget-requests/:id/comments/:commentId', editBudgetRequestComment);
-
-// 9. Product Snapshots
-router.route('/product-snapshots').get(getProductSnapshots).post(createProductSnapshot);
-router
-  .route('/product-snapshots/:id')
-  .get(getProductSnapshotById)
-  .put(updateProductSnapshot)
-  .delete(authorizeRoles(...MARKETING_LEAD_ROLES), deleteProductSnapshot);
 
 // 10. Tenders
 router.route('/tenders').get(getTenders).post(createTender);

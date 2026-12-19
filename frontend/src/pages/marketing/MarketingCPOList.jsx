@@ -233,93 +233,154 @@ export default function MarketingCPOList() {
               </button>
             </div>
             <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
-              <select
-                required
-                value={form.tenderID}
-                onChange={(e) => {
-                  const t = tenders.find((item) => item._id === e.target.value);
-                  setForm({
-                    ...form,
-                    tenderID: e.target.value,
-                    tenderReferenceNumber: t?.tenderReferenceNumber || form.tenderReferenceNumber,
-                    organizationName: t?.organizationName || form.organizationName,
-                    organizationAddress: t?.organizationAddress || form.organizationAddress,
-                    cpoAmountBirr: t?.cpoAmountBirr ?? form.cpoAmountBirr
-                  });
-                }}
-                className="brand-input"
-              >
-                <option value="">Select Tender...</option>
-                {tenders.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.tenderCode} — {t.title}
-                  </option>
-                ))}
-              </select>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="sm:col-span-2">
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.tenderLabel', 'Tender *')}
+                  </label>
+                  <select
+                    required
+                    value={form.tenderID}
+                    onChange={(e) => {
+                      const tItem = tenders.find((item) => item._id === e.target.value);
+                      setForm({
+                        ...form,
+                        tenderID: e.target.value,
+                        tenderReferenceNumber: tItem?.tenderReferenceNumber || form.tenderReferenceNumber,
+                        organizationName: tItem?.organizationName || form.organizationName,
+                        organizationAddress: tItem?.organizationAddress || form.organizationAddress,
+                        cpoAmountBirr: tItem?.cpoAmountBirr ?? form.cpoAmountBirr
+                      });
+                    }}
+                    className="brand-input"
+                  >
+                    <option value="">Select Tender...</option>
+                    {tenders.map((tItem) => (
+                      <option key={tItem._id} value={tItem._id}>
+                        {tItem.tenderCode} — {tItem.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.status', 'Status')}
+                  </label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['collected', 'submitted', 'returned', 'cancelled'].map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
               <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.refNumLabel', 'Tender Reference Number')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. TND-2026-001"
+                    value={form.tenderReferenceNumber}
+                    onChange={(e) => setForm({ ...form, tenderReferenceNumber: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.orgNameLabel', 'Organization Name')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Issuing organization"
+                    value={form.organizationName}
+                    onChange={(e) => setForm({ ...form, organizationName: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  {t('marketing.cpo.orgAddressLabel', 'Organization Address')}
+                </label>
                 <input
                   type="text"
-                  placeholder="Tender Reference Number"
-                  value={form.tenderReferenceNumber}
-                  onChange={(e) => setForm({ ...form, tenderReferenceNumber: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="text"
-                  placeholder="Organization Name"
-                  value={form.organizationName}
-                  onChange={(e) => setForm({ ...form, organizationName: e.target.value })}
+                  placeholder="Address / City"
+                  value={form.organizationAddress}
+                  onChange={(e) => setForm({ ...form, organizationAddress: e.target.value })}
                   className="brand-input"
                 />
               </div>
-              <input
-                type="text"
-                placeholder="Organization Address"
-                value={form.organizationAddress}
-                onChange={(e) => setForm({ ...form, organizationAddress: e.target.value })}
-                className="brand-input"
-              />
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  required
-                  placeholder="CPO Number"
-                  value={form.cpoNumber}
-                  onChange={(e) => setForm({ ...form, cpoNumber: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="text"
-                  placeholder="Bank Name"
-                  value={form.bankName}
-                  onChange={(e) => setForm({ ...form, bankName: e.target.value })}
-                  className="brand-input"
-                />
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.cpoNumberLabel', 'CPO Number *')}
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="Enter CPO number"
+                    value={form.cpoNumber}
+                    onChange={(e) => setForm({ ...form, cpoNumber: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.bankNameLabel', 'Bank Name')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Commercial Bank of Ethiopia"
+                    value={form.bankName}
+                    onChange={(e) => setForm({ ...form, bankName: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
-                <input
-                  type="number"
-                  min="0"
-                  required
-                  placeholder="CPO Amount (ETB)"
-                  value={form.cpoAmountBirr}
-                  onChange={(e) => setForm({ ...form, cpoAmountBirr: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="date"
-                  title="Record Date"
-                  value={form.recordDate}
-                  onChange={(e) => setForm({ ...form, recordDate: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="date"
-                  title="Submission Date"
-                  value={form.submissionDate}
-                  onChange={(e) => setForm({ ...form, submissionDate: e.target.value })}
-                  className="brand-input"
-                />
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.cpoAmountLabel', 'CPO Amount (ETB) *')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    placeholder="0"
+                    value={form.cpoAmountBirr}
+                    onChange={(e) => setForm({ ...form, cpoAmountBirr: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.recordDateLabel', 'Record Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.recordDate}
+                    onChange={(e) => setForm({ ...form, recordDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.cpo.submissionDateLabel', 'Submission Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.submissionDate}
+                    onChange={(e) => setForm({ ...form, submissionDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button

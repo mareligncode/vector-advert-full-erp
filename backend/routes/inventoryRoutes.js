@@ -48,7 +48,7 @@ import {
   updateStoreConfig
 } from '../controllers/inventoryController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
-import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
+import { ROLES, MANAGEMENT_ROLES, STORE_MARKETING_ROLES } from '../constants/roles.js';
 
 const router = express.Router();
 
@@ -59,12 +59,12 @@ router.get('/items', getStockItems);
 router.get('/items/:id', getStockItemById);
 router.post(
   '/items',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
   createStockItem
 );
 router.put(
   '/items/:id',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
   updateStockItem
 );
 router.delete(

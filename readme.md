@@ -264,3 +264,4 @@ If you use AI assistants or agentic IDEs such as **Cursor**, **Claude / Claude C
    git diff -- backend/ frontend/
    ```
    Both `backend/` and `frontend/` must show **zero modifications**.
+in some or most section of marketing there is forms not labl and not complet based on the backend end data please fix tat issu in the enitre marketitng make the form complet based on the schema with perfelc tlable  

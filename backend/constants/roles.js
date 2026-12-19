@@ -71,6 +71,16 @@ export const MANAGEMENT_ROLES = [
   'manager'
 ];
 
+export const STORE_MARKETING_ROLES = [
+  ROLES.STOREKEEPER,
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.MARKETING_HEAD,
+  ROLES.MARKETING_STAFF,
+  'superadmin'
+];
+
 export const ACCOUNT_STATUS = {
   ACTIVE: 'active',
   INACTIVE: 'inactive',

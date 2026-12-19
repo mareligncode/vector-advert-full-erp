@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MARKETING_LEAD_ROLES, ROLES } from '../../utils/rbac';
 import { StatusBadge, formatDate, formatBirr } from './components/MarketingBadges';
 
 const EMPTY_FORM = {
@@ -18,10 +18,11 @@ const EMPTY_FORM = {
   priority: 'medium'
 };
 
-export default function MarketingProductList() {
+export default function MarketingProductList({ mode = 'marketing' }) {
   const { t } = useTranslation();
   const { user } = useAuth();
-  const isLead = hasAnyRole(user, MARKETING_LEAD_ROLES);
+  const isLead = hasAnyRole(user, [...MARKETING_LEAD_ROLES, ROLES.STOREKEEPER, ROLES.CAO]);
+  const isStoreMode = mode === 'store';
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -65,14 +66,24 @@ export default function MarketingProductList() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className={isStoreMode ? 'p-4 sm:p-6 lg:p-8 space-y-5' : 'space-y-5'}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-lg font-extrabold text-slate-900 dark:text-white">
-            {t('marketing.nav.products', 'Product Snapshots')}
+            {isStoreMode
+              ? t('store.marketingStock.title', 'Marketing Stock')
+              : t('marketing.nav.products', 'Product Snapshots')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {t('marketing.products.subtitle', 'Available stock & VAT-inclusive pricing snapshots for marketing campaigns')}
+            {isStoreMode
+              ? t(
+                  'store.marketingStock.subtitle',
+                  'Register and manage marketing stock — synced directly with Marketing Product Snapshots'
+                )
+              : t(
+                  'marketing.products.subtitle',
+                  'Available stock & VAT-inclusive pricing snapshots for marketing campaigns'
+                )}
           </p>
         </div>
         <button
@@ -137,7 +148,14 @@ export default function MarketingProductList() {
                       {item.productCode || '—'}
                     </td>
                     <td className="py-3 px-4 font-semibold text-slate-800 dark:text-slate-200">
-                      {item.productName}
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span>{item.productName}</span>
+                        {item.stockItemId && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] border border-[#00ced1]/30">
+                            {t('marketing.products.storeSynced', 'Store Synced')}
+                          </span>
+                        )}
+                      </div>
                       {item.productDescription && (
                         <div className="text-[10px] text-slate-400 truncate max-w-[220px]">
                           {item.productDescription}
@@ -216,80 +234,126 @@ export default function MarketingProductList() {
             </div>
             <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.codeLabel', 'Product Code')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. MKT-001"
+                    value={form.productCode}
+                    onChange={(e) => setForm({ ...form, productCode: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.dateLabel', 'Snapshot Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.snapshotDate}
+                    onChange={(e) => setForm({ ...form, snapshotDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('marketing.products.nameLabel', 'Product Name *')}
+                </label>
                 <input
                   type="text"
-                  placeholder="Product Code"
-                  value={form.productCode}
-                  onChange={(e) => setForm({ ...form, productCode: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="date"
-                  value={form.snapshotDate}
-                  onChange={(e) => setForm({ ...form, snapshotDate: e.target.value })}
+                  required
+                  placeholder="Enter product name"
+                  value={form.productName}
+                  onChange={(e) => setForm({ ...form, productName: e.target.value })}
                   className="brand-input"
                 />
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Product Name"
-                value={form.productName}
-                onChange={(e) => setForm({ ...form, productName: e.target.value })}
-                className="brand-input"
-              />
-              <textarea
-                rows={2}
-                placeholder="Product Description"
-                value={form.productDescription}
-                onChange={(e) => setForm({ ...form, productDescription: e.target.value })}
-                className="brand-input"
-              />
-              <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Measurement Unit (e.g. pcs, m2)"
-                  value={form.measurementUnit}
-                  onChange={(e) => setForm({ ...form, measurementUnit: e.target.value })}
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {t('marketing.products.descLabel', 'Product Description')}
+                </label>
+                <textarea
+                  rows={2}
+                  placeholder="Enter product description"
+                  value={form.productDescription}
+                  onChange={(e) => setForm({ ...form, productDescription: e.target.value })}
                   className="brand-input"
                 />
-                <select
-                  value={form.priority}
-                  onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                  className="brand-input"
-                >
-                  {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
-                    <option key={pr} value={pr}>
-                      {pr}
-                    </option>
-                  ))}
-                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.unitLabel', 'Measurement Unit')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. pcs, m2"
+                    value={form.measurementUnit}
+                    onChange={(e) => setForm({ ...form, measurementUnit: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.common.priority', 'Priority')}
+                  </label>
+                  <select
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
+                      <option key={pr} value={pr}>
+                        {pr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <div className="grid grid-cols-3 gap-3">
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="Stock Qty"
-                  value={form.stockQuantity}
-                  onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="Available Qty"
-                  value={form.availableStockQuantity}
-                  onChange={(e) => setForm({ ...form, availableStockQuantity: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="Price w/ VAT"
-                  value={form.unitPriceWithVAT}
-                  onChange={(e) => setForm({ ...form, unitPriceWithVAT: e.target.value })}
-                  className="brand-input"
-                />
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.stockQtyLabel', 'Stock Quantity')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={form.stockQuantity}
+                    onChange={(e) => setForm({ ...form, stockQuantity: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.availQtyLabel', 'Available Quantity')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={form.availableStockQuantity}
+                    onChange={(e) => setForm({ ...form, availableStockQuantity: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('marketing.products.priceVatLabel', 'Unit Price (VAT Incl.)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={form.unitPriceWithVAT}
+                    onChange={(e) => setForm({ ...form, unitPriceWithVAT: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button

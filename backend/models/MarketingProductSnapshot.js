@@ -16,6 +16,7 @@ const marketingProductSnapshotSchema = new mongoose.Schema(
       enum: MARKETING_PRIORITY_ENUM,
       default: 'medium'
     },
+    stockItemId: { type: mongoose.Schema.Types.ObjectId, ref: 'StockItem', index: true, default: null },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' },
     createdAt: { type: Date, default: Date.now }
   },

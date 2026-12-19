@@ -299,76 +299,116 @@ export default function MarketingBudgetList() {
             </div>
             <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.budget.codeLabel', 'Budget Code (Optional)')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. BDG-001"
+                    value={form.budgetCode}
+                    onChange={(e) => setForm({ ...form, budgetCode: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.budget.requestDateLabel', 'Request Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.requestDate}
+                    onChange={(e) => setForm({ ...form, requestDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.status', 'Status')}
+                  </label>
+                  <select
+                    value={form.status}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['draft', 'requested', 'pending', 'approved', 'rejected', 'returned_for_revision', 'completed', 'cancelled'].map(
+                      (s) => (
+                        <option key={s} value={s}>
+                          {s.replace(/_/g, ' ')}
+                        </option>
+                      )
+                    )}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  {t('marketing.budget.titleLabel', 'Budget Request Title *')}
+                </label>
                 <input
                   type="text"
-                  placeholder="Budget Code (Optional)"
-                  value={form.budgetCode}
-                  onChange={(e) => setForm({ ...form, budgetCode: e.target.value })}
+                  required
+                  placeholder="Enter budget request title"
+                  value={form.title}
+                  onChange={(e) => setForm({ ...form, title: e.target.value })}
                   className="brand-input"
                 />
-                <input
-                  type="date"
-                  value={form.requestDate}
-                  onChange={(e) => setForm({ ...form, requestDate: e.target.value })}
-                  className="brand-input"
-                />
-                <select
-                  value={form.status}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                  className="brand-input"
-                >
-                  {['draft', 'requested', 'pending', 'approved', 'rejected', 'returned_for_revision', 'completed', 'cancelled'].map(
-                    (s) => (
-                      <option key={s} value={s}>
-                        {s.replace(/_/g, ' ')}
-                      </option>
-                    )
-                  )}
-                </select>
               </div>
-              <input
-                type="text"
-                required
-                placeholder="Budget Request Title"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className="brand-input"
-              />
               <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.budget.requestTypeLabel', 'Request Type')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Campaign, Event"
+                    value={form.requestType}
+                    onChange={(e) => setForm({ ...form, requestType: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.priority', 'Priority')}
+                  </label>
+                  <select
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
+                      <option key={pr} value={pr}>
+                        {pr}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.budget.vatLabel', 'VAT (ETB)')}
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={form.vatBirr}
+                    onChange={(e) => setForm({ ...form, vatBirr: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  {t('marketing.budget.reasonLabel', 'Request Reason')}
+                </label>
                 <input
                   type="text"
-                  placeholder="Request Type"
-                  value={form.requestType}
-                  onChange={(e) => setForm({ ...form, requestType: e.target.value })}
-                  className="brand-input"
-                />
-                <select
-                  value={form.priority}
-                  onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                  className="brand-input"
-                >
-                  {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
-                    <option key={pr} value={pr}>
-                      {pr}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min="0"
-                  placeholder="VAT (ETB)"
-                  value={form.vatBirr}
-                  onChange={(e) => setForm({ ...form, vatBirr: e.target.value })}
+                  placeholder="Explain why this budget is needed"
+                  value={form.requestReason}
+                  onChange={(e) => setForm({ ...form, requestReason: e.target.value })}
                   className="brand-input"
                 />
               </div>
-              <input
-                type="text"
-                placeholder="Request Reason"
-                value={form.requestReason}
-                onChange={(e) => setForm({ ...form, requestReason: e.target.value })}
-                className="brand-input"
-              />
 
               <div className="space-y-2 p-3 rounded-xl bg-slate-50 dark:bg-[#152238]">
                 <div className="flex items-center justify-between font-bold">
@@ -394,6 +434,13 @@ export default function MarketingBudgetList() {
                   >
                     + Add Item
                   </button>
+                </div>
+                <div className="hidden sm:grid sm:grid-cols-6 gap-2 text-[10px] font-bold text-slate-500 dark:text-slate-400 px-0.5">
+                  <span>Item #</span>
+                  <span className="col-span-2">Item Name *</span>
+                  <span>Unit</span>
+                  <span>Quantity</span>
+                  <span>Unit Price (ETB)</span>
                 </div>
                 {form.items.map((item, idx) => (
                   <div key={idx} className="grid grid-cols-2 sm:grid-cols-6 gap-2">
@@ -444,20 +491,30 @@ export default function MarketingBudgetList() {
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="text"
-                  placeholder="Remark"
-                  value={form.remark}
-                  onChange={(e) => setForm({ ...form, remark: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="text"
-                  placeholder="Evidence Note (optional)"
-                  value={form.note}
-                  onChange={(e) => setForm({ ...form, note: e.target.value })}
-                  className="brand-input"
-                />
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.remark', 'Remark')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Additional remark"
+                    value={form.remark}
+                    onChange={(e) => setForm({ ...form, remark: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.evidenceNote', 'Evidence Note (Optional)')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter optional evidence note"
+                    value={form.note}
+                    onChange={(e) => setForm({ ...form, note: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 pt-2">

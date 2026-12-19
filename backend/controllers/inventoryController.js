@@ -11,6 +11,8 @@ import AssetRegister from '../models/AssetRegister.js';
 import AssetMaintenance from '../models/AssetMaintenance.js';
 import EndOfDayReport from '../models/EndOfDayReport.js';
 import StoreConfig from '../models/StoreConfig.js';
+import MarketingProductSnapshot from '../models/MarketingProductSnapshot.js';
+import Employee from '../models/Employee.js';
 import {
   calculateQuantityRelationship,
   generateCode,
@@ -19,6 +21,80 @@ import {
   scanLowStockAndCreateAutoPRs
 } from '../utils/inventoryService.js';
 import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHelper.js';
+import { ROLES, MANAGEMENT_ROLES, STORE_MARKETING_ROLES } from '../constants/roles.js';
+
+const userHasAnyRole = (user, allowedRoles) => {
+  const userRoles = Array.isArray(user?.roles)
+    ? user.roles
+    : user?.role
+    ? [user.role]
+    : [];
+  const normalizedUserRoles = userRoles.map((r) => String(r).toLowerCase().trim());
+  const normalizedAllowed = allowedRoles.map((r) => String(r).toLowerCase().trim());
+  return normalizedUserRoles.some((r) => normalizedAllowed.includes(r));
+};
+
+const GENERAL_STOCK_WRITE_ROLES = [ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES];
+
+const syncMarketingStockToSnapshot = async (stockItem, user) => {
+  if (!stockItem || stockItem.stockScope !== 'marketing') return;
+
+  const balances = await StockBalance.aggregate([
+    { $match: { stockItemId: stockItem._id } },
+    {
+      $group: {
+        _id: '$stockItemId',
+        totalOnHand: { $sum: '$balanceQuantity' },
+        totalAvailable: { $sum: '$availableQuantity' }
+      }
+    }
+  ]);
+
+  const bal = balances[0];
+  const onHand =
+    bal?.totalOnHand !== undefined && bal?.totalOnHand !== null
+      ? bal.totalOnHand > 0
+        ? bal.totalOnHand
+        : stockItem.initialQuantity || 0
+      : stockItem.initialQuantity || 0;
+  const available =
+    bal?.totalAvailable !== undefined && bal?.totalAvailable !== null
+      ? bal.totalAvailable > 0
+        ? bal.totalAvailable
+        : onHand
+      : onHand;
+
+  const unitCost = Number(stockItem.unitCost) || 0;
+  const unitPriceWithVAT = Number((unitCost * 1.15).toFixed(2));
+
+  let employeeId = null;
+  if (user?._id) {
+    const emp = await Employee.findOne({ user: user._id }).select('_id').lean();
+    employeeId = emp?._id || null;
+  }
+
+  await MarketingProductSnapshot.findOneAndUpdate(
+    { stockItemId: stockItem._id },
+    {
+      $set: {
+        stockItemId: stockItem._id,
+        productCode: stockItem.code,
+        productName: stockItem.name,
+        productDescription: stockItem.description || '',
+        measurementUnit: stockItem.unit,
+        stockQuantity: onHand,
+        availableStockQuantity: available,
+        unitPriceWithVAT,
+        snapshotDate: new Date()
+      },
+      $setOnInsert: {
+        priority: 'medium',
+        ...(employeeId ? { createdBy: employeeId } : {})
+      }
+    },
+    { upsert: true, new: true }
+  );
+};
 
 // ==========================================
 // 1. StockItem Catalog Controllers
@@ -26,8 +102,20 @@ import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHe
 
 export const getStockItems = async (req, res) => {
   try {
-    const { category, search, stockStatus, itemType, page = 1, limit = 50 } = req.query;
+    const { category, search, stockStatus, itemType, stockScope, page = 1, limit = 50 } = req.query;
     const query = {};
+
+    if (stockScope === 'marketing') {
+      if (!userHasAnyRole(req.user, STORE_MARKETING_ROLES)) {
+        return res.status(403).json({
+          success: false,
+          message: 'Not authorized to access marketing stock'
+        });
+      }
+      query.stockScope = 'marketing';
+    } else if (stockScope === 'general') {
+      query.stockScope = { $ne: 'marketing' };
+    }
 
     if (category) query.category = category;
     if (stockStatus) query.stockStatus = stockStatus;
@@ -139,6 +227,7 @@ export const createStockItem = async (req, res) => {
       description,
       category,
       itemType = 'inventory',
+      stockScope = 'general',
       unit,
       baseUnit,
       multiplierNumerator = 1,
@@ -153,7 +242,17 @@ export const createStockItem = async (req, res) => {
       attachments = []
     } = req.body;
 
-    const code = req.body.code || (await generateCode('STK', StockItem, 'code'));
+    const isMarketingScope = stockScope === 'marketing';
+    const requiredRoles = isMarketingScope ? STORE_MARKETING_ROLES : GENERAL_STOCK_WRITE_ROLES;
+    if (!userHasAnyRole(req.user, requiredRoles)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to register this stock item'
+      });
+    }
+
+    const codePrefix = isMarketingScope ? 'MKT' : 'STK';
+    const code = req.body.code || (await generateCode(codePrefix, StockItem, 'code'));
     const { multiplier } = calculateQuantityRelationship({
       quantity: 1,
       multiplierNumerator,
@@ -177,6 +276,7 @@ export const createStockItem = async (req, res) => {
       description,
       category,
       itemType,
+      stockScope: isMarketingScope ? 'marketing' : 'general',
       unit,
       baseUnit,
       multiplierNumerator,
@@ -253,6 +353,8 @@ export const createStockItem = async (req, res) => {
       });
     }
 
+    await syncMarketingStockToSnapshot(stockItem, req.user);
+
     res.status(201).json({ success: true, data: stockItem });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -264,6 +366,16 @@ export const updateStockItem = async (req, res) => {
     const item = await StockItem.findById(req.params.id);
     if (!item) {
       return res.status(404).json({ success: false, message: 'Stock item not found' });
+    }
+
+    const targetScope = req.body.stockScope || item.stockScope || 'general';
+    const requiredRoles =
+      targetScope === 'marketing' ? STORE_MARKETING_ROLES : GENERAL_STOCK_WRITE_ROLES;
+    if (!userHasAnyRole(req.user, requiredRoles)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Not authorized to update this stock item'
+      });
     }
 
     if (req.body.multiplierNumerator || req.body.multiplierDenominator) {
@@ -290,6 +402,10 @@ export const updateStockItem = async (req, res) => {
       });
     }
 
+    if (item.stockScope === 'marketing') {
+      await syncMarketingStockToSnapshot(item, req.user);
+    }
+
     res.json({ success: true, data: item });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -314,6 +430,9 @@ export const deleteStockItem = async (req, res) => {
     }
 
     await StockItem.findByIdAndDelete(req.params.id);
+    if (item.stockScope === 'marketing') {
+      await MarketingProductSnapshot.deleteMany({ stockItemId: item._id });
+    }
     res.json({ success: true, message: 'Stock item deleted successfully' });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });

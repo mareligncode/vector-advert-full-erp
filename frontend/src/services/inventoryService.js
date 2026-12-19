@@ -15,6 +15,16 @@ export const STOCK_CATEGORIES = [
   { value: 'General Inventory', label: 'General Inventory' }
 ];
 
+export const MARKETING_STOCK_CATEGORIES = [
+  { value: 'Promotional Merchandise', label: 'Promotional Merchandise (T-shirts, Mugs, Pens, Caps)' },
+  { value: 'Event & Booth Displays', label: 'Event & Booth Displays (Tents, Backdrops, Podiums)' },
+  { value: 'Print & Brochures', label: 'Print & Brochures (Flyers, Catalogs, Business Cards)' },
+  { value: 'Display Hardware', label: 'Display Hardware (Roll-ups, X-banners, Snap frames)' },
+  { value: 'Signage & Banners', label: 'Signage & Banners (Campaign Banners, Flags, Posters)' },
+  { value: 'Branded Packaging', label: 'Branded Packaging (Gift Bags, Boxes, Stickers)' },
+  { value: 'Marketing Materials', label: 'General Marketing Materials' }
+];
+
 // Units aligned with backend inventoryEnums.js UNIT_ENUM
 export const UNIT_TYPES = [
   'pcs',

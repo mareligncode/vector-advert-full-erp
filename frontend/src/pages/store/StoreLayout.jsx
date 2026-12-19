@@ -16,14 +16,16 @@ import {
   ChevronRight,
   ShoppingCart,
   FileSpreadsheet,
-  Settings
+  Settings,
+  Megaphone
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, STORE_ADMIN_ROLES } from '../../utils/rbac';
+import { hasAnyRole, STORE_ADMIN_ROLES, STORE_MARKETING_ROLES } from '../../utils/rbac';
 
 export const STORE_NAV_ITEMS = [
   { key: 'overview', to: '/store', end: true, label: 'Overview', amLabel: 'አጠቃላይ እይታ', icon: LayoutDashboard, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'items', to: '/store/items', label: 'Stock Catalog', amLabel: 'የዕቃዎች ዝርዝር', icon: Boxes, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'marketingStock', to: '/store/marketing-stock', label: 'Marketing Stock', amLabel: 'የማርኬቲንግ ዕቃዎች', icon: Megaphone, allowedRoles: STORE_MARKETING_ROLES },
   { key: 'balances', to: '/store/balances', label: 'Stock Balances', amLabel: 'የመጋዘን ቀሪ ሂሳብ', icon: Layers, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'requests', to: '/store/requests', label: 'Staff Requisitions', amLabel: 'የሰራተኞች መጠየቂያ', icon: ClipboardCheck },
   { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send, allowedRoles: STORE_ADMIN_ROLES },

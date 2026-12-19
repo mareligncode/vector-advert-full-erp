@@ -4,6 +4,10 @@ import MarketingKPITracker from '../models/MarketingKPITracker.js';
 import MarketingPlan from '../models/MarketingPlan.js';
 import MarketingBudgetRequest from '../models/MarketingBudgetRequest.js';
 import MarketingProductSnapshot from '../models/MarketingProductSnapshot.js';
+import StockItem from '../models/StockItem.js';
+import { UNIT_ENUM } from '../constants/inventoryEnums.js';
+import { generateCode } from '../utils/inventoryService.js';
+import { ROLES } from '../constants/roles.js';
 import Tender from '../models/Tender.js';
 import TenderCPORecord from '../models/TenderCPORecord.js';
 import {
@@ -457,7 +461,8 @@ export const getKPITrackers = async (req, res) => {
     const filter = {};
     if (!isMarketingLeadUser(req.user)) {
       const empId = await resolveEmployeeId(req.user);
-      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+      const ownFilter = buildStaffOwnFilter(empId, ['createdBy']);
+      filter.$or = [{ stockItemId: { $ne: null } }, ownFilter];
     }
     if (req.query.planID) filter.planID = req.query.planID;
     if (req.query.planType) filter.planType = req.query.planType;
@@ -788,8 +793,77 @@ export const editBudgetRequestComment = async (req, res) => {
 };
 
 // ==========================================
-// 9. MarketingProductSnapshot
+// 9. MarketingProductSnapshot (synced with Store Marketing Stock)
 // ==========================================
+const syncSnapshotToStockItem = async (snapshotDoc) => {
+  if (!snapshotDoc) return snapshotDoc;
+  const rawUnit = String(snapshotDoc.measurementUnit || 'pcs').trim().toLowerCase();
+  const unit = UNIT_ENUM.includes(rawUnit) ? rawUnit : 'pcs';
+  const stockQty = Number(snapshotDoc.stockQuantity || 0);
+  const availQty = Number(snapshotDoc.availableStockQuantity ?? stockQty);
+  const unitCost = Number(((Number(snapshotDoc.unitPriceWithVAT || 0)) / 1.15).toFixed(2));
+  const stockStatus = availQty > 0 || stockQty > 0 ? 'in_stock' : 'out_of_stock';
+
+  let code = snapshotDoc.productCode ? String(snapshotDoc.productCode).trim().toUpperCase() : '';
+  if (!code) {
+    code = await generateCode('MKT', StockItem, 'code');
+    snapshotDoc.productCode = code;
+  }
+
+  let stockItem = snapshotDoc.stockItemId
+    ? await StockItem.findById(snapshotDoc.stockItemId)
+    : await StockItem.findOne({ code });
+
+  if (stockItem) {
+    stockItem.code = code;
+    stockItem.name = snapshotDoc.productName;
+    stockItem.description = snapshotDoc.productDescription || '';
+    stockItem.unit = unit;
+    stockItem.baseUnit = unit;
+    stockItem.initialQuantity = stockQty;
+    stockItem.unitCost = unitCost;
+    stockItem.totalValuation = stockQty * unitCost;
+    stockItem.stockStatus = stockStatus;
+    stockItem.stockScope = 'marketing';
+    await stockItem.save();
+  } else {
+    stockItem = await StockItem.create({
+      code,
+      name: snapshotDoc.productName,
+      description: snapshotDoc.productDescription || '',
+      category: 'Marketing Materials',
+      itemType: 'inventory',
+      stockScope: 'marketing',
+      unit,
+      baseUnit: unit,
+      multiplierNumerator: 1,
+      multiplierDenominator: 1,
+      multiplier: 1,
+      initialQuantity: stockQty,
+      unitCost,
+      totalValuation: stockQty * unitCost,
+      averageUnitCost: unitCost,
+      stockStatus
+    });
+  }
+
+  if (String(snapshotDoc.stockItemId || '') !== String(stockItem._id)) {
+    snapshotDoc.stockItemId = stockItem._id;
+    await snapshotDoc.save();
+  } else if (snapshotDoc.isModified('productCode')) {
+    await snapshotDoc.save();
+  }
+  return snapshotDoc;
+};
+
+const canManageAllSnapshots = (user) => {
+  if (isMarketingLeadUser(user)) return true;
+  const roles = (Array.isArray(user?.roles) ? user.roles : user?.role ? [user.role] : []).map((r) =>
+    String(r).toLowerCase().trim()
+  );
+  return roles.includes(ROLES.STOREKEEPER) || roles.includes(ROLES.CAO);
+};
+
 export const createProductSnapshot = async (req, res) => {
   try {
     const employeeId = await resolveEmployeeId(req.user);
@@ -797,6 +871,7 @@ export const createProductSnapshot = async (req, res) => {
       ...req.body,
       createdBy: req.body.createdBy || employeeId
     });
+    await syncSnapshotToStockItem(doc);
     return res.status(201).json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to create product snapshot');
@@ -807,9 +882,10 @@ export const getProductSnapshots = async (req, res) => {
   try {
     const { page, limit, skip } = parsePagination(req.query);
     const filter = {};
-    if (!isMarketingLeadUser(req.user)) {
+    if (!canManageAllSnapshots(req.user)) {
       const empId = await resolveEmployeeId(req.user);
-      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+      const ownFilter = buildStaffOwnFilter(empId, ['createdBy']);
+      filter.$or = [{ stockItemId: { $ne: null } }, ownFilter];
     }
     if (req.query.priority) filter.priority = req.query.priority;
 
@@ -823,6 +899,7 @@ export const getProductSnapshots = async (req, res) => {
     const [items, total] = await Promise.all([
       MarketingProductSnapshot.find(filter)
         .populate('createdBy', EMP_SELECT)
+        .populate('stockItemId', 'code name category unit stockStatus')
         .sort({ snapshotDate: -1, createdAt: -1 })
         .skip(skip)
         .limit(limit),
@@ -841,12 +918,11 @@ export const getProductSnapshots = async (req, res) => {
 
 export const getProductSnapshotById = async (req, res) => {
   try {
-    const doc = await MarketingProductSnapshot.findById(req.params.id).populate(
-      'createdBy',
-      EMP_SELECT
-    );
+    const doc = await MarketingProductSnapshot.findById(req.params.id)
+      .populate('createdBy', EMP_SELECT)
+      .populate('stockItemId', 'code name category unit stockStatus');
     if (!doc) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
-    if (!(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
+    if (!doc.stockItemId && !canManageAllSnapshots(req.user) && !(await assertStaffOwnership(doc, req, res, ['createdBy']))) return;
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to fetch product snapshot');
@@ -857,11 +933,12 @@ export const updateProductSnapshot = async (req, res) => {
   try {
     const existing = await MarketingProductSnapshot.findById(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
-    if (!(await assertStaffOwnership(existing, req, res, ['createdBy']))) return;
+    if (!existing.stockItemId && !canManageAllSnapshots(req.user) && !(await assertStaffOwnership(existing, req, res, ['createdBy']))) return;
     const doc = await MarketingProductSnapshot.findByIdAndUpdate(req.params.id, req.body, {
       new: true,
       runValidators: true
     });
+    await syncSnapshotToStockItem(doc);
     return res.json({ success: true, data: doc });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to update product snapshot');
@@ -872,6 +949,9 @@ export const deleteProductSnapshot = async (req, res) => {
   try {
     const doc = await MarketingProductSnapshot.findByIdAndDelete(req.params.id);
     if (!doc) return res.status(404).json({ success: false, message: 'Product snapshot not found' });
+    if (doc.stockItemId) {
+      await StockItem.findByIdAndDelete(doc.stockItemId);
+    }
     return res.json({ success: true, message: 'Product snapshot deleted' });
   } catch (err) {
     return handleMarketingError(res, err, 'Failed to delete product snapshot');
@@ -1085,7 +1165,8 @@ export const getTenderCPOs = async (req, res) => {
     const filter = {};
     if (!isMarketingLeadUser(req.user)) {
       const empId = await resolveEmployeeId(req.user);
-      Object.assign(filter, buildStaffOwnFilter(empId, ['createdBy']));
+      const ownFilter = buildStaffOwnFilter(empId, ['createdBy']);
+      filter.$or = [{ stockItemId: { $ne: null } }, ownFilter];
     }
     if (req.query.tenderID) filter.tenderID = req.query.tenderID;
     if (req.query.status) filter.status = req.query.status;

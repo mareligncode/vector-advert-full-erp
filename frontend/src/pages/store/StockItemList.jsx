@@ -14,9 +14,16 @@ import {
   Layers,
   ArrowRight,
   Info,
-  Eye
+  Eye,
+  Megaphone
 } from 'lucide-react';
-import inventoryService, { STOCK_CATEGORIES, ITEM_TYPES, UNIT_TYPES, STOCK_STATUS_LIST } from '../../services/inventoryService';
+import inventoryService, {
+  STOCK_CATEGORIES,
+  MARKETING_STOCK_CATEGORIES,
+  ITEM_TYPES,
+  UNIT_TYPES,
+  STOCK_STATUS_LIST
+} from '../../services/inventoryService';
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
@@ -24,7 +31,9 @@ import { Paperclip } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES, hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES } from '../../utils/rbac';
 
-export default function StockItemList() {
+export default function StockItemList({ stockScope = 'general' }) {
+  const isMarketing = stockScope === 'marketing';
+  const activeCategories = isMarketing ? MARKETING_STOCK_CATEGORIES : STOCK_CATEGORIES;
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
@@ -68,11 +77,11 @@ export default function StockItemList() {
     name: '',
     code: '',
     description: '',
-    category: 'Printing Media',
+    category: isMarketing ? MARKETING_STOCK_CATEGORIES[0].value : 'Printing Media',
     itemType: 'inventory',
-    unit: 'roll',
-    baseUnit: 'meter',
-    multiplierNumerator: 50,
+    unit: isMarketing ? 'pcs' : 'roll',
+    baseUnit: isMarketing ? 'pcs' : 'meter',
+    multiplierNumerator: isMarketing ? 1 : 50,
     multiplierDenominator: 1,
     reorderLevelQuantity: 5,
     minimumStockQuantity: 2,
@@ -89,7 +98,7 @@ export default function StockItemList() {
   const fetchItems = async () => {
     try {
       setLoading(true);
-      const params = {};
+      const params = { stockScope };
       if (selectedCategory) params.category = selectedCategory;
       if (searchTerm) params.search = searchTerm;
       const [res, whRes, supRes] = await Promise.allSettled([
@@ -109,8 +118,13 @@ export default function StockItemList() {
   };
 
   useEffect(() => {
+    setSelectedCategory('');
+    setSearchTerm('');
+  }, [stockScope]);
+
+  useEffect(() => {
     fetchItems();
-  }, [selectedCategory]);
+  }, [selectedCategory, stockScope]);
 
   const handleSearchSubmit = (e) => {
     e.preventDefault();
@@ -131,7 +145,7 @@ export default function StockItemList() {
       name: item.name || '',
       code: item.code || '',
       description: item.description || '',
-      category: item.category || 'Printing Media',
+      category: item.category || (isMarketing ? MARKETING_STOCK_CATEGORIES[0].value : 'Printing Media'),
       itemType: item.itemType || 'inventory',
       unit: item.unit || 'roll',
       baseUnit: item.baseUnit || 'meter',
@@ -177,6 +191,7 @@ export default function StockItemList() {
 
       const payload = {
         ...formData,
+        stockScope,
         multiplierNumerator: Number(formData.multiplierNumerator) || 1,
         multiplierDenominator: Number(formData.multiplierDenominator) || 1,
         initialQuantity: Number(formData.initialQuantity) || 0,
@@ -239,11 +254,27 @@ export default function StockItemList() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200 dark:border-slate-800">
         <div>
           <h1 className="text-2xl font-black tracking-tight text-slate-900 dark:text-white flex items-center gap-2">
-            <Boxes className="w-7 h-7 text-[#00ced1]" />
-            <span>{isAmharic ? 'የእቃዎች ዝርዝርና ካታሎግ' : 'Master Stock Catalog'}</span>
+            {isMarketing ? (
+              <Megaphone className="w-7 h-7 text-[#00ced1]" />
+            ) : (
+              <Boxes className="w-7 h-7 text-[#00ced1]" />
+            )}
+            <span>
+              {isMarketing
+                ? isAmharic
+                  ? 'የማርኬቲንግ ዕቃዎች መዝገብ'
+                  : 'Marketing Stock'
+                : isAmharic
+                ? 'የእቃዎች ዝርዝርና ካታሎግ'
+                : 'Master Stock Catalog'}
+            </span>
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-            {isAmharic
+            {isMarketing
+              ? isAmharic
+                ? 'ለማርኬቲንግ ስራዎች የሚያገለግሉ የፕሮሞሽን፣ የኤግዚቢሽን እና የህትመት ዕቃዎች መመዝገቢያ። (ከማርኬቲንግ Product Snapshots ጋር በቀጥታ የተገናኘ)'
+                : 'Register and manage promotional materials, event displays, brochures, and marketing-related stock (auto-synced to Marketing Product Snapshots).'
+              : isAmharic
               ? 'ጥሬ ዕቃዎች፣ የህትመት ቪኒል ጥቅሎች፣ አክሬሊክ ሽቶች፣ ቀለሞች፣ የብረት ፕሮፋይሎች እና የዎርክሾፕ አቅርቦቶች።'
               : 'Raw materials, printing vinyl rolls, acrylic sheets, inks, profile metals, and workshop supplies.'}
           </p>
@@ -266,7 +297,15 @@ export default function StockItemList() {
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ እቃ ጨምር' : 'Add Stock Item'}</span>
+            <span>
+              {isMarketing
+                ? isAmharic
+                  ? 'የማርኬቲንግ እቃ ጨምር'
+                  : 'Add Marketing Stock'
+                : isAmharic
+                ? 'አዲስ እቃ ጨምር'
+                : 'Add Stock Item'}
+            </span>
           </button>
         </div>
       </div>
@@ -306,7 +345,7 @@ export default function StockItemList() {
             className="w-full pl-10 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1] cursor-pointer appearance-none"
           >
             <option value="">{isAmharic ? 'ሁሉም ምድቦች (All Categories)' : 'All Categories'}</option>
-            {STOCK_CATEGORIES.map((cat) => (
+            {activeCategories.map((cat) => (
               <option key={cat.value} value={cat.value}>
                 {cat.label}
               </option>
@@ -533,7 +572,7 @@ export default function StockItemList() {
                     onChange={handleFormChange}
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
                   >
-                    {STOCK_CATEGORIES.map((c) => (
+                    {activeCategories.map((c) => (
                       <option key={c.value} value={c.value}>
                         {c.label}
                       </option>

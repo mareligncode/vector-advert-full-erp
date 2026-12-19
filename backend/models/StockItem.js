@@ -37,6 +37,12 @@ const stockItemSchema = new mongoose.Schema(
       default: 'inventory',
       required: true
     },
+    stockScope: {
+      type: String,
+      enum: ['general', 'marketing'],
+      default: 'general',
+      index: true
+    },
     unit: {
       type: String,
       enum: UNIT_ENUM,

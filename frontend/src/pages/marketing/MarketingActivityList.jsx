@@ -335,148 +335,203 @@ export default function MarketingActivityList() {
             </div>
             <form onSubmit={handleSave} className="p-5 space-y-3 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <select
-                  value={form.planID}
-                  onChange={(e) => {
-                    const nextPlanId = e.target.value;
-                    const chosenPlan = plans.find((p) => String(p._id) === String(nextPlanId));
-                    setForm((p) => ({
-                      ...p,
-                      planID: nextPlanId,
-                      planKpiId: '',
-                      planType: chosenPlan?.periodType || p.planType,
-                      channelType: chosenPlan?.planType || p.channelType
-                    }));
-                  }}
-                  className="brand-input"
-                >
-                  <option value="">Linked Plan (Optional)</option>
-                  {plans.map((p) => (
-                    <option key={p._id} value={p._id}>
-                      {p.planNumber} ({p.planType})
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={form.channelType}
-                  onChange={(e) => setForm({ ...form, channelType: e.target.value })}
-                  className="brand-input"
-                >
-                  <option value="digital">Digital</option>
-                  <option value="physical">Physical</option>
-                </select>
-                <select
-                  value={form.planType}
-                  onChange={(e) => setForm({ ...form, planType: e.target.value })}
-                  className="brand-input"
-                >
-                  {['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'].map((pt) => (
-                    <option key={pt} value={pt}>
-                      {pt}
-                    </option>
-                  ))}
-                </select>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.activities.linkedPlan', 'Linked Plan (Optional)')}
+                  </label>
+                  <select
+                    value={form.planID}
+                    onChange={(e) => {
+                      const nextPlanId = e.target.value;
+                      const chosenPlan = plans.find((p) => String(p._id) === String(nextPlanId));
+                      setForm((p) => ({
+                        ...p,
+                        planID: nextPlanId,
+                        planKpiId: '',
+                        planType: chosenPlan?.periodType || p.planType,
+                        channelType: chosenPlan?.planType || p.channelType
+                      }));
+                    }}
+                    className="brand-input"
+                  >
+                    <option value="">{t('marketing.common.none', 'None')}</option>
+                    {plans.map((p) => (
+                      <option key={p._id} value={p._id}>
+                        {p.planNumber} ({p.planType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.activities.channelType', 'Channel Type')}
+                  </label>
+                  <select
+                    value={form.channelType}
+                    onChange={(e) => setForm({ ...form, channelType: e.target.value })}
+                    className="brand-input"
+                  >
+                    <option value="digital">Digital</option>
+                    <option value="physical">Physical</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.activities.periodType', 'Period Type')}
+                  </label>
+                  <select
+                    value={form.planType}
+                    onChange={(e) => setForm({ ...form, planType: e.target.value })}
+                    className="brand-input"
+                  >
+                    {['daily', 'weekly', 'monthly', 'quarterly', 'yearly', 'custom'].map((pt) => (
+                      <option key={pt} value={pt}>
+                        {pt}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               {(() => {
                 const chosenPlan = plans.find((p) => String(p._id) === String(form.planID));
                 if (!chosenPlan?.kpi?.length) return null;
                 return (
-                  <select
-                    value={form.planKpiId}
-                    onChange={(e) => {
-                      const nextKpiId = e.target.value;
-                      const kpiItem = chosenPlan.kpi.find((k) => String(k._id) === String(nextKpiId));
-                      setForm((p) => ({
-                        ...p,
-                        planKpiId: nextKpiId,
-                        mainTaskReference:
-                          p.mainTaskReference || !kpiItem?.name ? p.mainTaskReference : kpiItem.name
-                      }));
-                    }}
-                    className="brand-input"
-                  >
-                    <option value="">{t('marketing.kpi.selectPlanKpi', 'Select Plan KPI (Optional)')}</option>
-                    {chosenPlan.kpi.map((k) => (
-                      <option key={k._id} value={k._id}>
-                        {k.name} ({k.targetNumber || 0} {k.measurementUnit || ''})
-                      </option>
-                    ))}
-                  </select>
+                  <div>
+                    <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {t('marketing.kpi.selectPlanKpi', 'Linked Plan KPI (Optional)')}
+                    </label>
+                    <select
+                      value={form.planKpiId}
+                      onChange={(e) => {
+                        const nextKpiId = e.target.value;
+                        const kpiItem = chosenPlan.kpi.find((k) => String(k._id) === String(nextKpiId));
+                        setForm((p) => ({
+                          ...p,
+                          planKpiId: nextKpiId,
+                          mainTaskReference:
+                            p.mainTaskReference || !kpiItem?.name ? p.mainTaskReference : kpiItem.name
+                        }));
+                      }}
+                      className="brand-input"
+                    >
+                      <option value="">{t('marketing.kpi.selectPlanKpi', 'Select Plan KPI (Optional)')}</option>
+                      {chosenPlan.kpi.map((k) => (
+                        <option key={k._id} value={k._id}>
+                          {k.name} ({k.targetNumber || 0} {k.measurementUnit || ''})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                 );
               })()}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <input
-                  type="number"
-                  placeholder="Main Activity Number"
-                  value={form.mainActivityNumber}
-                  onChange={(e) => setForm({ ...form, mainActivityNumber: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="text"
-                  placeholder="Main Task Reference"
-                  value={form.mainTaskReference}
-                  onChange={(e) => setForm({ ...form, mainTaskReference: e.target.value })}
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.activities.mainActivityNum', 'Main Activity Number')}
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="e.g. 1"
+                    value={form.mainActivityNumber}
+                    onChange={(e) => setForm({ ...form, mainActivityNumber: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.activities.mainTaskRef', 'Main Task Reference')}
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Enter main task reference"
+                    value={form.mainTaskReference}
+                    onChange={(e) => setForm({ ...form, mainTaskReference: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  {t('marketing.activities.taskDetail', 'Task Detail *')}
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  placeholder="Describe the activity task details"
+                  value={form.taskDetail}
+                  onChange={(e) => setForm({ ...form, taskDetail: e.target.value })}
                   className="brand-input"
                 />
               </div>
-              <textarea
-                rows={3}
-                required
-                placeholder="Task Detail"
-                value={form.taskDetail}
-                onChange={(e) => setForm({ ...form, taskDetail: e.target.value })}
-                className="brand-input"
-              />
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                <select
-                  value={form.priority}
-                  onChange={(e) => setForm({ ...form, priority: e.target.value })}
-                  className="brand-input"
-                >
-                  {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
-                    <option key={pr} value={pr}>
-                      {pr}
-                    </option>
-                  ))}
-                </select>
-                {isLead && (
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 items-end">
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.priority', 'Priority')}
+                  </label>
                   <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                    value={form.priority}
+                    onChange={(e) => setForm({ ...form, priority: e.target.value })}
                     className="brand-input"
                   >
-                    {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
-                      (s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      )
-                    )}
+                    {['urgent', 'critical', 'high', 'medium', 'low'].map((pr) => (
+                      <option key={pr} value={pr}>
+                        {pr}
+                      </option>
+                    ))}
                   </select>
+                </div>
+                {isLead && (
+                  <div>
+                    <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {t('marketing.common.status', 'Status')}
+                    </label>
+                    <select
+                      value={form.status}
+                      onChange={(e) => setForm({ ...form, status: e.target.value })}
+                      className="brand-input"
+                    >
+                      {['pending', 'started', 'processing', 'in_progress', 'completed', 'cancelled'].map(
+                        (s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
                 )}
-                <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300">
+                <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 py-2">
                   <input
                     type="checkbox"
                     checked={form.isOutOfPlan}
                     onChange={(e) => setForm({ ...form, isOutOfPlan: e.target.checked })}
                   />
-                  Out of Plan
+                  {t('marketing.activities.outOfPlan', 'Out of Plan')}
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input
-                  type="date"
-                  value={form.startDate}
-                  onChange={(e) => setForm({ ...form, startDate: e.target.value })}
-                  className="brand-input"
-                />
-                <input
-                  type="date"
-                  value={form.endDate}
-                  onChange={(e) => setForm({ ...form, endDate: e.target.value })}
-                  className="brand-input"
-                />
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.startDate', 'Start Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.startDate}
+                    onChange={(e) => setForm({ ...form, startDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.common.endDate', 'End Date')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.endDate}
+                    onChange={(e) => setForm({ ...form, endDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
               </div>
               {isLead && (
                 <div>
@@ -511,13 +566,18 @@ export default function MarketingActivityList() {
                   </div>
                 </div>
               )}
-              <input
-                type="text"
-                placeholder="Evidence Note (optional)"
-                value={form.note}
-                onChange={(e) => setForm({ ...form, note: e.target.value })}
-                className="brand-input"
-              />
+              <div>
+                <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                  {t('marketing.common.evidenceNote', 'Evidence Note (Optional)')}
+                </label>
+                <input
+                  type="text"
+                  placeholder="Enter optional evidence note"
+                  value={form.note}
+                  onChange={(e) => setForm({ ...form, note: e.target.value })}
+                  className="brand-input"
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"

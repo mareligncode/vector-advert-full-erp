@@ -11,6 +11,7 @@ import {
   MANAGEMENT_ROLES,
   HR_ADMIN_ROLES,
   STORE_ADMIN_ROLES,
+  STORE_MARKETING_ROLES,
   ROLES,
   MODULE_ALLOWED_ROLES,
   hasAnyRole
@@ -418,6 +419,14 @@ export default function App() {
                         element={
                           <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
                             <StockItemList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="marketing-stock"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_MARKETING_ROLES}>
+                            <MarketingProductList mode="store" />
                           </ProtectedRoute>
                         }
                       />

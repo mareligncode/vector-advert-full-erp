@@ -110,6 +110,17 @@ export const STORE_ADMIN_ROLES = [
   'departmenthead'
 ];
 
+// Store Marketing Stock roles (Storekeeper, CEO, CAO, COO, Marketing Head, Marketing Staff)
+export const STORE_MARKETING_ROLES = [
+  ROLES.STOREKEEPER,
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.MARKETING_HEAD,
+  ROLES.MARKETING_STAFF,
+  'superadmin'
+];
+
 export const MARKETING_ACCESS_ROLES = [
   ROLES.CEO,
   ROLES.COO,
