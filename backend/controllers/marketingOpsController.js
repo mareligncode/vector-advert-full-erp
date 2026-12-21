@@ -967,8 +967,15 @@ export const createTender = async (req, res) => {
     const tenderCode =
       req.body.tenderCode || (await generateMarketingNumber(Tender, 'tenderCode', 'MKT-TND'));
 
+    const payload = { ...req.body };
+    if (!isMarketingLeadUser(req.user)) {
+      payload.status = 'draft';
+      payload.approvalStatus = 'not_requested';
+      payload.purchaseApproved = false;
+    }
+
     const doc = await Tender.create({
-      ...req.body,
+      ...payload,
       tenderCode,
       createdBy: req.body.createdBy || employeeId
     });
@@ -1042,7 +1049,24 @@ export const updateTender = async (req, res) => {
     const existing = await Tender.findById(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: 'Tender not found' });
     if (!(await assertStaffOwnership(existing, req, res, ['createdBy', 'requestedBy']))) return;
-    const doc = await Tender.findByIdAndUpdate(req.params.id, req.body, {
+
+    const payload = { ...req.body };
+    if (!isMarketingLeadUser(req.user)) {
+      const canStaffEdit =
+        existing.status === 'draft' &&
+        ['not_requested', 'returned_for_revision'].includes(existing.approvalStatus || 'not_requested');
+      if (!canStaffEdit) {
+        return res.status(403).json({
+          success: false,
+          message: 'Staff cannot edit a tender after it has been sent for approval'
+        });
+      }
+      delete payload.status;
+      delete payload.approvalStatus;
+      delete payload.purchaseApproved;
+    }
+
+    const doc = await Tender.findByIdAndUpdate(req.params.id, payload, {
       new: true,
       runValidators: true
     });

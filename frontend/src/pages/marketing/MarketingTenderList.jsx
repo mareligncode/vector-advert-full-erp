@@ -183,22 +183,26 @@ export default function MarketingTenderList() {
                       )}
                     </td>
                     <td className="py-3 px-4">
-                      <select
-                        value={item.status}
-                        onChange={async (e) => {
-                          await marketingService.tenders.updateStatus(item._id, e.target.value);
-                          fetchItems();
-                        }}
-                        className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
-                      >
-                        {['draft', 'requested', 'pending', 'approved', 'submitted', 'won', 'lost', 'cancelled'].map(
-                          (s) => (
-                            <option key={s} value={s}>
-                              {s}
-                            </option>
-                          )
-                        )}
-                      </select>
+                      {isLead ? (
+                        <select
+                          value={item.status}
+                          onChange={async (e) => {
+                            await marketingService.tenders.updateStatus(item._id, e.target.value);
+                            fetchItems();
+                          }}
+                          className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
+                        >
+                          {['draft', 'requested', 'pending', 'approved', 'submitted', 'won', 'lost', 'cancelled'].map(
+                            (s) => (
+                              <option key={s} value={s}>
+                                {s}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      ) : (
+                        <StatusBadge value={item.status} />
+                      )}
                     </td>
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-end gap-1">
@@ -213,14 +217,19 @@ export default function MarketingTenderList() {
                         >
                           <Eye className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setApprovalTarget(item)}
-                          title="Approval"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 cursor-pointer"
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                        </button>
+                        {(isLead ||
+                          ['not_requested', 'returned_for_revision'].includes(
+                            item.approvalStatus || 'not_requested'
+                          )) && (
+                          <button
+                            type="button"
+                            onClick={() => setApprovalTarget(item)}
+                            title="Approval"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-500 cursor-pointer"
+                          >
+                            <ShieldCheck className="w-4 h-4" />
+                          </button>
+                        )}
                         <button
                           type="button"
                           onClick={() => setEvidenceTarget(item)}
@@ -240,36 +249,42 @@ export default function MarketingTenderList() {
                         >
                           <MessageSquare className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditing(item);
-                            setForm({
-                              tenderReferenceNumber: item.tenderReferenceNumber || '',
-                              entryDate: item.entryDate ? item.entryDate.slice(0, 10) : '',
-                              title: item.title || '',
-                              productsDescription: item.productsDescription || '',
-                              organizationName: item.organizationName || '',
-                              organizationAddress: item.organizationAddress || '',
-                              tenderSource: item.tenderSource || '',
-                              cpoAmountBirr: item.cpoAmountBirr ?? 0,
-                              publicationDate: item.publicationDate ? item.publicationDate.slice(0, 10) : '',
-                              documentPriceBirr: item.documentPriceBirr ?? 0,
-                              submissionDeadline: item.submissionDeadline
-                                ? item.submissionDeadline.slice(0, 10)
-                                : '',
-                              estimatedValueBirr: item.estimatedValueBirr ?? 0,
-                              purchaseApproved: Boolean(item.purchaseApproved),
-                              status: item.status || 'draft',
-                              remark: item.remark || '',
-                              note: ''
-                            });
-                            setModalOpen(true);
-                          }}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 cursor-pointer"
-                        >
-                          <Edit2 className="w-4 h-4" />
-                        </button>
+                        {(isLead ||
+                          (item.status === 'draft' &&
+                            ['not_requested', 'returned_for_revision'].includes(
+                              item.approvalStatus || 'not_requested'
+                            ))) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditing(item);
+                              setForm({
+                                tenderReferenceNumber: item.tenderReferenceNumber || '',
+                                entryDate: item.entryDate ? item.entryDate.slice(0, 10) : '',
+                                title: item.title || '',
+                                productsDescription: item.productsDescription || '',
+                                organizationName: item.organizationName || '',
+                                organizationAddress: item.organizationAddress || '',
+                                tenderSource: item.tenderSource || '',
+                                cpoAmountBirr: item.cpoAmountBirr ?? 0,
+                                publicationDate: item.publicationDate ? item.publicationDate.slice(0, 10) : '',
+                                documentPriceBirr: item.documentPriceBirr ?? 0,
+                                submissionDeadline: item.submissionDeadline
+                                  ? item.submissionDeadline.slice(0, 10)
+                                  : '',
+                                estimatedValueBirr: item.estimatedValueBirr ?? 0,
+                                purchaseApproved: Boolean(item.purchaseApproved),
+                                status: item.status || 'draft',
+                                remark: item.remark || '',
+                                note: ''
+                              });
+                              setModalOpen(true);
+                            }}
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-amber-500 cursor-pointer"
+                          >
+                            <Edit2 className="w-4 h-4" />
+                          </button>
+                        )}
                         {isLead && (
                           <button
                             type="button"
@@ -324,19 +339,25 @@ export default function MarketingTenderList() {
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
                     {t('marketing.common.status', 'Status')}
                   </label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm({ ...form, status: e.target.value })}
-                    className="brand-input"
-                  >
-                    {['draft', 'requested', 'pending', 'approved', 'lost', 'won', 'submitted', 'cancelled'].map(
-                      (s) => (
-                        <option key={s} value={s}>
-                          {s}
-                        </option>
-                      )
-                    )}
-                  </select>
+                  {isLead ? (
+                    <select
+                      value={form.status}
+                      onChange={(e) => setForm({ ...form, status: e.target.value })}
+                      className="brand-input"
+                    >
+                      {['draft', 'requested', 'pending', 'approved', 'lost', 'won', 'submitted', 'cancelled'].map(
+                        (s) => (
+                          <option key={s} value={s}>
+                            {s}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  ) : (
+                    <div className="brand-input bg-slate-100/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 cursor-not-allowed capitalize font-semibold">
+                      {editing ? form.status : 'draft'}
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -454,14 +475,16 @@ export default function MarketingTenderList() {
                     className="brand-input"
                   />
                 </div>
-                <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 py-2">
-                  <input
-                    type="checkbox"
-                    checked={form.purchaseApproved}
-                    onChange={(e) => setForm({ ...form, purchaseApproved: e.target.checked })}
-                  />
-                  {t('marketing.tenders.purchaseApprovedLabel', 'Purchase Approved')}
-                </label>
+                {isLead && (
+                  <label className="flex items-center gap-2 font-bold text-slate-700 dark:text-slate-300 py-2">
+                    <input
+                      type="checkbox"
+                      checked={form.purchaseApproved}
+                      onChange={(e) => setForm({ ...form, purchaseApproved: e.target.checked })}
+                    />
+                    {t('marketing.tenders.purchaseApprovedLabel', 'Purchase Approved')}
+                  </label>
+                )}
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

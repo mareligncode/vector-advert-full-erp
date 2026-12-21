@@ -265,3 +265,4 @@ If you use AI assistants or agentic IDEs such as **Cursor**, **Claude / Claude C
    ```
    Both `backend/` and `frontend/` must show **zero modifications**.
 in some or most section of marketing there is forms not labl and not complet based on the backend end data please fix tat issu in the enitre marketitng make the form complet based on the schema with perfelc tlable  
+in the tendor section the sattis for the staff msut be in draft and requseted when sent to aproval staff cnaot chage evry staff in the tendor section of msrketing 

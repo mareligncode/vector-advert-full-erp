@@ -282,7 +282,7 @@ router.post(
   requireRolesForDecision(MARKETING_LEAD_ROLES),
   processTenderApproval
 );
-router.patch('/tenders/:id/status', updateTenderStatus);
+router.patch('/tenders/:id/status', authorizeRoles(...MARKETING_LEAD_ROLES), updateTenderStatus);
 router.post('/tenders/:id/comments', addTenderComment);
 router.patch('/tenders/:id/comments/:commentId', editTenderComment);
 
