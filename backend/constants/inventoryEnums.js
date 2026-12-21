@@ -11,7 +11,8 @@ export const UNIT_ENUM = [
   'gallon',
   'box',
   'sheet',
-  'milimeter'
+  'milimeter',
+  'kg'
 ];
 
 export const REQUEST_TYPE_ENUM = ['office', 'workshop', 'store_replenishment','external'];

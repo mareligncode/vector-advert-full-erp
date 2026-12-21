@@ -117,6 +117,12 @@ const staffRequestSchema = new mongoose.Schema(
       default: null,
       index: true
     },
+    creativePrototypeId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'CreativeProductPrototype',
+      default: null,
+      index: true
+    },
     isSupplemental: {
       type: Boolean,
       default: false,

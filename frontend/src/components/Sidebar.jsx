@@ -84,10 +84,10 @@ export const ERP_MODULES = [
     id: '06',
     key: 'creative',
     name: 'Creative',
-    func: 'Concepts, assets & brand library',
+    func: 'Ideas, designs, prototypes & R&D',
     path: '/creative',
     icon: Lightbulb,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.creative
   },
   {

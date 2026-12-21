@@ -54,6 +54,34 @@ export const ALL_ROLES = [
   'manager'
 ];
 
+export const CREATIVE_MAKER_ROLES = [
+  ROLES.CEO,
+  ROLES.COO,
+  ROLES.DESIGNER,
+  'superadmin',
+  'manager',
+  'departmenthead'
+];
+
+export const CREATIVE_REVIEW_ROLES = [
+  ROLES.CEO,
+  ROLES.COO,
+  'superadmin',
+  'manager',
+  'departmenthead'
+];
+
+export const CREATIVE_STOCK_ROLES = [
+  ROLES.CEO,
+  ROLES.COO,
+  ROLES.DESIGNER,
+  ROLES.STOREKEEPER,
+  ROLES.PURCHASING,
+  'superadmin',
+  'manager',
+  'departmenthead'
+];
+
 // HR Leadership: Full administrative access to HR subsystem (CAO, CEO, HR Manager — never COO)
 export const HR_ADMIN_ROLES = [
   ROLES.CEO,
@@ -200,6 +228,9 @@ export const MODULE_ALLOWED_ROLES = {
     ROLES.CEO,
     ROLES.COO,
     ROLES.DESIGNER,
+    ROLES.EMPLOYEE,
+    ROLES.STOREKEEPER,
+    ROLES.PURCHASING,
     'superadmin',
     'manager',
     'departmenthead'
