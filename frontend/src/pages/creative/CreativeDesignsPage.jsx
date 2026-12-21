@@ -9,7 +9,8 @@ import {
   CheckSquare,
   ExternalLink,
   RefreshCw,
-  X
+  X,
+  Paperclip
 } from 'lucide-react';
 import {
   creativeService,
@@ -24,6 +25,7 @@ import {
 import { inventoryService } from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import { useAuth } from '../../context/AuthContext';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import {
   hasAnyRole,
   CREATIVE_MAKER_ROLES,
@@ -93,6 +95,23 @@ export default function CreativeDesignsPage() {
     machineReadyFiles: []
   });
   const [reviewVersionTarget, setReviewVersionTarget] = useState(null);
+
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'CreativeProductDesign',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (design) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'CreativeProductDesign',
+      entityId: design._id,
+      entityTitle: `${design.designNo || 'Design'} — ${design.title || 'Product Design'}`
+    });
+  };
 
   const loadDesigns = useCallback(async () => {
     try {
@@ -496,6 +515,15 @@ export default function CreativeDesignsPage() {
                           className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-[#00ced1] cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEvidence(d)}
+                          title="Evidence & Notes"
+                          aria-label="Evidence & Notes"
+                          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
                         </button>
                         {canMake && (
                           <>
@@ -1106,6 +1134,15 @@ export default function CreativeDesignsPage() {
         ]}
         submitting={saving}
         onSubmit={handleReviewVersion}
+      />
+
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
       />
     </div>
   );

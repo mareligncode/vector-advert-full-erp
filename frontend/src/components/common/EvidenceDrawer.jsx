@@ -70,7 +70,11 @@ export default function EvidenceDrawer({
     'ProductionWastage',
     'MachineMaintenanceLog',
     'MachineRepairOrder',
-    'SiteInstallation'
+    'SiteInstallation',
+    'CreativeProductIdea',
+    'CreativeProductDesign',
+    'CreativeProductPrototype',
+    'CreativeProductFabrication'
   ];
 
   // Authorized roles for reviewing and verifying attachments (scoped by module)
@@ -270,8 +274,8 @@ export default function EvidenceDrawer({
                   ? 'በመጫን ላይ...'
                   : 'Uploading Document...'
                 : isAmharic
-                ? 'ሰነዱን ያያይዙ'
-                : 'Upload & Save to Evidence'}
+                  ? 'ሰነዱን ያያይዙ'
+                  : 'Upload & Save to Evidence'}
             </button>
           </form>
 
@@ -312,13 +316,12 @@ export default function EvidenceDrawer({
                     </div>
 
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${
-                        att.status === 'verified'
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase shrink-0 ${att.status === 'verified'
                           ? 'bg-emerald-50 text-emerald-600 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800'
                           : att.status === 'rejected'
-                          ? 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800'
-                          : 'bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
-                      }`}
+                            ? 'bg-rose-50 text-rose-600 border border-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800'
+                            : 'bg-amber-50 text-amber-600 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800'
+                        }`}
                     >
                       {att.status || 'pending'}
                     </span>

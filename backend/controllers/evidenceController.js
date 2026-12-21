@@ -32,7 +32,11 @@ const COO_REVIEWABLE_ENTITY_TYPES = new Set([
   'ProductionWastage',
   'MachineMaintenanceLog',
   'MachineRepairOrder',
-  'SiteInstallation'
+  'SiteInstallation',
+  'CreativeProductIdea',
+  'CreativeProductDesign',
+  'CreativeProductPrototype',
+  'CreativeProductFabrication'
 ]);
 import { deleteLocalFile, formatFileUrl } from '../utils/fileUtils.js';
 
