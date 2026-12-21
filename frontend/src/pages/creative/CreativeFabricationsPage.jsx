@@ -8,7 +8,8 @@ import {
   RefreshCw,
   Wrench,
   Save,
-  X
+  X,
+  Paperclip
 } from 'lucide-react';
 import {
   creativeService,
@@ -24,6 +25,7 @@ import machineService from '../../services/machineService';
 import { employeeService } from '../../services/hrService';
 import { inventoryService } from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import {
   hasAnyRole,
   CREATIVE_MAKER_ROLES,
@@ -81,6 +83,23 @@ export default function CreativeFabricationsPage() {
   });
   const [usageRows, setUsageRows] = useState([]);
   const [reviewTarget, setReviewTarget] = useState(null);
+
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'CreativeProductFabrication',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (fabrication) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'CreativeProductFabrication',
+      entityId: fabrication._id,
+      entityTitle: `${fabrication.fabricationNo || 'Fabrication'}${fabrication.ideaId?.productName ? ` — ${fabrication.ideaId.productName}` : ''}`
+    });
+  };
 
   const loadFabrications = useCallback(async () => {
     try {
@@ -470,6 +489,15 @@ export default function CreativeFabricationsPage() {
                           className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-[#00ced1] cursor-pointer"
                         >
                           <Eye className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEvidence(f)}
+                          title="Evidence & Notes"
+                          aria-label="Evidence & Notes"
+                          className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
                         </button>
                         {canReview && (
                           <button
@@ -1121,6 +1149,15 @@ export default function CreativeFabricationsPage() {
         ]}
         submitting={saving}
         onSubmit={handleReview}
+      />
+
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
       />
     </div>
   );
