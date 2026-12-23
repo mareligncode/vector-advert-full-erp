@@ -46,5 +46,9 @@ export const warrantyService = {
   updateWarrantyClaim: async (id, data) => {
     const res = await api.put(`/warranty-claims/${id}`, data);
     return res.data;
+  },
+  fulfillWarrantyClaim: async (id, data) => {
+    const res = await api.post(`/warranty-claims/${id}/fulfill`, data);
+    return res.data;
   }
 };

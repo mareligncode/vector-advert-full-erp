@@ -8,25 +8,41 @@ import Employee from '../models/Employee.js';
 import StaffRequest from '../models/StaffRequest.js';
 
 /**
- * Auto-generate code helpers
+ * Resolve Employee _id for a logged-in User (checking user link first, then email)
  */
-const generateFeedbackCode = async () => {
-  const year = new Date().getFullYear();
-  const count = await CustomerFeedback.countDocuments();
-  return `FDB-${year}-${String(count + 1).padStart(4, '0')}`;
+const resolveEmployeeId = async (user) => {
+  if (!user) return null;
+  if (user._id) {
+    const byUser = await Employee.findOne({ user: user._id }).select('_id').lean();
+    if (byUser) return byUser._id;
+  }
+  if (user.email) {
+    const byEmail = await Employee.findOne({ email: user.email.toLowerCase() }).select('_id').lean();
+    if (byEmail) return byEmail._id;
+  }
+  return null;
 };
 
-const generateComplaintCode = async () => {
+/**
+ * Auto-generate sequential code helpers without colliding on gaps/custom codes
+ */
+const generateSequentialCode = async (Model, field, prefix) => {
   const year = new Date().getFullYear();
-  const count = await CustomerComplaint.countDocuments();
-  return `CMP-${year}-${String(count + 1).padStart(4, '0')}`;
+  const fullPrefix = `${prefix}-${year}-`;
+  const pattern = new RegExp(`^${fullPrefix}\\d+$`);
+  const latest = await Model.findOne({ [field]: pattern })
+    .sort({ [field]: -1 })
+    .select(field)
+    .lean();
+  const lastNum = latest?.[field] ? parseInt(latest[field].slice(fullPrefix.length), 10) || 0 : 0;
+  const count = await Model.countDocuments({ [field]: pattern });
+  const nextNum = Math.max(lastNum, count) + 1;
+  return `${fullPrefix}${String(nextNum).padStart(4, '0')}`;
 };
 
-const generateClaimCode = async () => {
-  const year = new Date().getFullYear();
-  const count = await WarrantyClaim.countDocuments();
-  return `CLM-${year}-${String(count + 1).padStart(4, '0')}`;
-};
+const generateFeedbackCode = () => generateSequentialCode(CustomerFeedback, 'feedbackCode', 'FDB');
+const generateComplaintCode = () => generateSequentialCode(CustomerComplaint, 'complaintCode', 'CMP');
+const generateClaimCode = () => generateSequentialCode(WarrantyClaim, 'claimCode', 'CLM');
 
 /**
  * 1. Record Customer Feedback
@@ -60,9 +76,8 @@ export const recordCustomerFeedback = async (feedbackData, user) => {
   }
 
   let collectedBy = feedbackData.collectedBy;
-  if (!collectedBy && user?.email) {
-    const emp = await Employee.findOne({ email: user.email });
-    if (emp) collectedBy = emp._id;
+  if (!collectedBy) {
+    collectedBy = await resolveEmployeeId(user);
   }
 
   const overallScore = Number(feedbackData.ratings?.overallSatisfactionScore || 5);
@@ -221,9 +236,8 @@ export const updateComplaintInvestigation = async (complaintId, investigationDat
   }
 
   let investigator = investigationData.assignedInvestigator;
-  if (!investigator && user?.email) {
-    const emp = await Employee.findOne({ email: user.email });
-    if (emp) investigator = emp._id;
+  if (!investigator) {
+    investigator = await resolveEmployeeId(user);
   }
 
   complaint.investigation = {
@@ -253,9 +267,8 @@ export const resolveComplaint = async (complaintId, resolutionData, user) => {
   }
 
   let tech = resolutionData.correctiveAction?.assignedTechnician;
-  if (!tech && user?.email) {
-    const emp = await Employee.findOne({ email: user.email });
-    if (emp) tech = emp._id;
+  if (!tech) {
+    tech = await resolveEmployeeId(user);
   }
 
   complaint.correctiveAction = {
@@ -394,9 +407,8 @@ export const processWarrantyClaim = async (claimData, user) => {
   }
 
   let evaluator = claimData.evaluatedBy;
-  if (!evaluator && user?.email) {
-    const emp = await Employee.findOne({ email: user.email });
-    if (emp) evaluator = emp._id;
+  if (!evaluator) {
+    evaluator = await resolveEmployeeId(user);
   }
 
   const warrantyClaim = await WarrantyClaim.create({
@@ -482,9 +494,8 @@ export const fulfillWarrantyClaim = async (claimId, fulfillmentData, user) => {
   }
 
   let tech = fulfillmentData.dispatchedTechnician;
-  if (!tech && user?.email) {
-    const emp = await Employee.findOne({ email: user.email });
-    if (emp) tech = emp._id;
+  if (!tech) {
+    tech = await resolveEmployeeId(user);
   }
 
   claim.fulfillment = {

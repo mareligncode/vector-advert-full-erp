@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Plus, X } from 'lucide-react';
+import { ShieldCheck, Plus, X, Eye, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { warrantyService } from '../../services/postSalesService';
 import { clientService } from '../../services/frontDeskService';
@@ -23,6 +23,14 @@ export default function CustomerCareWarranty() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const [viewClaim, setViewClaim] = useState(null);
+  const [fulfillTarget, setFulfillTarget] = useState(null);
+  const [fulfillStatus, setFulfillStatus] = useState('repaired_on_site');
+  const [resolutionCost, setResolutionCost] = useState('0');
+  const [clientSignedOff, setClientSignedOff] = useState(false);
+  const [witnessName, setWitnessName] = useState('');
+  const [fulfillError, setFulfillError] = useState('');
+
   const fetchAll = async () => {
     try {
       setLoading(true);
@@ -45,6 +53,11 @@ export default function CustomerCareWarranty() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    const trimmedDescription = issueDescription.trim();
+    if (!trimmedDescription) {
+      setError('Issue description is required');
+      return;
+    }
     try {
       setSubmitting(true);
       setError('');
@@ -52,7 +65,7 @@ export default function CustomerCareWarranty() {
         clientId,
         jobOrderId,
         failedComponent,
-        defectDescription: issueDescription.trim()
+        defectDescription: trimmedDescription
       });
       if (res.success) {
         setIsModalOpen(false);
@@ -64,6 +77,43 @@ export default function CustomerCareWarranty() {
       }
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to register warranty claim');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const openFulfillModal = (claim) => {
+    setFulfillTarget(claim);
+    setFulfillStatus(claim.status === 'claim_approved' ? 'parts_dispatched' : 'repaired_on_site');
+    setResolutionCost(String(claim.fulfillment?.claimResolutionCostETB || 0));
+    setClientSignedOff(Boolean(claim.clientHandoverSignOff?.isSatisfactorilyRepaired));
+    setWitnessName(claim.clientHandoverSignOff?.clientWitnessName || '');
+    setFulfillError('');
+  };
+
+  const handleFulfill = async (e) => {
+    e.preventDefault();
+    if (!fulfillTarget) return;
+    try {
+      setSubmitting(true);
+      setFulfillError('');
+      const payload = {
+        status: fulfillStatus,
+        claimResolutionCostETB: Number(resolutionCost || 0)
+      };
+      if (clientSignedOff) {
+        payload.clientHandoverSignOff = {
+          isSatisfactorilyRepaired: true,
+          clientWitnessName: witnessName.trim()
+        };
+      }
+      const res = await warrantyService.fulfillWarrantyClaim(fulfillTarget._id, payload);
+      if (res.success) {
+        setFulfillTarget(null);
+        fetchAll();
+      }
+    } catch (err) {
+      setFulfillError(err.response?.data?.message || 'Failed to update warranty claim');
     } finally {
       setSubmitting(false);
     }
@@ -108,16 +158,41 @@ export default function CustomerCareWarranty() {
                 <th className="py-3.5 px-4">Client</th>
                 <th className="py-3.5 px-4">Issue</th>
                 <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-right">Action</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
               {claims.map((w) => (
                 <tr key={w._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
-                  <td className="py-3.5 px-4 font-black text-[#00ced1]">{w.claimNumber || w._id?.slice(-6)}</td>
-                  <td className="py-3.5 px-4 font-bold">{w.client?.displayName || 'Client'}</td>
-                  <td className="py-3.5 px-4 max-w-md truncate">{w.issueDescription || w.description || '-'}</td>
+                  <td className="py-3.5 px-4 font-black text-[#00ced1]">{w.claimCode || w.claimNumber || w._id?.slice(-6)}</td>
+                  <td className="py-3.5 px-4 font-bold">{w.clientId?.displayName || w.client?.displayName || 'Client'}</td>
+                  <td className="py-3.5 px-4 max-w-md truncate">{w.defectDescription || w.issueDescription || w.description || '-'}</td>
                   <td className="py-3.5 px-4">
-                    <StatusBadge status={w.status || 'pending'} />
+                    <StatusBadge status={w.status || 'claim_submitted'} />
+                  </td>
+                  <td className="py-3.5 px-4 text-right">
+                    <div className="inline-flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewClaim(w)}
+                        title="View Details"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        <span>View</span>
+                      </button>
+                      {w.status !== 'closed' && w.status !== 'claim_rejected' && (
+                        <button
+                          type="button"
+                          onClick={() => openFulfillModal(w)}
+                          title="Fulfill / Update Claim"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#00ced1] hover:bg-[#00b5b8] text-slate-950 font-bold cursor-pointer"
+                        >
+                          <Wrench className="w-3.5 h-3.5" />
+                          <span>Fulfill</span>
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -146,11 +221,14 @@ export default function CustomerCareWarranty() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                 >
                   <option value="">-- Select Client --</option>
-                  {clients.map((c) => (
-                    <option key={c._id} value={c._id}>
-                      {c.displayName} ({c.clientNumber})
-                    </option>
-                  ))}
+                  {clients.map((c) => {
+                    const code = c.clientCode || c.clientNumber;
+                    return (
+                      <option key={c._id} value={c._id}>
+                        {c.displayName}{code ? ` (${code})` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div>
@@ -162,11 +240,14 @@ export default function CustomerCareWarranty() {
                   className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
                 >
                   <option value="">-- Select Job Order --</option>
-                  {jobOrders.map((jo) => (
-                    <option key={jo._id} value={jo._id}>
-                      {jo.jobOrderNumber} {jo.title ? `- ${jo.title}` : ''}
-                    </option>
-                  ))}
+                  {jobOrders.map((jo) => {
+                    const title = jo.projectTitle || jo.title;
+                    return (
+                      <option key={jo._id} value={jo._id}>
+                        {jo.jobOrderNumber}{title ? ` - ${title}` : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
               <div>
@@ -200,6 +281,156 @@ export default function CustomerCareWarranty() {
                 </button>
                 <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-black cursor-pointer disabled:opacity-50">
                   {submitting ? 'Saving...' : 'Submit Claim'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {viewClaim && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="font-black text-base">{viewClaim.claimCode || 'Warranty Claim'}</h2>
+              <button type="button" onClick={() => setViewClaim(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-3 text-xs">
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Client</span>
+                <span className="font-bold text-right">{viewClaim.clientId?.displayName || 'Client'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Job Order</span>
+                <span className="font-bold text-right">{viewClaim.jobOrderNumber || viewClaim.jobOrderId?.jobOrderNumber || '-'}</span>
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Failed Component</span>
+                <span className="font-bold capitalize text-right">{(viewClaim.failedComponent || '-').replace(/_/g, ' ')}</span>
+              </div>
+              <div className="flex justify-between gap-2 items-center">
+                <span className="text-slate-500">Status</span>
+                <StatusBadge status={viewClaim.status || 'claim_submitted'} size="sm" />
+              </div>
+              <div className="flex justify-between gap-2">
+                <span className="text-slate-500">Coverage</span>
+                <span className={`font-bold text-right ${viewClaim.isCoveredUnderActiveWarranty ? 'text-emerald-500' : 'text-rose-500'}`}>
+                  {viewClaim.isCoveredUnderActiveWarranty ? 'Covered' : 'Not Covered'}
+                </span>
+              </div>
+              <div>
+                <span className="text-slate-500 block mb-1">Issue Description</span>
+                <p className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] text-slate-700 dark:text-slate-200">
+                  {viewClaim.defectDescription || '-'}
+                </p>
+              </div>
+              {viewClaim.rejectionReasonNotes && (
+                <div>
+                  <span className="text-slate-500 block mb-1">Rejection Notes</span>
+                  <p className="p-3 rounded-xl bg-rose-500/10 text-rose-500">
+                    {viewClaim.rejectionReasonNotes}
+                  </p>
+                </div>
+              )}
+              {viewClaim.fulfillment?.claimResolutionCostETB > 0 && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Resolution Cost</span>
+                  <span className="font-bold">{viewClaim.fulfillment.claimResolutionCostETB} ETB</span>
+                </div>
+              )}
+              {viewClaim.clientHandoverSignOff?.isSatisfactorilyRepaired && (
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Client Witness</span>
+                  <span className="font-bold">{viewClaim.clientHandoverSignOff.clientWitnessName || 'Signed Off'}</span>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                {viewClaim.status !== 'closed' && viewClaim.status !== 'claim_rejected' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = viewClaim;
+                      setViewClaim(null);
+                      openFulfillModal(target);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-black cursor-pointer"
+                  >
+                    Fulfill / Update
+                  </button>
+                )}
+                <button type="button" onClick={() => setViewClaim(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer">
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {fulfillTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h2 className="font-black text-base">Fulfill Claim: {fulfillTarget.claimCode}</h2>
+              <button type="button" onClick={() => setFulfillTarget(null)} className="p-1 text-slate-400 cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleFulfill} className="p-6 space-y-4 text-xs">
+              {fulfillError && <div className="p-3 rounded-xl bg-rose-500/10 text-rose-500 font-semibold">{fulfillError}</div>}
+              <div>
+                <label className="block font-bold mb-1">Status</label>
+                <select
+                  value={fulfillStatus}
+                  onChange={(e) => setFulfillStatus(e.target.value)}
+                  disabled={clientSignedOff}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] disabled:opacity-50"
+                >
+                  <option value="parts_dispatched">Parts Dispatched</option>
+                  <option value="repaired_on_site">Repaired On Site</option>
+                  <option value="closed">Closed</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Resolution Cost (ETB)</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={resolutionCost}
+                  onChange={(e) => setResolutionCost(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                />
+              </div>
+              <label className="flex items-center gap-2 font-bold cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={clientSignedOff}
+                  onChange={(e) => setClientSignedOff(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                <span>Client Handover Sign-Off (Closes Claim)</span>
+              </label>
+              {clientSignedOff && (
+                <div>
+                  <label className="block font-bold mb-1">Client Witness Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={witnessName}
+                    onChange={(e) => setWitnessName(e.target.value)}
+                    placeholder="Full name of client representative"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
+                  />
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-3 border-t border-slate-200 dark:border-slate-800">
+                <button type="button" onClick={() => setFulfillTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 font-bold cursor-pointer">
+                  Cancel
+                </button>
+                <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#00ced1] text-slate-950 font-black cursor-pointer disabled:opacity-50">
+                  {submitting ? 'Saving...' : 'Save Update'}
                 </button>
               </div>
             </form>
