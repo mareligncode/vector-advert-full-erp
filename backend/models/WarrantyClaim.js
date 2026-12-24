@@ -70,7 +70,7 @@ const warrantyClaimSchema = new mongoose.Schema(
     evaluatedBy: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Employee',
-      required: true
+      default: null
     },
     evaluationDate: {
       type: Date

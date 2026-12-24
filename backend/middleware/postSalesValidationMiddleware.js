@@ -1,3 +1,4 @@
+import mongoose from 'mongoose';
 import JobOrder from '../models/JobOrder.js';
 
 /**
@@ -43,6 +44,13 @@ export const verifyWarrantyJobExists = async (req, res, next) => {
       return res.status(400).json({
         success: false,
         message: 'jobOrderId is required'
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(jobOrderId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid jobOrderId format'
       });
     }
 
