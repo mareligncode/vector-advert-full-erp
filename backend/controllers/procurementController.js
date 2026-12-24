@@ -643,6 +643,18 @@ export const createPurchaserAuction = async (req, res) => {
       status: 'open'
     });
     await auction.save();
+
+    if (req.body.attachments?.length > 0 || req.files?.length > 0) {
+      const filesToAttach = req.files?.length > 0 ? req.files : req.body.attachments;
+      await attachFilesToEvidence({
+        entityType: 'PurchaserAuction',
+        entityId: auction._id,
+        files: filesToAttach,
+        user: req.user,
+        title: `Tender ${auction.auctionCode} Attachments`
+      });
+    }
+
     res.status(201).json({ success: true, data: auction });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

@@ -27,6 +27,7 @@ import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../..
 export default function PurchaseRequestList() {
   const { user } = useAuth();
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canCreatePR = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
@@ -274,19 +275,21 @@ export default function PurchaseRequestList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setFormData(initialForm);
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ የግዥ ጥያቄ' : 'Create Purchase Request'}</span>
-          </button>
+          {canCreatePR && (
+            <button
+              type="button"
+              onClick={() => {
+                setFormData(initialForm);
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ የግዥ ጥያቄ' : 'Create Purchase Request'}</span>
+            </button>
+          )}
         </div>
       </div>
 

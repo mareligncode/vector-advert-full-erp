@@ -37,7 +37,11 @@ router.use(protect);
 // Purchase Requests
 router.get('/requests', getPurchaseRequests);
 router.get('/requests/:id', getPurchaseRequestById);
-router.post('/requests', createPurchaseRequest);
+router.post(
+  '/requests',
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
+  createPurchaseRequest
+);
 router.put(
   '/requests/:id/approve',
   authorizeRoles(...MANAGEMENT_ROLES),

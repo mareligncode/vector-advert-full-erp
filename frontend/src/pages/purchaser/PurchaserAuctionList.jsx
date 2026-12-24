@@ -9,10 +9,12 @@ import {
   X,
   Clock,
   Award,
-  Eye
+  Eye,
+  Paperclip
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
@@ -34,6 +36,23 @@ export default function PurchaserAuctionList() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+
+  // Universal Evidence & Audit Notes Drawer state
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'PurchaserAuction',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (auc) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType: 'PurchaserAuction',
+      entityId: auc._id,
+      entityTitle: `Tender ${auc.auctionCode || ''} — ${auc.auctionTitle || auc.title || 'Auction'}`
+    });
+  };
 
   const [auctionForm, setAuctionForm] = useState({
     title: '',
@@ -255,6 +274,14 @@ export default function PurchaserAuctionList() {
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
+                  <button
+                    type="button"
+                    onClick={() => openEvidence(auc)}
+                    className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                    title={isAmharic ? 'አባሪዎችና ማስታወሻዎች' : 'Attachments & Evidence'}
+                  >
+                    <Paperclip className="w-3.5 h-3.5" />
+                  </button>
                   {canManageAuctions && (
                     <button
                       type="button"
@@ -433,6 +460,15 @@ export default function PurchaserAuctionList() {
           </div>
         </div>
       )}
+
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
+      />
 
       {/* Detail View Modal */}
       <DetailViewModal

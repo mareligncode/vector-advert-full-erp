@@ -20,12 +20,13 @@ import supplierCreditService from '../../services/supplierCreditService';
 import grvService from '../../services/grvService';
 import { DonutChart, GradientBarChart } from '../../components/common/DashboardCharts';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaserDashboard() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canCreatePR = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [loading, setLoading] = useState(true);
@@ -156,13 +157,15 @@ export default function PurchaserDashboard() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <Link
-            to="/purchaser/requests"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ የግዥ ጥያቄ (PR)' : 'New Purchase Request'}</span>
-          </Link>
+          {canCreatePR && (
+            <Link
+              to="/purchaser/requests"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ የግዥ ጥያቄ (PR)' : 'New Purchase Request'}</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -410,17 +413,19 @@ export default function PurchaserDashboard() {
               {isAmharic ? 'የግዥ ፈጣን ስራዎች' : 'Procurement Quick Actions'}
             </h3>
             <div className="grid grid-cols-2 gap-2.5">
-              <Link
-                to="/purchaser/requests"
-                className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] hover:bg-[#00ced1]/10 border border-slate-200 dark:border-slate-800 hover:border-[#00ced1]/40 flex flex-col items-center justify-center text-center gap-2 transition-all group"
-              >
-                <div className="p-2 rounded-lg bg-[#00ced1]/15 text-[#00ced1] group-hover:scale-110 transition-transform">
-                  <FileCheck2 className="w-5 h-5" />
-                </div>
-                <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
-                  {isAmharic ? 'አዲስ PR' : 'Create PR'}
-                </span>
-              </Link>
+              {canCreatePR && (
+                <Link
+                  to="/purchaser/requests"
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] hover:bg-[#00ced1]/10 border border-slate-200 dark:border-slate-800 hover:border-[#00ced1]/40 flex flex-col items-center justify-center text-center gap-2 transition-all group"
+                >
+                  <div className="p-2 rounded-lg bg-[#00ced1]/15 text-[#00ced1] group-hover:scale-110 transition-transform">
+                    <FileCheck2 className="w-5 h-5" />
+                  </div>
+                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {isAmharic ? 'አዲስ PR' : 'Create PR'}
+                  </span>
+                </Link>
+              )}
 
               <Link
                 to="/purchaser/comparisons"
