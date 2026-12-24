@@ -3,7 +3,6 @@ import { bearerAuthNote, jsonSuccessRef, paginatedListResponse, ROLE_GROUPS, sim
 
 const PURCHASING_ROLES = [ROLES.PURCHASING, ...ROLE_GROUPS.MANAGEMENT];
 const STORE_ROLES = [ROLES.STORE_KEEPER, ...ROLE_GROUPS.MANAGEMENT];
-const STORE_OR_PURCHASING = [ROLES.STORE_KEEPER, ROLES.PURCHASING, ...ROLE_GROUPS.MANAGEMENT];
 const CREDIT_VIEW_ROLES = [ROLES.FINANCE, ROLES.PURCHASING, ...ROLE_GROUPS.MANAGEMENT];
 const FINANCE_OPS_ROLES = [ROLES.FINANCE, ...ROLE_GROUPS.MANAGEMENT];
 
@@ -365,7 +364,7 @@ export const supplyChainPaths = {
     post: {
       tags: ['Store Requests & SIV'],
       summary: 'Record a return of goods to supplier',
-      description: bearerAuthNote(STORE_OR_PURCHASING),
+      description: bearerAuthNote(STORE_ROLES),
       security: [{ bearerAuth: [] }],
       requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/SupplierReturn' } } } },
       responses: {

@@ -19,7 +19,7 @@ import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 const formatEmployeeName = (emp) => {
   if (!emp) return '';
@@ -33,6 +33,8 @@ export default function WarehouseList() {
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canManageWarehouses = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canManageLocations = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
 
   const [warehouses, setWarehouses] = useState([]);
   const [locations, setLocations] = useState([]);
@@ -171,33 +173,37 @@ export default function WarehouseList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsLocationModal(false);
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Add Warehouse</span>
-          </button>
+          {canManageWarehouses && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsLocationModal(false);
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Add Warehouse</span>
+            </button>
+          )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setIsLocationModal(true);
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#00ced1]/40 text-[#00ced1] font-bold text-xs hover:bg-[#00ced1]/10 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Add Shelf / Bin</span>
-          </button>
+          {canManageLocations && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsLocationModal(true);
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#00ced1]/40 text-[#00ced1] font-bold text-xs hover:bg-[#00ced1]/10 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Shelf / Bin</span>
+            </button>
+          )}
         </div>
       </div>
 

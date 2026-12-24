@@ -127,12 +127,11 @@ export const CAN_REGISTER_ROLES = [
   'superadmin'
 ];
 
-// Store management & catalog roles (regular employees only see Staff Requisitions; COO excluded)
+// Store management & catalog roles (regular employees only see Staff Requisitions; COO & Purchasing excluded)
 export const STORE_ADMIN_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
   ROLES.STOREKEEPER,
-  ROLES.PURCHASING,
   'superadmin',
   'manager',
   'departmenthead'

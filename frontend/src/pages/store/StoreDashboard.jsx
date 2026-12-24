@@ -22,7 +22,7 @@ import storeRequestService from '../../services/storeRequestService';
 import grvService from '../../services/grvService';
 import { DonutChart, GradientBarChart, AreaTrendChart } from '../../components/common/DashboardCharts';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 const MOVEMENT_TYPE_LABELS = {
   GRV_RECEIPT: { en: 'GRV Receipt', am: 'ገቢ እቃ (GRV)' },
@@ -41,7 +41,8 @@ export default function StoreDashboard() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
+  const canManageStock = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER]);
 
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({
@@ -184,13 +185,15 @@ export default function StoreDashboard() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <Link
-            to="/store/items"
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ እቃ መዝግብ' : 'New Stock Item'}</span>
-          </Link>
+          {canManageStock && (
+            <Link
+              to="/store/items"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ እቃ መዝግብ' : 'New Stock Item'}</span>
+            </Link>
+          )}
         </div>
       </div>
 
@@ -441,7 +444,7 @@ export default function StoreDashboard() {
                         <td className="py-3 text-slate-400 capitalize">{item.unit}</td>
                         <td className="py-3 text-right">
                           <Link
-                            to="/purchaser/requests"
+                            to="/store/purchase-requests"
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-400 hover:bg-sky-500/25 font-bold text-[11px] transition-colors"
                           >
                             <span>{isAmharic ? 'ግዥ ጠይቅ' : 'Request PR'}</span>

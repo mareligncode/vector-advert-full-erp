@@ -25,7 +25,7 @@ export const getStaffRequests = async (req, res) => {
     const { requestType, approvalStatus, issuedStatus, requestedBy, page = 1, limit = 50 } = req.query;
     const query = {};
 
-    const privilegedRoles = [ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES];
+    const privilegedRoles = [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES];
     const isPrivileged = req.user?.roles?.some((r) => privilegedRoles.includes(r));
 
     if (!isPrivileged) {

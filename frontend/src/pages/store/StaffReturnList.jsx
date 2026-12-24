@@ -17,7 +17,7 @@ import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, MANAGEMENT_ROLES } from '../../utils/rbac';
+import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 const formatEmployeeName = (emp) => {
   if (!emp) return '';
@@ -31,6 +31,7 @@ export default function StaffReturnList() {
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canRecordReturn = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
 
   const [returns, setReturns] = useState([]);
   const [viewReturn, setViewReturn] = useState(null);
@@ -280,18 +281,20 @@ export default function StaffReturnList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'ተመላሽ መዝግብ' : 'Record Staff Return'}</span>
-          </button>
+          {canRecordReturn && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'ተመላሽ መዝግብ' : 'Record Staff Return'}</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -15,12 +15,14 @@ import {
 import procurementService from '../../services/procurementService';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function ProcurementAssignmentList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canAssign = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canUpdateProgress = hasAnyRole(user, [ROLES.PURCHASING, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [assignments, setAssignments] = useState([]);
@@ -119,18 +121,20 @@ export default function ProcurementAssignmentList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'የግዥ ጥያቄ ለገዢ መድብ' : 'Assign PR to Buyer'}</span>
-          </button>
+          {canAssign && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'የግዥ ጥያቄ ለገዢ መድብ' : 'Assign PR to Buyer'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -224,17 +228,19 @@ export default function ProcurementAssignmentList() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
-                        <select
-                          value={asn.status}
-                          onChange={(e) => handleUpdateStatus(asn._id, e.target.value)}
-                          className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
-                        >
-                          <option value="assigned">Assigned</option>
-                          <option value="in_progress">In Progress</option>
-                          <option value="quotes_received">Quotes Received</option>
-                          <option value="po_issued">PO Issued</option>
-                          <option value="completed">Completed</option>
-                        </select>
+                        {canUpdateProgress && (
+                          <select
+                            value={asn.status}
+                            onChange={(e) => handleUpdateStatus(asn._id, e.target.value)}
+                            className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-800 dark:text-slate-200"
+                          >
+                            <option value="assigned">Assigned</option>
+                            <option value="in_progress">In Progress</option>
+                            <option value="quotes_received">Quotes Received</option>
+                            <option value="po_issued">PO Issued</option>
+                            <option value="completed">Completed</option>
+                          </select>
+                        )}
                       </div>
                     </td>
                   </tr>

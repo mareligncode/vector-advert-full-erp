@@ -19,12 +19,14 @@ import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function VendorComparisonList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canManageComparisons = hasAnyRole(user, [ROLES.PURCHASING, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [comparisons, setComparisons] = useState([]);
@@ -33,6 +35,12 @@ export default function VendorComparisonList() {
   const [approvedPRs, setApprovedPRs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [approveModal, setApproveModal] = useState({
+    isOpen: false,
+    vpc: null,
+    selectedSupplierId: '',
+    selectionReason: ''
+  });
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -94,14 +102,46 @@ export default function VendorComparisonList() {
     fetchData();
   }, []);
 
-  const handleApproveComparison = async (id, supplierId) => {
+  const openApproveModal = (vpc) => {
+    const quotes = vpc.quotes || [];
+    const existingSelected = vpc.selectedSupplierId?._id || vpc.selectedSupplierId || '';
+    let defaultSupplierId = existingSelected;
+    if (!defaultSupplierId && quotes.length > 0) {
+      const lowestQuote = quotes.reduce((min, q) =>
+        Number(q.totalAmount ?? q.quotedTotal ?? 0) < Number(min.totalAmount ?? min.quotedTotal ?? 0) ? q : min
+      , quotes[0]);
+      defaultSupplierId = lowestQuote?.supplierId?._id || lowestQuote?.supplierId || '';
+    }
+    setErrorMsg('');
+    setApproveModal({
+      isOpen: true,
+      vpc,
+      selectedSupplierId: String(defaultSupplierId || ''),
+      selectionReason: vpc.selectionReason || ''
+    });
+  };
+
+  const handleApproveComparison = async (e) => {
+    e.preventDefault();
+    if (!approveModal.vpc || !approveModal.selectedSupplierId) {
+      setErrorMsg(isAmharic ? 'እባክዎ አሸናፊ አቅራቢ ይምረጡ።' : 'Please select a winning supplier.');
+      return;
+    }
     try {
       setSaving(true);
-      await procurementService.approveVendorPriceComparison(id, {
-        selectedSupplierId: supplierId,
-        selectionReason: 'Approved as lowest competitive bid meeting required quality specifications'
+      setErrorMsg('');
+      await procurementService.approveVendorPriceComparison(approveModal.vpc._id, {
+        selectedSupplierId: approveModal.selectedSupplierId,
+        selectionReason:
+          approveModal.selectionReason.trim() ||
+          'Approved as winning competitive bid meeting required quality specifications'
       });
-      setSuccessMsg('Comparison approved and winning vendor selected! Ready to generate PO.');
+      setSuccessMsg(
+        isAmharic
+          ? 'ማወዳደሪያው ፀድቋል እና አሸናፊ አቅራቢ ተመርጧል! PO ለመፍጠር ዝግጁ ነው።'
+          : 'Comparison approved and winning vendor selected! Ready to generate PO.'
+      );
+      setApproveModal({ isOpen: false, vpc: null, selectedSupplierId: '', selectionReason: '' });
       fetchData();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to approve comparison');
@@ -153,7 +193,8 @@ export default function VendorComparisonList() {
 
       const formattedQuotes = validQuotes.map((q) => ({
         ...q,
-        totalAmount: Number(q.quotedTotal) || 0
+        totalAmount: Number(q.quotedTotal) || 0,
+        deliveryTime: q.deliveryDays !== undefined && q.deliveryDays !== '' ? String(q.deliveryDays) : ''
       }));
 
       await procurementService.createVendorPriceComparison({
@@ -197,18 +238,20 @@ export default function VendorComparisonList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-xs hover:opacity-95 shadow-md shadow-purple-500/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ የዋጋ ማወዳደሪያ' : 'New Quotation Comparison'}</span>
-          </button>
+          {canManageComparisons && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-bold text-xs hover:opacity-95 shadow-md shadow-purple-500/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ የዋጋ ማወዳደሪያ' : 'New Quotation Comparison'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -293,9 +336,11 @@ export default function VendorComparisonList() {
                               <span>{q.supplierId?.name || 'Vendor'}</span>
                             </td>
                             <td className="p-2 text-right font-mono">
-                              ETB {Number(q.quotedTotal || 0).toLocaleString()}
+                              ETB {Number(q.totalAmount ?? q.quotedTotal ?? 0).toLocaleString()}
                             </td>
-                            <td className="p-2 text-right font-mono">{q.deliveryDays || 3} days</td>
+                            <td className="p-2 text-right font-mono">
+                              {q.deliveryTime || q.deliveryDays || '—'} days
+                            </td>
                             <td className="p-2 text-right text-[11px] text-slate-500">{q.paymentTerms || 'Credit'}</td>
                           </tr>
                         );
@@ -329,14 +374,14 @@ export default function VendorComparisonList() {
                       <Paperclip className="w-3.5 h-3.5" />
                     </button>
 
-                    {!isApproved && vpc.quotes?.length > 0 && (
+                    {!isApproved && canApprove && vpc.quotes?.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => handleApproveComparison(vpc._id, vpc.quotes[0]?.supplierId?._id || vpc.quotes[0]?.supplierId)}
+                        onClick={() => openApproveModal(vpc)}
                         disabled={saving}
                         className="px-3 py-1.5 rounded-lg bg-emerald-500 text-slate-950 font-bold text-xs hover:bg-emerald-400 transition-colors shrink-0 cursor-pointer"
                       >
-                        Approve &amp; Select
+                        {isAmharic ? 'ምረጥና አጽድቅ' : 'Approve & Select'}
                       </button>
                     )}
                   </div>
@@ -503,6 +548,157 @@ export default function VendorComparisonList() {
           </div>
         </div>
       )}
+      {/* Modal: Approve & Select Winning Supplier */}
+      {approveModal.isOpen && approveModal.vpc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
+                <Award className="w-5 h-5 text-emerald-400" />
+                <span>
+                  {isAmharic ? 'አሸናፊ አቅራቢ ምረጥና አጽድቅ' : 'Select Winning Vendor & Approve'}
+                </span>
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  setApproveModal({ isOpen: false, vpc: null, selectedSupplierId: '', selectionReason: '' })
+                }
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleApproveComparison} className="p-6 overflow-y-auto space-y-4 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800">
+                <span className="font-mono font-bold text-[#00ced1] block">
+                  {approveModal.vpc.comparisonCode}
+                </span>
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
+                  PR: {approveModal.vpc.purchaseRequestId?.requestCode || 'Requisition'} —{' '}
+                  {approveModal.vpc.purchaseRequestId?.purpose || ''}
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-semibold text-slate-700 dark:text-slate-300">
+                  {isAmharic ? 'አሸናፊ አቅራቢ ይምረጡ *' : 'Choose Winning Supplier *'}
+                </label>
+
+                {(() => {
+                  const quotes = approveModal.vpc.quotes || [];
+                  const minTotal = quotes.length
+                    ? Math.min(...quotes.map((q) => Number(q.totalAmount ?? q.quotedTotal ?? 0)))
+                    : 0;
+                  const recommendedId = String(
+                    approveModal.vpc.selectedSupplierId?._id || approveModal.vpc.selectedSupplierId || ''
+                  );
+
+                  return quotes.map((q, idx) => {
+                    const supId = String(q.supplierId?._id || q.supplierId || '');
+                    const supName = q.supplierId?.name || `Vendor #${idx + 1}`;
+                    const isChecked = approveModal.selectedSupplierId === supId;
+                    const quoteTotal = Number(q.totalAmount ?? q.quotedTotal ?? 0);
+                    const isLowest = quoteTotal === minTotal;
+                    const isRecommended = recommendedId && recommendedId === supId;
+
+                    return (
+                      <label
+                        key={`${supId}-${idx}`}
+                        className={`flex items-start gap-3 p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                          isChecked
+                            ? 'bg-emerald-500/10 border-emerald-500 text-slate-900 dark:text-white'
+                            : 'bg-slate-50 dark:bg-[#121c2e] border-slate-200 dark:border-slate-800 hover:border-[#00ced1]/50'
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="winningSupplier"
+                          value={supId}
+                          checked={isChecked}
+                          onChange={() =>
+                            setApproveModal((prev) => ({ ...prev, selectedSupplierId: supId }))
+                          }
+                          className="mt-1 accent-emerald-500"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-sm">{supName}</span>
+                            {isLowest && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-400">
+                                {isAmharic ? 'ዝቅተኛ ዋጋ' : 'Lowest Price'}
+                              </span>
+                            )}
+                            {isRecommended && (
+                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-400">
+                                {isAmharic ? 'የቀረበ ምርጫ' : 'Recommended'}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
+                              ETB {quoteTotal.toLocaleString()}
+                            </span>
+                            <span>{q.deliveryTime || q.deliveryDays || '—'} {isAmharic ? 'ቀናት' : 'days'}</span>
+                            <span>{q.paymentTerms || 'Credit'}</span>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  });
+                })()}
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                  {isAmharic ? 'የምርጫ ምክንያት' : 'Selection Reason / Justification'}
+                </label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder={
+                    isAmharic
+                      ? 'ለምሳሌ፡ ዝቅተኛ ዋጋ፣ ፈጣን ማቅረቢያ ወይም የተሻለ የክፍያ ሁኔታ...'
+                      : 'e.g. Best balance of price, delivery lead time, and credit terms...'
+                  }
+                  value={approveModal.selectionReason}
+                  onChange={(e) =>
+                    setApproveModal((prev) => ({ ...prev, selectionReason: e.target.value }))
+                  }
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 resize-none"
+                />
+              </div>
+
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setApproveModal({ isOpen: false, vpc: null, selectedSupplierId: '', selectionReason: '' })
+                  }
+                  className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+                >
+                  {isAmharic ? 'ሰርዝ' : 'Cancel'}
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving || !approveModal.selectedSupplierId}
+                  className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {saving
+                    ? isAmharic
+                      ? 'በማጽደቅ ላይ...'
+                      : 'Approving...'
+                    : isAmharic
+                    ? 'አጽድቅና ምረጥ'
+                    : 'Confirm Approval'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Universal Evidence & Notes Drawer */}
       <EvidenceDrawer
         isOpen={evidenceDrawer.isOpen}
@@ -565,8 +761,8 @@ export default function VendorComparisonList() {
                     return {
                       _highlight: isSelected,
                       vendor: q.supplierId?.name || 'Vendor',
-                      total: `ETB ${Number(q.quotedTotal || 0).toLocaleString()}`,
-                      days: `${q.deliveryDays || 3} days`,
+                      total: `ETB ${Number(q.totalAmount ?? q.quotedTotal ?? 0).toLocaleString()}`,
+                      days: `${q.deliveryTime || q.deliveryDays || '—'} days`,
                       terms: q.paymentTerms || 'Credit',
                       selected: isSelected ? 'Winner' : 'Quoted'
                     };

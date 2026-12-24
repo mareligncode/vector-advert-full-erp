@@ -297,6 +297,7 @@ export const getVendorPriceComparisons = async (req, res) => {
       .populate('purchaseRequestId', 'requestCode purpose')
       .populate('suppliers', 'name code')
       .populate('selectedSupplierId', 'name code')
+      .populate('quotes.supplierId', 'name code')
       .sort({ createdAt: -1 });
 
     res.json({ success: true, count: comparisons.length, data: comparisons });

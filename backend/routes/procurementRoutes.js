@@ -94,6 +94,10 @@ router.post(
   authorizeRoles(ROLES.PURCHASING, ...MANAGEMENT_ROLES),
   createPurchaserAuction
 );
-router.post('/auctions/:id/bids', submitBid);
+router.post(
+  '/auctions/:id/bids',
+  authorizeRoles(ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  submitBid
+);
 
 export default router;

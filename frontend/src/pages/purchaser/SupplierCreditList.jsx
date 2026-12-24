@@ -17,12 +17,14 @@ import {
 import supplierCreditService from '../../services/supplierCreditService';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function SupplierCreditList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canManageSuppliers = hasAnyRole(user, [ROLES.PURCHASING, ...MANAGEMENT_ROLES]);
+  const canManagePayments = hasAnyRole(user, [ROLES.FINANCE, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [activeTab, setActiveTab] = useState('suppliers');
@@ -65,7 +67,7 @@ export default function SupplierCreditList() {
       const [supRes, credRes, payRes] = await Promise.allSettled([
         supplierCreditService.getSuppliers(),
         supplierCreditService.getCreditTransactions(),
-        supplierCreditService.getCreditPayments()
+        canManagePayments ? supplierCreditService.getCreditPayments() : Promise.resolve({ data: [] })
       ]);
 
       if (supRes.status === 'fulfilled') setSuppliers(supRes.value.data || []);
@@ -181,18 +183,20 @@ export default function SupplierCreditList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>Register New Supplier</span>
-          </button>
+          {canManageSuppliers && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>Register New Supplier</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -275,17 +279,19 @@ export default function SupplierCreditList() {
           {isAmharic ? 'የአቅራቢዎች ብድር (Payables)' : 'Vendor Credit Bills (Payables)'}
         </button>
 
-        <button
-          type="button"
-          onClick={() => setActiveTab('payments')}
-          className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            activeTab === 'payments'
-              ? 'bg-[#00ced1] text-slate-950 shadow-md shadow-[#00ced1]/20'
-              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
-          }`}
-        >
-          {isAmharic ? 'የክፍያ ታሪክ' : 'Payment History'}
-        </button>
+        {canManagePayments && (
+          <button
+            type="button"
+            onClick={() => setActiveTab('payments')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === 'payments'
+                ? 'bg-[#00ced1] text-slate-950 shadow-md shadow-[#00ced1]/20'
+                : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-400 border border-slate-200/80 dark:border-slate-800/80'
+            }`}
+          >
+            {isAmharic ? 'የክፍያ ታሪክ' : 'Payment History'}
+          </button>
+        )}
       </div>
 
       {/* Content based on Active Tab */}
@@ -488,7 +494,7 @@ export default function SupplierCreditList() {
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
-                            {isUnpaid && (
+                            {isUnpaid && canManagePayments && (
                               <button
                                 type="button"
                                 onClick={() => handleOpenPayModal(c)}
@@ -509,7 +515,7 @@ export default function SupplierCreditList() {
         </div>
       )}
 
-      {activeTab === 'payments' && (
+      {activeTab === 'payments' && canManagePayments && (
         <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-500">Loading payment history...</div>

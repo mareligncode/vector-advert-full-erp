@@ -25,7 +25,7 @@ export default function StockBalanceList() {
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER]);
 
   const [balances, setBalances] = useState([]);
   const [warehouses, setWarehouses] = useState([]);

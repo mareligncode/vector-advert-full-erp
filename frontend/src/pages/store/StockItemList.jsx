@@ -29,7 +29,7 @@ import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { Paperclip } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ROLES, hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES } from '../../utils/rbac';
+import { ROLES, hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, STORE_MARKETING_ROLES } from '../../utils/rbac';
 
 export default function StockItemList({ stockScope = 'general' }) {
   const isMarketing = stockScope === 'marketing';
@@ -37,8 +37,12 @@ export default function StockItemList({ stockScope = 'general' }) {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canManageStock = hasAnyRole(
+    user,
+    isMarketing ? STORE_MARKETING_ROLES : [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]
+  );
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER]);
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -291,22 +295,24 @@ export default function StockItemList({ stockScope = 'general' }) {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={openCreateModal}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>
-              {isMarketing
-                ? isAmharic
-                  ? 'የማርኬቲንግ እቃ ጨምር'
-                  : 'Add Marketing Stock'
-                : isAmharic
-                ? 'አዲስ እቃ ጨምር'
-                : 'Add Stock Item'}
-            </span>
-          </button>
+          {canManageStock && (
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>
+                {isMarketing
+                  ? isAmharic
+                    ? 'የማርኬቲንግ እቃ ጨምር'
+                    : 'Add Marketing Stock'
+                  : isAmharic
+                  ? 'አዲስ እቃ ጨምር'
+                  : 'Add Stock Item'}
+              </span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -467,14 +473,16 @@ export default function StockItemList({ stockScope = 'general' }) {
                           >
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(item)}
-                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
-                            title="Edit Item"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          {canManageStock && (
+                            <button
+                              type="button"
+                              onClick={() => openEditModal(item)}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                              title="Edit Item"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                           {canDelete && (
                             <button
                               type="button"

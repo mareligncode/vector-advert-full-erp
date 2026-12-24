@@ -15,12 +15,13 @@ import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import { useAuth } from '../../context/AuthContext';
-import { hasAnyRole, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
+import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
 export default function PurchaserAuctionList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canManageAuctions = hasAnyRole(user, [ROLES.PURCHASING, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [auctions, setAuctions] = useState([]);
@@ -144,18 +145,20 @@ export default function PurchaserAuctionList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ ጨረታ አውጣ' : 'Publish New Tender'}</span>
-          </button>
+          {canManageAuctions && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ ጨረታ አውጣ' : 'Publish New Tender'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -252,13 +255,15 @@ export default function PurchaserAuctionList() {
                   >
                     <Eye className="w-3.5 h-3.5" />
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenBidModal(auc)}
-                    className="px-3 py-1.5 rounded-lg bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs transition-colors cursor-pointer"
-                  >
-                    Submit Vendor Bid
-                  </button>
+                  {canManageAuctions && (
+                    <button
+                      type="button"
+                      onClick={() => handleOpenBidModal(auc)}
+                      className="px-3 py-1.5 rounded-lg bg-[#00ced1]/15 text-[#00ced1] hover:bg-[#00ced1]/25 font-bold text-xs transition-colors cursor-pointer"
+                    >
+                      Submit Vendor Bid
+                    </button>
+                  )}
                 </div>
               </div>
             </div>

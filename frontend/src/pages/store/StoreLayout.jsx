@@ -28,6 +28,7 @@ export const STORE_NAV_ITEMS = [
   { key: 'marketingStock', to: '/store/marketing-stock', label: 'Marketing Stock', amLabel: 'የማርኬቲንግ ዕቃዎች', icon: Megaphone, allowedRoles: STORE_MARKETING_ROLES },
   { key: 'balances', to: '/store/balances', label: 'Stock Balances', amLabel: 'የመጋዘን ቀሪ ሂሳብ', icon: Layers, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'requests', to: '/store/requests', label: 'Staff Requisitions', amLabel: 'የሰራተኞች መጠየቂያ', icon: ClipboardCheck },
+  { key: 'purchaseRequests', to: '/store/purchase-requests', label: 'Purchase Requests (PR)', amLabel: 'የግዥ ጥያቄዎች (PR)', icon: ShoppingCart, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck, allowedRoles: STORE_ADMIN_ROLES },

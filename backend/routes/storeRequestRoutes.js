@@ -80,7 +80,7 @@ router.delete('/returns/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStaffRe
 router.get('/supplier-returns', getGRVReturns);
 router.post(
   '/supplier-returns',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   createGRVReturn
 );
 router.delete('/supplier-returns/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteGRVReturn);

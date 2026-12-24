@@ -30,8 +30,9 @@ export default function StoreGRVAcceptanceList() {
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
+  const canInspectGRV = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
   const canDelete = hasAnyRole(user, MANAGEMENT_ROLES);
-  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER, ROLES.PURCHASING]);
+  const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.STOREKEEPER]);
 
   const [grvs, setGrvs] = useState([]);
   const [viewGrv, setViewGrv] = useState(null);
@@ -346,7 +347,7 @@ export default function StoreGRVAcceptanceList() {
                             <Paperclip className="w-3.5 h-3.5" />
                           </button>
 
-                          {isPending && (
+                          {isPending && canInspectGRV && (
                             <>
                               <button
                                 type="button"

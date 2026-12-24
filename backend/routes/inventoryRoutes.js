@@ -59,12 +59,12 @@ router.get('/items', getStockItems);
 router.get('/items/:id', getStockItemById);
 router.post(
   '/items',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
   createStockItem
 );
 router.put(
   '/items/:id',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES, ...STORE_MARKETING_ROLES),
   updateStockItem
 );
 router.delete(
@@ -186,7 +186,7 @@ router.delete('/eod-reports/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteEnd
 // Store Configuration (Auto Purchase Request Toggle)
 router.get(
   '/store-config',
-  authorizeRoles(ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
   getStoreConfig
 );
 router.put(

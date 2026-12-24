@@ -34,7 +34,7 @@ const userHasAnyRole = (user, allowedRoles) => {
   return normalizedUserRoles.some((r) => normalizedAllowed.includes(r));
 };
 
-const GENERAL_STOCK_WRITE_ROLES = [ROLES.STOREKEEPER, ROLES.PURCHASING, ...MANAGEMENT_ROLES];
+const GENERAL_STOCK_WRITE_ROLES = [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES];
 
 const syncMarketingStockToSnapshot = async (stockItem, user) => {
   if (!stockItem || stockItem.stockScope !== 'marketing') return;

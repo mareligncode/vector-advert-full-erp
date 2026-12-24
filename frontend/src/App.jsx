@@ -448,6 +448,14 @@ export default function App() {
                       />
                       <Route path="requests" element={<StaffRequisitionList />} />
                       <Route
+                        path="purchase-requests"
+                        element={
+                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
+                            <PurchaseRequestList />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
                         path="siv"
                         element={
                           <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>

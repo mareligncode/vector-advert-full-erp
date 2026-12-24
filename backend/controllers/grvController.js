@@ -354,14 +354,28 @@ export const updateGRVByPurchaser = async (req, res) => {
       return res.status(404).json({ success: false, message: 'GRV not found' });
     }
 
-    if (grv.status === 'accepted') {
+    if (grv.status !== 'pending_store_acceptance') {
       return res.status(400).json({
         success: false,
-        message: 'Cannot modify an already accepted GRV'
+        message: 'Only GRVs pending store acceptance can be modified by Purchaser'
       });
     }
 
-    Object.assign(grv, req.body);
+    const allowedFields = [
+      'supplierInvoiceNumber',
+      'deliveryNoteNumber',
+      'purchaserGeneratedDate',
+      'deliveredByName',
+      'receivedByName',
+      'deliveryStatus',
+      'deliveryStatusRemarks',
+      'notes'
+    ];
+    for (const key of allowedFields) {
+      if (req.body[key] !== undefined) {
+        grv[key] = req.body[key];
+      }
+    }
     await grv.save();
 
     if (req.body.attachments?.length > 0 || req.files?.length > 0) {

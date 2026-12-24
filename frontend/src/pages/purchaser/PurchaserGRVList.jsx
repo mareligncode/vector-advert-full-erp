@@ -75,6 +75,7 @@ const createEmptyItemRow = () => ({
 export default function PurchaserGRVList() {
   const { user } = useAuth();
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
+  const canCreateGRV = hasAnyRole(user, [ROLES.PURCHASING, ...MANAGEMENT_ROLES]);
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
   const { i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
@@ -341,18 +342,20 @@ export default function PurchaserGRVList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setModalOpen(true);
-              setErrorMsg('');
-              setSuccessMsg('');
-            }}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-          >
-            <Plus className="w-4 h-4 stroke-[3]" />
-            <span>{isAmharic ? 'አዲስ ገቢ ዕቃ ተቀበል (GRV)' : 'Receive Delivery (New GRV)'}</span>
-          </button>
+          {canCreateGRV && (
+            <button
+              type="button"
+              onClick={() => {
+                setModalOpen(true);
+                setErrorMsg('');
+                setSuccessMsg('');
+              }}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+            >
+              <Plus className="w-4 h-4 stroke-[3]" />
+              <span>{isAmharic ? 'አዲስ ገቢ ዕቃ ተቀበል (GRV)' : 'Receive Delivery (New GRV)'}</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -397,22 +400,7 @@ export default function PurchaserGRVList() {
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {grvs.map((g) => {
-                  const isAccepted = g.status === 'accepted';
-
-                  const handleApprovePartialGRV = async (grvId) => {
-    try {
-      setSaving(true);
-      await grvService.approvePartiallyAcceptedGRV(grvId);
-      setSuccessMsg('Partially accepted GRV approved!');
-      fetchData();
-    } catch (err) {
-      setErrorMsg(err.response?.data?.message || 'Failed to approve GRV');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
+                  return (
                     <tr key={g._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
                         {g.grvCode}
@@ -465,28 +453,8 @@ export default function PurchaserGRVList() {
                       <td className="py-3.5 text-slate-600 dark:text-slate-300">
                         {g.items?.map((it, idx) => (
                           <div key={idx} className="text-[11px] flex items-center gap-1">
-                            {g.status === 'partially_accepted' && canApprove && (
-                            <button
-                              type="button"
-                              onClick={() => handleApprovePartialGRV(g._id)}
-                              disabled={saving}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
-                            >
-                              {isAmharic ? 'አጽድቅ' : 'Approve'}
-                            </button>
-                          )}
-                          <span className="font-semibold">{it.itemName || it.stockItemId?.name}:</span>
-                            {g.status === 'partially_accepted' && canApprove && (
-                            <button
-                              type="button"
-                              onClick={() => handleApprovePartialGRV(g._id)}
-                              disabled={saving}
-                              className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] cursor-pointer"
-                            >
-                              {isAmharic ? 'አጽድቅ' : 'Approve'}
-                            </button>
-                          )}
-                          <span className="font-mono text-[#00ced1] font-bold">
+                            <span className="font-semibold">{it.itemName || it.stockItemId?.name}:</span>
+                            <span className="font-mono text-[#00ced1] font-bold">
                               {it.receivedQuantity || it.quantity} {it.unit}
                             </span>
                           </div>

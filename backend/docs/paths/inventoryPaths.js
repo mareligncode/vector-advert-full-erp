@@ -1,7 +1,7 @@
 import { ROLES } from '../../constants/roles.js';
 import { bearerAuthNote, jsonSuccessRef, paginatedListResponse, ROLE_GROUPS, simpleListResponse } from '../components.js';
 
-const ITEM_WRITE_ROLES = [ROLES.STORE_KEEPER, ROLES.PURCHASING, ...ROLE_GROUPS.MANAGEMENT];
+const ITEM_WRITE_ROLES = [ROLES.STORE_KEEPER, ...ROLE_GROUPS.MANAGEMENT];
 const STORE_OPS_ROLES = [ROLES.STORE_KEEPER, ...ROLE_GROUPS.MANAGEMENT];
 
 export const inventoryPaths = {
