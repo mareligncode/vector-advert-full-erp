@@ -14,6 +14,9 @@ import {
 import { professionalUpgradeService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
+import SearchInput from '../../../components/common/SearchInput';
+import TablePagination from '../../../components/common/TablePagination';
+import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
 import { MANAGEMENT_ROLES, hasAnyRole } from '../../../utils/rbac';
 
@@ -71,6 +74,19 @@ export default function ProfessionalUpgradeList() {
   useEffect(() => {
     fetchUpgrades();
   }, [activeTab]);
+
+  const upgradesPag = useSearchPagination(upgrades, {
+    searchExtractor: (u) =>
+      [
+        u.upgradeTitle,
+        u.upgradeType,
+        u.institution,
+        u.fieldOfStudy,
+        u.requestStatus,
+        u.employee?.name?.first,
+        u.employee?.name?.last
+      ].join(' ')
+  });
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -183,9 +199,16 @@ export default function ProfessionalUpgradeList() {
 
       {/* Table */}
       <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800">
+          <SearchInput
+            value={upgradesPag.searchTerm}
+            onChange={upgradesPag.setSearchTerm}
+            placeholder={isAmharic ? 'በሰራተኛ፣ ፕሮግራም ወይም ተቋም ፈልግ...' : 'Search by employee, program, institution, or status...'}
+          />
+        </div>
         {loading ? (
           <div className="p-12 text-center text-xs text-slate-400">{t('hrPages.upgrades.loading')}</div>
-        ) : upgrades.length === 0 ? (
+        ) : upgradesPag.totalItems === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400 space-y-2">
             <BookOpen className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
             <p className="font-bold text-slate-600 dark:text-slate-300">{t('hrPages.upgrades.empty')}</p>
@@ -203,7 +226,7 @@ export default function ProfessionalUpgradeList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {upgrades.map((u) => {
+                {upgradesPag.paginatedItems.map((u) => {
                   const empName = u.employee
                     ? [u.employee.name?.first, u.employee.name?.last].filter(Boolean).join(' ')
                     : 'Self';
@@ -267,6 +290,17 @@ export default function ProfessionalUpgradeList() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={upgradesPag.totalItems}
+              page={upgradesPag.page}
+              rowsPerPage={upgradesPag.rowsPerPage}
+              onPageChange={upgradesPag.setPage}
+              onRowsPerPageChange={upgradesPag.setRowsPerPage}
+            />
           </div>
         )}
       </div>

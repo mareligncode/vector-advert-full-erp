@@ -463,14 +463,7 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
-                      <Route
-                        path="returns"
-                        element={
-                          <ProtectedRoute allowedRoles={STORE_ADMIN_ROLES}>
-                            <StaffReturnList />
-                          </ProtectedRoute>
-                        }
-                      />
+                      <Route path="returns" element={<StaffReturnList />} />
                       <Route
                         path="grv-receipts"
                         element={

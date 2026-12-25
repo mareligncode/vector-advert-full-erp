@@ -16,6 +16,9 @@ import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -88,6 +91,27 @@ export default function PurchaserAuctionList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedAuctions,
+    totalItems: totalAuctions
+  } = useSearchPagination(auctions, {
+    searchExtractor: (auc) =>
+      [
+        auc.auctionCode,
+        auc.auctionTitle,
+        auc.title,
+        auc.description,
+        auc.status,
+        ...(auc.bids || []).map((b) => b.supplierId?.name || b.supplierName || '')
+      ].join(' ')
+  });
 
   const handleCreateAuction = async (e) => {
     e.preventDefault();
@@ -195,20 +219,29 @@ export default function PurchaserAuctionList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በርዕስ፣ መግለጫ ወይም አቅራቢ ፈልግ...' : 'Search by tender title, code, description, or bidder...'}
+        />
+      </div>
+
       {/* Auctions Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
           <div className="col-span-2 py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'ጨረታዎች በመጫን ላይ...' : 'Loading tenders and auctions...'}
           </div>
-        ) : auctions.length === 0 ? (
+        ) : totalAuctions === 0 ? (
           <div className="col-span-2 py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም ንቁ የግዥ ጨረታ የለም። አቅራቢዎችን ለመጋበዝ "አዲስ ጨረታ አውጣ" የሚለውን ይጫኑ።'
               : 'No active procurement tenders. Click "Publish New Tender" to invite supplier bids.'}
           </div>
         ) : (
-          auctions.map((auc) => (
+          paginatedAuctions.map((auc) => (
             <div
               key={auc._id}
               className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-4"
@@ -297,6 +330,16 @@ export default function PurchaserAuctionList() {
           ))
         )}
       </div>
+
+      {!loading && (
+        <TablePagination
+          totalItems={totalAuctions}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setPage}
+          onRowsPerPageChange={setRowsPerPage}
+        />
+      )}
 
       {/* Modal: New Auction */}
       {modalOpen && (

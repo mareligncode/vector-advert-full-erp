@@ -16,6 +16,9 @@ import {
 } from 'lucide-react';
 import supplierCreditService from '../../services/supplierCreditService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -159,6 +162,26 @@ export default function SupplierCreditList() {
     0
   );
 
+  const suppliersPag = useSearchPagination(suppliers, {
+    searchExtractor: (s) => [s.code, s.name, s.phone, s.email, s.tin, s.paymentTerms, s.status].join(' ')
+  });
+  const creditsPag = useSearchPagination(filteredCredits, {
+    searchExtractor: (c) =>
+      [c.transactionCode, c.creditCode, c.grvId?.grvCode, c.supplierId?.name, formatGrvItems(c.grvId), c.paymentStatus].join(' ')
+  });
+  const paymentsPag = useSearchPagination(payments, {
+    searchExtractor: (p) =>
+      [
+        p.paymentCode,
+        p.supplierId?.name,
+        p.creditTransactionId?.transactionCode,
+        p.creditTransactionId?.grvId?.grvCode,
+        p.paymentMethod,
+        p.referenceNumber,
+        p.paymentReference
+      ].join(' ')
+  });
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -296,12 +319,17 @@ export default function SupplierCreditList() {
 
       {/* Content based on Active Tab */}
       {activeTab === 'suppliers' && (
-        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden space-y-4">
+          <SearchInput
+            value={suppliersPag.searchTerm}
+            onChange={suppliersPag.setSearchTerm}
+            placeholder={isAmharic ? 'በአቅራቢ ስም፣ ኮድ፣ ስልክ ወይም TIN ፈልግ...' : 'Search suppliers by name, code, phone, email, or TIN...'}
+          />
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-500">
               {isAmharic ? 'አቅራቢዎች በመጫን ላይ...' : 'Loading suppliers...'}
             </div>
-          ) : suppliers.length === 0 ? (
+          ) : suppliersPag.totalItems === 0 ? (
             <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               {isAmharic
                 ? 'እስካሁን የተመዘገበ አቅራቢ የለም። "አዲስ አቅራቢ መዝግብ" የሚለውን ይጫኑ።'
@@ -321,7 +349,7 @@ export default function SupplierCreditList() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {suppliers.map((s) => (
+                  {suppliersPag.paginatedItems.map((s) => (
                     <tr key={s._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
                         <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{s.code}</span>
@@ -369,6 +397,15 @@ export default function SupplierCreditList() {
               </table>
             </div>
           )}
+          {!loading && (
+            <TablePagination
+              totalItems={suppliersPag.totalItems}
+              page={suppliersPag.page}
+              rowsPerPage={suppliersPag.rowsPerPage}
+              onPageChange={suppliersPag.setPage}
+              onRowsPerPageChange={suppliersPag.setRowsPerPage}
+            />
+          )}
         </div>
       )}
 
@@ -400,9 +437,15 @@ export default function SupplierCreditList() {
             </div>
           </div>
 
+          <SearchInput
+            value={creditsPag.searchTerm}
+            onChange={creditsPag.setSearchTerm}
+            placeholder={isAmharic ? 'በኮድ፣ GRV፣ አቅራቢ ወይም እቃ ፈልግ...' : 'Search bills by code, GRV, supplier, or item...'}
+          />
+
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-500">Loading vendor credits...</div>
-          ) : filteredCredits.length === 0 ? (
+          ) : creditsPag.totalItems === 0 ? (
             <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               No credit bills matching this filter. They appear once GRVs are accepted.
             </div>
@@ -423,7 +466,7 @@ export default function SupplierCreditList() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {filteredCredits.map((c) => {
+                  {creditsPag.paginatedItems.map((c) => {
                     const { total, paid, remaining, pct } = getCreditMetrics(c);
                     const isUnpaid = remaining > 0;
                     const statusLabel = c.paymentStatus || (remaining <= 0 ? 'paid' : paid > 0 ? 'partially_paid' : 'unpaid');
@@ -512,14 +555,28 @@ export default function SupplierCreditList() {
               </table>
             </div>
           )}
+          {!loading && (
+            <TablePagination
+              totalItems={creditsPag.totalItems}
+              page={creditsPag.page}
+              rowsPerPage={creditsPag.rowsPerPage}
+              onPageChange={creditsPag.setPage}
+              onRowsPerPageChange={creditsPag.setRowsPerPage}
+            />
+          )}
         </div>
       )}
 
       {activeTab === 'payments' && canManagePayments && (
-        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
+        <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden space-y-4">
+          <SearchInput
+            value={paymentsPag.searchTerm}
+            onChange={paymentsPag.setSearchTerm}
+            placeholder={isAmharic ? 'በክፍያ ኮድ፣ አቅራቢ፣ GRV ወይም ማጣቀሻ ፈልግ...' : 'Search payments by code, supplier, GRV, method, or reference...'}
+          />
           {loading ? (
             <div className="py-16 text-center text-xs text-slate-500">Loading payment history...</div>
-          ) : payments.length === 0 ? (
+          ) : paymentsPag.totalItems === 0 ? (
             <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
               No payments recorded yet.
             </div>
@@ -539,7 +596,7 @@ export default function SupplierCreditList() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                  {payments.map((p) => {
+                  {paymentsPag.paginatedItems.map((p) => {
                     const tx = p.creditTransactionId || {};
                     const totalBill = Number(tx.creditAmount || 0);
                     const totalPaid = Number(tx.debitAmount || 0);
@@ -610,6 +667,15 @@ export default function SupplierCreditList() {
                 </tbody>
               </table>
             </div>
+          )}
+          {!loading && (
+            <TablePagination
+              totalItems={paymentsPag.totalItems}
+              page={paymentsPag.page}
+              rowsPerPage={paymentsPag.rowsPerPage}
+              onPageChange={paymentsPag.setPage}
+              onRowsPerPageChange={paymentsPag.setRowsPerPage}
+            />
           )}
         </div>
       )}

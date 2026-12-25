@@ -16,6 +16,10 @@ import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -31,7 +35,7 @@ export default function StaffReturnList() {
   const isAmharic = i18n.language === 'am';
   const { user } = useAuth();
   const canApprove = hasAnyRole(user, MANAGEMENT_ROLES);
-  const canRecordReturn = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
+  const isStoreAdmin = hasAnyRole(user, [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES]);
 
   const [returns, setReturns] = useState([]);
   const [viewReturn, setViewReturn] = useState(null);
@@ -81,7 +85,7 @@ export default function StaffReturnList() {
         storeRequestService.getStaffReturns(),
         inventoryService.getWarehouses(),
         inventoryService.getStockItems({ limit: 1000 }),
-        employeeService.getEmployees({ limit: 100 }),
+        isStoreAdmin ? employeeService.getEmployees({ limit: 100 }) : Promise.resolve({ data: [] }),
         storeRequestService.getStoreIssueVouchers({ limit: 100 })
       ]);
 
@@ -170,6 +174,16 @@ export default function StaffReturnList() {
       setSaving(true);
       setErrorMsg('');
 
+      if (!isStoreAdmin && !formData.sivId) {
+        setErrorMsg(
+          isAmharic
+            ? 'እባክዎ ከቀድሞው የዕቃ ጥያቄዎ የተሰጠዎትን SIV ሰነድ ይምረጡ'
+            : 'Please select an issued SIV from your previous Staff Request'
+        );
+        setSaving(false);
+        return;
+      }
+
       if (!formData.warehouseId) {
         setErrorMsg(isAmharic ? 'እባክዎ መጋዘን ይምረጡ' : 'Please select a receiving warehouse');
         setSaving(false);
@@ -256,6 +270,29 @@ export default function StaffReturnList() {
     ? returns.filter((r) => r.status === statusFilter)
     : returns;
 
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedReturns,
+    totalItems: totalReturns
+  } = useSearchPagination(filteredReturns, {
+    searchExtractor: (ret) =>
+      [
+        ret.returnCode,
+        ret.returnedByName,
+        formatEmployeeName(ret.returnedByEmployeeId),
+        ret.returnedBy?.email,
+        ret.reason,
+        ret.warehouseId?.name,
+        ret.status,
+        ...(ret.items || []).map((it) => it.stockItemId?.name || '')
+      ].join(' ')
+  });
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -281,20 +318,26 @@ export default function StaffReturnList() {
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin text-[#00ced1]' : ''}`} />
           </button>
 
-          {canRecordReturn && (
-            <button
-              type="button"
-              onClick={() => {
-                setModalOpen(true);
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
-            >
-              <Plus className="w-4 h-4 stroke-[3]" />
-              <span>{isAmharic ? 'ተመላሽ መዝግብ' : 'Record Staff Return'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setModalOpen(true);
+              setErrorMsg('');
+              setSuccessMsg('');
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#00ced1] to-[#009b9e] text-slate-950 font-bold text-xs hover:opacity-95 shadow-md shadow-[#00ced1]/20 transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4 stroke-[3]" />
+            <span>
+              {isStoreAdmin
+                ? isAmharic
+                  ? 'ተመላሽ መዝግብ'
+                  : 'Record Staff Return'
+                : isAmharic
+                ? 'ተመላሽ / ብክነት ላክ'
+                : 'Return / Report Waste'}
+            </span>
+          </button>
         </div>
       </div>
 
@@ -314,6 +357,12 @@ export default function StaffReturnList() {
 
       {/* Filters */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በኮድ፣ ሰራተኛ፣ ምክንያት ወይም እቃ ፈልግ...' : 'Search by return code, employee, reason, or item...'}
+          className="w-full sm:min-w-[220px]"
+        />
         <div className="w-full sm:w-52">
           <select
             value={statusFilter}
@@ -334,7 +383,7 @@ export default function StaffReturnList() {
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የተመላሽ መዝገቦች በመጫን ላይ...' : 'Loading staff returns...'}
           </div>
-        ) : filteredReturns.length === 0 ? (
+        ) : totalReturns === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የሰራተኛ ተመላሽ አልተገኘም።'
@@ -354,7 +403,7 @@ export default function StaffReturnList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {filteredReturns.map((ret) => {
+                {paginatedReturns.map((ret) => {
                   const isPending = ret.status === 'pending_review';
                   const isAccepted = ret.status === 'accepted' || ret.status === 'partially_accepted';
                   return (
@@ -480,6 +529,15 @@ export default function StaffReturnList() {
             </table>
           </div>
         )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalReturns}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
+        )}
       </div>
 
       {/* Modal: Record Staff Return */}
@@ -501,25 +559,51 @@ export default function StaffReturnList() {
             </div>
 
             <form onSubmit={handleCreateSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
-              {sivs.length > 0 && (
-                <div className="p-3 rounded-xl bg-[#00ced1]/5 border border-[#00ced1]/20">
-                  <label className="block font-bold text-[#00ced1] mb-1">
-                    {isAmharic ? 'ከSIV ሰነድ ጋር አያይዝ (አማራጭ)' : 'Link to Issued SIV (Optional)'}
-                  </label>
-                  <select
+              <div className="p-3 rounded-xl bg-[#00ced1]/5 border border-[#00ced1]/20">
+                <label className="block font-bold text-[#00ced1] mb-1">
+                  {isStoreAdmin
+                    ? isAmharic
+                      ? 'ከSIV ሰነድ ጋር አያይዝ (አማራጭ)'
+                      : 'Link to Issued SIV (Optional)'
+                    : isAmharic
+                    ? 'ከቀድሞ የዕቃ ጥያቄዎ SIV ይምረጡ *'
+                    : 'Select Issued SIV (from your Staff Request) *'}
+                </label>
+                {sivs.length === 0 && !isStoreAdmin ? (
+                  <p className="text-[11px] text-amber-500">
+                    {isAmharic
+                      ? 'እስካሁን በSIV የተሰጠዎት ዕቃ የለም።'
+                      : 'No items have been issued to you via SIV yet.'}
+                  </p>
+                ) : (
+                  <SearchableSelect
+                    required={!isStoreAdmin}
                     value={formData.sivId}
-                    onChange={(e) => handleSelectSIV(e.target.value)}
-                    className="w-full p-2 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">{isAmharic ? 'ቀጥታ ተመላሽ (ያለ SIV)' : 'Direct Return (No linked SIV)'}</option>
-                    {sivs.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.sivCode} — {s.issuedToName || s.warehouseId?.name || 'SIV'} ({s.items?.length || 0} items)
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
+                    onChange={(val) => handleSelectSIV(val)}
+                    placeholder={
+                      isStoreAdmin
+                        ? isAmharic
+                          ? 'ቀጥታ ተመላሽ (ያለ SIV)'
+                          : 'Direct Return (No linked SIV)'
+                        : isAmharic
+                        ? 'የተሰጠዎትን SIV ይምረጡ...'
+                        : 'Select your issued SIV...'
+                    }
+                    searchPlaceholder={isAmharic ? 'SIV ፈልግ...' : 'Search by SIV code, request code, or item...'}
+                    options={[
+                      ...(isStoreAdmin
+                        ? [{ value: '', label: isAmharic ? 'ቀጥታ ተመላሽ (ያለ SIV)' : 'Direct Return (No linked SIV)' }]
+                        : []),
+                      ...sivs.map((s) => ({
+                        value: s._id,
+                        label: `${s.sivCode} — ${s.staffRequestId?.requestCode ? `Req ${s.staffRequestId.requestCode} • ` : ''}${s.issuedToName || s.warehouseId?.name || 'SIV'}`,
+                        sublabel: `${s.items?.length || 0} items`,
+                        searchText: `${s.sivCode} ${s.staffRequestId?.requestCode || ''} ${s.issuedToName || ''} ${s.warehouseId?.name || ''}`
+                      }))
+                    ]}
+                  />
+                )}
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -540,23 +624,25 @@ export default function StaffReturnList() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {isAmharic ? 'መላሽ ሰራተኛ' : 'Returned By (Employee)'}
-                  </label>
-                  <select
-                    value={formData.returnedByEmployeeId}
-                    onChange={(e) => setFormData({ ...formData, returnedByEmployeeId: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">{isAmharic ? 'ሰራተኛ ይምረጡ (አማራጭ)...' : 'Select Employee (Optional)...'}</option>
-                    {employees.map((emp) => (
-                      <option key={emp._id} value={emp._id}>
-                        {formatEmployeeName(emp)} ({emp.employeeNumber || 'Emp'})
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {isStoreAdmin && (
+                  <div>
+                    <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                      {isAmharic ? 'መላሽ ሰራተኛ' : 'Returned By (Employee)'}
+                    </label>
+                    <select
+                      value={formData.returnedByEmployeeId}
+                      onChange={(e) => setFormData({ ...formData, returnedByEmployeeId: e.target.value })}
+                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                    >
+                      <option value="">{isAmharic ? 'ሰራተኛ ይምረጡ (አማራጭ)...' : 'Select Employee (Optional)...'}</option>
+                      {employees.map((emp) => (
+                        <option key={emp._id} value={emp._id}>
+                          {formatEmployeeName(emp)} ({emp.employeeNumber || 'Emp'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
               </div>
 
               <div>

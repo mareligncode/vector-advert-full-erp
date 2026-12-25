@@ -408,8 +408,9 @@ export default function CreditManagementList() {
                   className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200"
                 >
                   <option value={10}>10</option>
-                  <option value={25}>25</option>
+                  <option value={20}>20</option>
                   <option value={50}>50</option>
+                  <option value={100}>100</option>
                 </select>
               </div>
               <div className="flex items-center gap-1">

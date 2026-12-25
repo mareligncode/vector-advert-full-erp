@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import {
   UserPlus,
   Plus,
@@ -348,6 +350,8 @@ export default function LeadList() {
     return true;
   });
 
+  const pag = useSearchPagination(filtered);
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
@@ -434,7 +438,7 @@ export default function LeadList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filtered.map((lead) => {
+              {pag.paginatedItems.map((lead) => {
                 const estAmount = typeof lead.estimatedValue === 'object'
                   ? lead.estimatedValue?.amount
                   : lead.estimatedValue;
@@ -589,6 +593,17 @@ export default function LeadList() {
               })}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={pag.totalItems}
+              page={pag.page}
+              rowsPerPage={pag.rowsPerPage}
+              onPageChange={pag.setPage}
+              onRowsPerPageChange={pag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

@@ -23,6 +23,10 @@ import inventoryService, {
 } from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -161,6 +165,29 @@ export default function PurchaserGRVList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedGrvs,
+    totalItems: totalGrvs
+  } = useSearchPagination(grvs, {
+    searchExtractor: (g) =>
+      [
+        g.grvCode,
+        g.supplierId?.name,
+        g.purchaseOrderId?.purchaseOrderCode,
+        g.supplierInvoiceNumber,
+        g.deliveryNoteNumber,
+        g.warehouseId?.name,
+        g.status,
+        ...(g.items || []).map((it) => it.itemName || it.stockItemId?.name || '')
+      ].join(' ')
+  });
 
   const handleSelectPO = (poId) => {
     const po = purchaseOrders.find((p) => p._id === poId);
@@ -373,13 +400,22 @@ export default function PurchaserGRVList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በGRV ኮድ፣ አቅራቢ፣ ደረሰኝ ወይም እቃ ፈልግ...' : 'Search by GRV code, supplier, invoice, PO, or item...'}
+        />
+      </div>
+
       {/* GRV Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'ገቢ ዕቃዎች በመጫን ላይ...' : 'Loading incoming shipments...'}
           </div>
-        ) : grvs.length === 0 ? (
+        ) : totalGrvs === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም ገቢ ዕቃ ሰነድ (GRV) አልተገኘም። አቅራቢ ሲደርስ "አዲስ ገቢ ዕቃ ተቀበል (GRV)" የሚለውን ይጫኑ።'
@@ -399,7 +435,7 @@ export default function PurchaserGRVList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {grvs.map((g) => {
+                {paginatedGrvs.map((g) => {
                   return (
                     <tr key={g._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                       <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
@@ -512,6 +548,15 @@ export default function PurchaserGRVList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalGrvs}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 
@@ -742,20 +787,18 @@ export default function PurchaserGRVList() {
 
                       {!row.isNewItem ? (
                         <div>
-                          <select
+                          <SearchableSelect
                             value={row.stockItemId}
-                            onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
-                            className="w-full p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                          >
-                            <option value="">
-                              {isAmharic ? 'ከመጋዘን ዝርዝር ዕቃ ይምረጡ...' : 'Select Catalog Item...'}
-                            </option>
-                            {stockItems.map((it) => (
-                              <option key={it._id} value={it._id}>
-                                {it.name} ({it.code}) - {it.unit} [1 {it.unit} = {it.multiplier || 1} {it.baseUnit || it.unit}]
-                              </option>
-                            ))}
-                          </select>
+                            onChange={(val) => handleItemChange(idx, 'stockItemId', val)}
+                            placeholder={isAmharic ? 'ከመጋዘን ዝርዝር ዕቃ ይምረጡ...' : 'Select Catalog Item...'}
+                            searchPlaceholder={isAmharic ? 'በስም ወይም ኮድ ፈልግ...' : 'Search item by name or code...'}
+                            options={stockItems.map((it) => ({
+                              value: it._id,
+                              label: `${it.name} (${it.code})`,
+                              sublabel: `${it.unit} [1 ${it.unit} = ${it.multiplier || 1} ${it.baseUnit || it.unit}]`,
+                              searchText: `${it.name} ${it.code} ${it.category || ''}`
+                            }))}
+                          />
                         </div>
                       ) : (
                         <div className="p-3 rounded-xl bg-white/80 dark:bg-[#0e1626]/80 border border-[#00ced1]/30 space-y-3">

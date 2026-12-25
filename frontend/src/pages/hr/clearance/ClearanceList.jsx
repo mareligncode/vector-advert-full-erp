@@ -17,6 +17,9 @@ import {
 import { clearanceService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
+import SearchInput from '../../../components/common/SearchInput';
+import TablePagination from '../../../components/common/TablePagination';
+import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
 import { HR_ADMIN_ROLES, MANAGEMENT_ROLES, ROLES, hasAnyRole } from '../../../utils/rbac';
 
@@ -192,6 +195,17 @@ export default function ClearanceList() {
     ? [myClearance]
     : [];
 
+  const clearancesPag = useSearchPagination(listToDisplay, {
+    searchExtractor: (c) =>
+      [
+        c.employee?.name?.first,
+        c.employee?.name?.last,
+        c.employee?.employeeNumber,
+        c.employee?.department,
+        c.overallClearanceStatus
+      ].join(' ')
+  });
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
@@ -218,9 +232,16 @@ export default function ClearanceList() {
 
       {/* Clearances Table */}
       <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs overflow-hidden">
+        <div className="p-4 border-b border-slate-100 dark:border-slate-800">
+          <SearchInput
+            value={clearancesPag.searchTerm}
+            onChange={clearancesPag.setSearchTerm}
+            placeholder={isAmharic ? 'በሰራተኛ ስም፣ ቁጥር ወይም ሁኔታ ፈልግ...' : 'Search by employee name, ID, department, or status...'}
+          />
+        </div>
         {loading ? (
           <div className="p-12 text-center text-xs text-slate-400">{t('hrPages.clearance.loading')}</div>
-        ) : listToDisplay.length === 0 ? (
+        ) : clearancesPag.totalItems === 0 ? (
           <div className="p-12 text-center text-xs text-slate-400 space-y-2">
             <LogOut className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
             <p className="font-bold text-slate-600 dark:text-slate-300">{t('hrPages.clearance.empty')}</p>
@@ -238,7 +259,7 @@ export default function ClearanceList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {listToDisplay.map((c) => {
+                {clearancesPag.paginatedItems.map((c) => {
                   const empName = c.employee
                     ? [c.employee.name?.first, c.employee.name?.last].filter(Boolean).join(' ')
                     : 'Employee';
@@ -313,6 +334,17 @@ export default function ClearanceList() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={clearancesPag.totalItems}
+              page={clearancesPag.page}
+              rowsPerPage={clearancesPag.rowsPerPage}
+              onPageChange={clearancesPag.setPage}
+              onRowsPerPageChange={clearancesPag.setRowsPerPage}
+            />
           </div>
         )}
       </div>

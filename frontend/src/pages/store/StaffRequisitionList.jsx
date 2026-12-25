@@ -22,6 +22,9 @@ import storeRequestService from '../../services/storeRequestService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, STORE_ADMIN_ROLES } from '../../utils/rbac';
 
@@ -107,6 +110,28 @@ export default function StaffRequisitionList() {
   useEffect(() => {
     fetchData();
   }, [statusFilter, typeFilter]);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedRequests,
+    totalItems: totalRequests
+  } = useSearchPagination(requests, {
+    searchExtractor: (r) =>
+      [
+        r.requestCode,
+        r.requestedBy?.email,
+        r.purpose,
+        r.requestType,
+        r.approvalStatus,
+        r.issuedStatus,
+        ...(r.items || []).map((it) => it.stockItemId?.name || it.itemName || '')
+      ].join(' ')
+  });
 
   const handleApprove = async (id) => {
     try {
@@ -286,6 +311,12 @@ export default function StaffRequisitionList() {
 
       {/* Filters */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-wrap items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በኮድ፣ ጠያቂ፣ ዓላማ ወይም እቃ ፈልግ...' : 'Search by code, requester, purpose, or item...'}
+          className="w-full sm:min-w-[220px]"
+        />
         <div className="w-full sm:w-48">
           <select
             value={statusFilter}
@@ -318,7 +349,7 @@ export default function StaffRequisitionList() {
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የሰራተኞች መጠየቂያዎች በመጫን ላይ...' : 'Loading requisitions...'}
           </div>
-        ) : requests.length === 0 ? (
+        ) : totalRequests === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የዕቃ መጠየቂያ አልተገኘም። ለመጠየቅ "አዲስ መጠየቂያ አቅርብ" የሚለውን ይጫኑ።'
@@ -339,7 +370,7 @@ export default function StaffRequisitionList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {requests.map((r) => {
+                {paginatedRequests.map((r) => {
                   const isPending = r.approvalStatus === 'pending';
                   const isApproved = r.approvalStatus === 'approved';
                   const isIssued = r.issuedStatus === 'fully_issued';
@@ -481,6 +512,15 @@ export default function StaffRequisitionList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalRequests}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

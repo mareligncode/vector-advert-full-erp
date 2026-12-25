@@ -14,6 +14,9 @@ import {
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -67,6 +70,27 @@ export default function ProcurementAssignmentList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedAssignments,
+    totalItems: totalAssignments
+  } = useSearchPagination(assignments, {
+    searchExtractor: (asn) =>
+      [
+        asn.assignmentCode,
+        asn.purchaseRequestId?.requestCode,
+        asn.purchaseRequestId?.purpose,
+        asn.assignedTo?.email,
+        asn.priority,
+        asn.status
+      ].join(' ')
+  });
 
   const handleUpdateStatus = async (id, status) => {
     try {
@@ -152,13 +176,22 @@ export default function ProcurementAssignmentList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በምደባ ኮድ፣ PR ወይም ገዢ ፈልግ...' : 'Search by assignment code, PR, buyer, priority, or status...'}
+        />
+      </div>
+
       {/* Assignments Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'ምደባዎች በመጫን ላይ...' : 'Loading assignments...'}
           </div>
-        ) : assignments.length === 0 ? (
+        ) : totalAssignments === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም ንቁ የግዥ ምደባ የለም። የፀደቁ ጥያቄዎችን ለመመደብ "የግዥ ጥያቄ ለገዢ መድብ" የሚለውን ይጫኑ።'
@@ -179,7 +212,7 @@ export default function ProcurementAssignmentList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {assignments.map((asn) => (
+                {paginatedAssignments.map((asn) => (
                   <tr key={asn._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">{asn.assignmentCode}</td>
 
@@ -248,6 +281,15 @@ export default function ProcurementAssignmentList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalAssignments}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

@@ -27,6 +27,10 @@ import inventoryService, {
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { Paperclip } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { ROLES, hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, STORE_MARKETING_ROLES } from '../../utils/rbac';
@@ -46,7 +50,6 @@ export default function StockItemList({ stockScope = 'general' }) {
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('');
   const [warehouses, setWarehouses] = useState([]);
   const [viewItem, setViewItem] = useState(null);
@@ -102,9 +105,8 @@ export default function StockItemList({ stockScope = 'general' }) {
   const fetchItems = async () => {
     try {
       setLoading(true);
-      const params = { stockScope };
+      const params = { stockScope, limit: 1000 };
       if (selectedCategory) params.category = selectedCategory;
-      if (searchTerm) params.search = searchTerm;
       const [res, whRes, supRes] = await Promise.allSettled([
         inventoryService.getStockItems(params),
         inventoryService.getWarehouses(),
@@ -121,6 +123,20 @@ export default function StockItemList({ stockScope = 'general' }) {
     }
   };
 
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems,
+    totalItems
+  } = useSearchPagination(items, {
+    searchExtractor: (it) =>
+      [it.code, it.name, it.description, it.category, it.unit, it.baseUnit, it.stockStatus].join(' ')
+  });
+
   useEffect(() => {
     setSelectedCategory('');
     setSearchTerm('');
@@ -129,11 +145,6 @@ export default function StockItemList({ stockScope = 'general' }) {
   useEffect(() => {
     fetchItems();
   }, [selectedCategory, stockScope]);
-
-  const handleSearchSubmit = (e) => {
-    e.preventDefault();
-    fetchItems();
-  };
 
   const openCreateModal = () => {
     setEditingItem(null);
@@ -332,31 +343,24 @@ export default function StockItemList({ stockScope = 'general' }) {
 
       {/* Search & Category Filter Controls */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex flex-col sm:flex-row items-center gap-3">
-        <form onSubmit={handleSearchSubmit} className="flex-1 w-full relative">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            placeholder={isAmharic ? 'በእቃ ስም፣ ኮድ ወይም ባርኮድ ፈልግ...' : 'Search by item name, SKU code or barcode...'}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#00ced1]"
-          />
-        </form>
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በእቃ ስም፣ ኮድ ወይም ባርኮድ ፈልግ...' : 'Search by item name, SKU code or barcode...'}
+          className="w-full"
+        />
 
-        <div className="w-full sm:w-64 relative">
-          <Filter className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          <select
+        <div className="w-full sm:w-64">
+          <SearchableSelect
             value={selectedCategory}
-            onChange={(e) => setSelectedCategory(e.target.value)}
-            className="w-full pl-10 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1] cursor-pointer appearance-none"
-          >
-            <option value="">{isAmharic ? 'ሁሉም ምድቦች (All Categories)' : 'All Categories'}</option>
-            {activeCategories.map((cat) => (
-              <option key={cat.value} value={cat.value}>
-                {cat.label}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setSelectedCategory(val)}
+            placeholder={isAmharic ? 'ሁሉም ምድቦች (All Categories)' : 'All Categories'}
+            searchPlaceholder={isAmharic ? 'ምድብ ፈልግ...' : 'Search categories...'}
+            options={[
+              { value: '', label: isAmharic ? 'ሁሉም ምድቦች (All Categories)' : 'All Categories' },
+              ...activeCategories.map((cat) => ({ value: cat.value, label: cat.label }))
+            ]}
+          />
         </div>
       </div>
 
@@ -366,7 +370,7 @@ export default function StockItemList({ stockScope = 'general' }) {
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የዕቃዎች ዝርዝር በመጫን ላይ...' : 'Loading master stock items...'}
           </div>
-        ) : items.length === 0 ? (
+        ) : totalItems === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ከፍለጋዎ ጋር የሚዛመድ ዕቃ አልተገኘም። አዲስ ለመመዝገብ "አዲስ እቃ ጨምር" የሚለውን ይጫኑ።'
@@ -389,7 +393,7 @@ export default function StockItemList({ stockScope = 'general' }) {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {items.map((item) => {
+                {paginatedItems.map((item) => {
                   const qtyOnHand = Number(item.totalQuantityOnHand ?? item.initialQuantity ?? 0);
                   const totalVal = Number(item.totalValuation ?? (qtyOnHand * Number(item.unitCost || 0)));
                   const regDate = item.createdAt ? new Date(item.createdAt).toLocaleDateString() : '—';
@@ -501,6 +505,15 @@ export default function StockItemList({ stockScope = 'general' }) {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalItems}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

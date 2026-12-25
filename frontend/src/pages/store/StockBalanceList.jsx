@@ -19,6 +19,9 @@ import inventoryService from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import TablePagination from '../../components/common/TablePagination';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import useSearchPagination from '../../hooks/useSearchPagination';
 
 export default function StockBalanceList() {
   const { i18n } = useTranslation();
@@ -66,6 +69,15 @@ export default function StockBalanceList() {
     const itemCode = b.stockItemId?.code?.toLowerCase() || '';
     return itemName.includes(term) || itemCode.includes(term);
   });
+
+  const {
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedBalances,
+    totalItems: totalBalances
+  } = useSearchPagination(filteredBalances);
 
   const totalValuation = filteredBalances.reduce(
     (sum, b) =>
@@ -151,25 +163,32 @@ export default function StockBalanceList() {
             type="text"
             placeholder={isAmharic ? 'በእቃ ስም ወይም ኮድ ፈልግ...' : 'Search by item name or code...'}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#00ced1]"
           />
         </div>
 
-        <div className="w-full sm:w-64 relative">
-          <Warehouse className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
-          <select
+        <div className="w-full sm:w-64">
+          <SearchableSelect
             value={selectedWarehouse}
-            onChange={(e) => setSelectedWarehouse(e.target.value)}
-            className="w-full pl-10 pr-8 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1] cursor-pointer appearance-none"
-          >
-            <option value="">{isAmharic ? 'ሁሉም መጋዘኖች (All Warehouses)' : 'All Warehouses'}</option>
-            {warehouses.map((w) => (
-              <option key={w._id} value={w._id}>
-                {w.name} ({w.code})
-              </option>
-            ))}
-          </select>
+            onChange={(val) => {
+              setSelectedWarehouse(val);
+              setPage(1);
+            }}
+            placeholder={isAmharic ? 'ሁሉም መጋዘኖች (All Warehouses)' : 'All Warehouses'}
+            searchPlaceholder={isAmharic ? 'መጋዘን ፈልግ...' : 'Search warehouses...'}
+            options={[
+              { value: '', label: isAmharic ? 'ሁሉም መጋዘኖች (All Warehouses)' : 'All Warehouses' },
+              ...warehouses.map((w) => ({
+                value: w._id,
+                label: `${w.name} (${w.code})`,
+                searchText: `${w.name} ${w.code}`
+              }))
+            ]}
+          />
         </div>
       </div>
 
@@ -199,7 +218,7 @@ export default function StockBalanceList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {filteredBalances.map((b) => {
+                {paginatedBalances.map((b) => {
                   const item = b.stockItemId || {};
                   const isDepleted = (b.availableQuantity || 0) <= 0;
                   const isLow = !isDepleted && (b.availableQuantity || 0) <= (item.reorderLevelQuantity || item.minReorderLevel || 5);
@@ -307,6 +326,15 @@ export default function StockBalanceList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalBalances}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

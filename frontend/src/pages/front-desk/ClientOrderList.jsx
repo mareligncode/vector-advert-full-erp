@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import {
   ClipboardList,
   Plus,
@@ -446,6 +448,8 @@ export default function ClientOrderList() {
     return true;
   });
 
+  const orderPag = useSearchPagination(filteredOrders);
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
@@ -523,7 +527,7 @@ export default function ClientOrderList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filteredOrders.map((o) => {
+              {orderPag.paginatedItems.map((o) => {
                 const grandTotal = o.commercial?.grandTotal || 0;
                 const depositReq = o.commercial?.advanceDepositAmountRequired || 0;
                 const depositPaid = o.commercial?.advanceDepositAmountPaid || 0;
@@ -614,6 +618,17 @@ export default function ClientOrderList() {
               })}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={orderPag.totalItems}
+              page={orderPag.page}
+              rowsPerPage={orderPag.rowsPerPage}
+              onPageChange={orderPag.setPage}
+              onRowsPerPageChange={orderPag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

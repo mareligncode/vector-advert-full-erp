@@ -324,6 +324,18 @@ export const getStoreIssueVouchers = async (req, res) => {
     const { warehouseId, staffRequestId, page = 1, limit = 50 } = req.query;
     const query = {};
 
+    const privilegedRoles = [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES];
+    const isPrivileged = req.user?.roles?.some((r) => privilegedRoles.includes(r));
+
+    if (!isPrivileged) {
+      const myEmployee = await Employee.findOne({ user: req.user._id }).select('_id').lean();
+      const myRequestIds = await StaffRequest.find({ requestedBy: req.user._id }).distinct('_id');
+      const ownershipClauses = [{ receivedBy: req.user._id }];
+      if (myEmployee?._id) ownershipClauses.push({ receivedByEmployeeId: myEmployee._id });
+      if (myRequestIds.length > 0) ownershipClauses.push({ staffRequestId: { $in: myRequestIds } });
+      query.$or = ownershipClauses;
+    }
+
     if (warehouseId) query.warehouseId = warehouseId;
     if (staffRequestId) query.staffRequestId = staffRequestId;
 
@@ -543,7 +555,18 @@ export const createStoreIssueVoucher = async (req, res) => {
 
 export const getStaffReturns = async (req, res) => {
   try {
-    const returns = await StaffReturn.find()
+    const query = {};
+    const privilegedRoles = [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES];
+    const isPrivileged = req.user?.roles?.some((r) => privilegedRoles.includes(r));
+
+    if (!isPrivileged) {
+      const myEmployee = await Employee.findOne({ user: req.user._id }).select('_id').lean();
+      const ownershipClauses = [{ returnedBy: req.user._id }];
+      if (myEmployee?._id) ownershipClauses.push({ returnedByEmployeeId: myEmployee._id });
+      query.$or = ownershipClauses;
+    }
+
+    const returns = await StaffReturn.find(query)
       .populate('sivId', 'sivCode')
       .populate('staffRequestId', 'requestCode')
       .populate('returnedBy', 'email')
@@ -573,10 +596,23 @@ export const createStaffReturn = async (req, res) => {
       items = []
     } = req.body;
 
+    const privilegedRoles = [ROLES.STOREKEEPER, ...MANAGEMENT_ROLES];
+    const isPrivileged = req.user?.roles?.some((r) => privilegedRoles.includes(r));
+    const myEmployee = !isPrivileged
+      ? await Employee.findOne({ user: req.user._id }).lean()
+      : null;
+
     if (!Array.isArray(items) || items.length === 0) {
       return res.status(400).json({
         success: false,
         message: 'At least one item is required for staff return'
+      });
+    }
+
+    if (!isPrivileged && !sivId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select an issued SIV from your previous Staff Request to return or report wastage'
       });
     }
 
@@ -586,6 +622,21 @@ export const createStaffReturn = async (req, res) => {
       if (!sivDoc) {
         return res.status(404).json({ success: false, message: 'Referenced SIV not found' });
       }
+      if (!isPrivileged) {
+        const linkedReq = sivDoc.staffRequestId
+          ? await StaffRequest.findById(sivDoc.staffRequestId).select('requestedBy').lean()
+          : null;
+        const ownsSiv =
+          String(sivDoc.receivedBy || '') === String(req.user._id) ||
+          (myEmployee?._id && String(sivDoc.receivedByEmployeeId || '') === String(myEmployee._id)) ||
+          String(linkedReq?.requestedBy || '') === String(req.user._id);
+        if (!ownsSiv) {
+          return res.status(403).json({
+            success: false,
+            message: 'You can only return or report wastage for items issued to you'
+          });
+        }
+      }
     }
 
     const targetWarehouseId = warehouseId || sivDoc?.warehouseId;
@@ -593,8 +644,8 @@ export const createStaffReturn = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Receiving warehouse is required' });
     }
 
-    let returnerEmployee = null;
-    if (returnedByEmployeeId) {
+    let returnerEmployee = myEmployee;
+    if (isPrivileged && returnedByEmployeeId) {
       returnerEmployee = await Employee.findById(returnedByEmployeeId).lean();
       if (!returnerEmployee) {
         return res.status(404).json({ success: false, message: 'Returning employee not found' });
@@ -661,9 +712,11 @@ export const createStaffReturn = async (req, res) => {
       warehouseId: targetWarehouseId,
       sivId: sivDoc?._id || null,
       staffRequestId: staffRequestId || sivDoc?.staffRequestId || null,
-      returnedBy: returnedBy || returnerEmployee?.user || sivDoc?.receivedBy || req.user._id,
+      returnedBy: isPrivileged
+        ? returnedBy || returnerEmployee?.user || sivDoc?.receivedBy || req.user._id
+        : req.user._id,
       returnedByEmployeeId: returnerEmployee?._id || null,
-      returnedByName: returnedByName || empFullName || '',
+      returnedByName: (isPrivileged ? returnedByName : '') || empFullName || req.user?.email || '',
       receivedBy: req.user._id,
       reason,
       notes,

@@ -21,6 +21,10 @@ import procurementService from '../../services/procurementService';
 import inventoryService, { STOCK_CATEGORIES, UNIT_TYPES } from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -111,6 +115,28 @@ export default function PurchaseRequestList() {
   useEffect(() => {
     fetchPRs();
   }, [statusFilter]);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedRequests,
+    totalItems: totalRequests
+  } = useSearchPagination(requests, {
+    searchExtractor: (pr) =>
+      [
+        pr.requestCode,
+        pr.purpose,
+        pr.requestType,
+        pr.approvalStatus,
+        pr.procurementStatus,
+        pr.requestedBy?.email,
+        ...(pr.items || []).map((it) => it.itemName || it.stockItemId?.name || '')
+      ].join(' ')
+  });
 
   const handleApprove = async (id) => {
     try {
@@ -307,41 +333,49 @@ export default function PurchaseRequestList() {
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setStatusFilter('')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === ''
-              ? 'bg-[#00ced1] text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-          }`}
-        >
-          {isAmharic ? 'ሁሉም PRዎች' : 'All PRs'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatusFilter('pending')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === 'pending'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
-          }`}
-        >
-          {isAmharic ? 'የአመራር ይሁንታ የሚጠብቅ' : 'Pending Executive Approval'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatusFilter('approved')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === 'approved'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
-          }`}
-        >
-          {isAmharic ? 'የፀደቁና በግዥ ሂደት ላይ' : 'Approved & Sourcing'}
-        </button>
+      {/* Filters & Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { setStatusFilter(''); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === ''
+                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+            }`}
+          >
+            {isAmharic ? 'ሁሉም PRዎች' : 'All PRs'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStatusFilter('pending'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === 'pending'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
+            }`}
+          >
+            {isAmharic ? 'የአመራር ይሁንታ የሚጠብቅ' : 'Pending Executive Approval'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStatusFilter('approved'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === 'approved'
+                ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
+            }`}
+          >
+            {isAmharic ? 'የፀደቁና በግዥ ሂደት ላይ' : 'Approved & Sourcing'}
+          </button>
+        </div>
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በPR ኮድ፣ ዓላማ ወይም እቃ ፈልግ...' : 'Search by PR code, purpose, requester, or item...'}
+          className="w-full sm:max-w-xs"
+        />
       </div>
 
       {/* PR Table */}
@@ -350,7 +384,7 @@ export default function PurchaseRequestList() {
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የግዥ ጥያቄዎች በመጫን ላይ...' : 'Loading purchase requests...'}
           </div>
-        ) : requests.length === 0 ? (
+        ) : totalRequests === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የግዥ ጥያቄ አልተገኘም። ለመጀመር "አዲስ የግዥ ጥያቄ" የሚለውን ይጫኑ።'
@@ -372,7 +406,7 @@ export default function PurchaseRequestList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {requests.map((pr) => {
+                {paginatedRequests.map((pr) => {
                   const isPending = pr.approvalStatus === 'pending';
                   const isApproved = pr.approvalStatus === 'approved';
 
@@ -480,6 +514,15 @@ export default function PurchaseRequestList() {
             </table>
           </div>
         )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalRequests}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
+        )}
       </div>
 
       {/* Modal: Create PR */}
@@ -580,19 +623,19 @@ export default function PurchaseRequestList() {
 
                     {!row.isNewItem ? (
                       <div>
-                        <select
+                        <SearchableSelect
                           required={!row.isNewItem}
                           value={row.stockItemId}
-                          onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
-                          className="w-full p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="">Select Existing Stock Item...</option>
-                          {stockItems.map((it) => (
-                            <option key={it._id} value={it._id}>
-                              {it.name} ({it.code}) — {Number(it.totalQuantityOnHand ?? it.initialQuantity ?? 0).toLocaleString()} {it.unit}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => handleItemChange(idx, 'stockItemId', val)}
+                          placeholder="Select Existing Stock Item..."
+                          searchPlaceholder="Search item by name or code..."
+                          options={stockItems.map((it) => ({
+                            value: it._id,
+                            label: `${it.name} (${it.code})`,
+                            sublabel: `${Number(it.totalQuantityOnHand ?? it.initialQuantity ?? 0).toLocaleString()} ${it.unit} in stock`,
+                            searchText: `${it.name} ${it.code} ${it.category || ''}`
+                          }))}
+                        />
                       </div>
                     ) : (
                       <div className="grid grid-cols-2 gap-3">

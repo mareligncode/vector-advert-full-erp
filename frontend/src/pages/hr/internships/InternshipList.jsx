@@ -22,6 +22,8 @@ import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import RegisterInternModal from '../../../components/hr/internships/RegisterInternModal';
 import EditInternModal from '../../../components/hr/internships/EditInternModal';
 import InternDetailModal from '../../../components/hr/internships/InternDetailModal';
+import TablePagination from '../../../components/common/TablePagination';
+import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
 import { canCreateEmployee, canDeleteEmployee, DEPARTMENTS } from '../../../utils/rbac';
 
@@ -112,6 +114,8 @@ export default function InternshipList() {
     }
     return true;
   });
+
+  const internsPag = useSearchPagination(filteredInterns);
 
   // Metrics
   const totalCount = internships.length;
@@ -289,7 +293,7 @@ export default function InternshipList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                {filteredInterns.map((intern) => {
+                {internsPag.paginatedItems.map((intern) => {
                   const fullName =
                     intern.fullName ||
                     [intern.name?.first, intern.name?.middle, intern.name?.last]
@@ -433,6 +437,17 @@ export default function InternshipList() {
                 })}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={internsPag.totalItems}
+              page={internsPag.page}
+              rowsPerPage={internsPag.rowsPerPage}
+              onPageChange={internsPag.setPage}
+              onRowsPerPageChange={internsPag.setRowsPerPage}
+            />
           </div>
         )}
       </div>

@@ -18,6 +18,10 @@ import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -101,6 +105,28 @@ export default function VendorComparisonList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedComparisons,
+    totalItems: totalComparisons
+  } = useSearchPagination(comparisons, {
+    searchExtractor: (vpc) =>
+      [
+        vpc.comparisonCode,
+        vpc.purchaseRequestId?.requestCode,
+        vpc.purchaseRequestId?.purpose,
+        vpc.selectedSupplierId?.name,
+        vpc.approvalStatus,
+        vpc.selectionReason,
+        ...(vpc.quotes || []).map((q) => q.supplierId?.name || '')
+      ].join(' ')
+  });
 
   const openApproveModal = (vpc) => {
     const quotes = vpc.quotes || [];
@@ -269,20 +295,29 @@ export default function VendorComparisonList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በኮድ፣ PR ወይም አቅራቢ ፈልግ...' : 'Search by comparison code, PR, supplier, or status...'}
+        />
+      </div>
+
       {/* Comparisons Grid / List */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {loading ? (
           <div className="col-span-2 py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የዋጋ ማወዳደሪያ ሰነዶች በመጫን ላይ...' : 'Loading quotation comparison sheets...'}
           </div>
-        ) : comparisons.length === 0 ? (
+        ) : totalComparisons === 0 ? (
           <div className="col-span-2 py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የዋጋ ማወዳደሪያ አልተመዘገበም። ለመጀመር "አዲስ የዋጋ ማወዳደሪያ" የሚለውን ይጫኑ።'
               : 'No quotation comparison sheets recorded. Click "New Quotation Comparison" to create a 3-way evaluation.'}
           </div>
         ) : (
-          comparisons.map((vpc) => {
+          paginatedComparisons.map((vpc) => {
             const isApproved = vpc.approvalStatus === 'approved';
 
             return (
@@ -392,6 +427,16 @@ export default function VendorComparisonList() {
         )}
       </div>
 
+      {!loading && (
+        <TablePagination
+          totalItems={totalComparisons}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setPage}
+          onRowsPerPageChange={setRowsPerPage}
+        />
+      )}
+
       {/* Modal: New Comparison */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
@@ -462,19 +507,18 @@ export default function VendorComparisonList() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] text-slate-500 mb-0.5">Supplier</label>
-                        <select
+                        <SearchableSelect
                           required
                           value={q.supplierId}
-                          onChange={(e) => handleQuoteChange(idx, 'supplierId', e.target.value)}
-                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="">Select Supplier...</option>
-                          {suppliers.map((s) => (
-                            <option key={s._id} value={s._id}>
-                              {s.name} ({s.code})
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => handleQuoteChange(idx, 'supplierId', val)}
+                          placeholder="Select Supplier..."
+                          searchPlaceholder="Search supplier by name or code..."
+                          options={suppliers.map((s) => ({
+                            value: s._id,
+                            label: `${s.name} (${s.code})`,
+                            searchText: `${s.name} ${s.code} ${s.phone || ''}`
+                          }))}
+                        />
                       </div>
 
                       <div>

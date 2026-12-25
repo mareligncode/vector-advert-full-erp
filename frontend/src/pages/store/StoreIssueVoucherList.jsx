@@ -22,6 +22,10 @@ import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
@@ -114,6 +118,30 @@ export default function StoreIssueVoucherList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedVouchers,
+    totalItems: totalVouchers
+  } = useSearchPagination(vouchers, {
+    searchExtractor: (siv) =>
+      [
+        siv.voucherCode,
+        siv.sivCode,
+        siv.issuedToName,
+        formatEmployeeName(siv.receivedByEmployeeId),
+        siv.receivedBy?.email,
+        siv.department,
+        siv.purpose,
+        siv.warehouseId?.name,
+        ...(siv.items || []).map((it) => it.stockItemId?.name || it.itemName || '')
+      ].join(' ')
+  });
 
   const handleSelectApprovedRequest = (reqId) => {
     if (!reqId) {
@@ -287,13 +315,22 @@ export default function StoreIssueVoucherList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በSIV ኮድ፣ ተቀባይ፣ መጋዘን ወይም እቃ ፈልግ...' : 'Search by SIV code, recipient, warehouse, or item...'}
+        />
+      </div>
+
       {/* Vouchers Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የዕቃ ወጪ ሰነዶች በመጫን ላይ...' : 'Loading SIV vouchers...'}
           </div>
-        ) : vouchers.length === 0 ? (
+        ) : totalVouchers === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የዕቃ ወጪ ሰነድ (SIV) አልተገኘም። አዲስ ለማውጣት "አዲስ SIV አውጣ" የሚለውን ይጫኑ።'
@@ -313,7 +350,7 @@ export default function StoreIssueVoucherList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {vouchers.map((siv) => (
+                {paginatedVouchers.map((siv) => (
                   <tr key={siv._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
                       {siv.voucherCode || siv.sivCode}
@@ -396,6 +433,15 @@ export default function StoreIssueVoucherList() {
             </table>
           </div>
         )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalVouchers}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
+        )}
       </div>
 
       {/* Modal: Create SIV */}
@@ -423,18 +469,21 @@ export default function StoreIssueVoucherList() {
                   <label className="block font-bold text-[#00ced1] mb-1">
                     {isAmharic ? 'ከፀደቀ የሰራተኛ መጠየቂያ ሙላ (አማራጭ)' : 'Prefill From Approved Staff Requisition (Optional)'}
                   </label>
-                  <select
+                  <SearchableSelect
                     value={formData.staffRequestId}
-                    onChange={(e) => handleSelectApprovedRequest(e.target.value)}
-                    className="w-full p-2 rounded-lg bg-white dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">{isAmharic ? 'ቀጥታ ወጪ (ያለ መጠየቂያ)' : 'Direct Issue (No linked requisition)'}</option>
-                    {approvedRequests.map((r) => (
-                      <option key={r._id} value={r._id}>
-                        {r.requestCode} - {r.purpose} ({r.items?.length || 0} {isAmharic ? 'ዕቃዎች' : 'items'})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleSelectApprovedRequest(val)}
+                    placeholder={isAmharic ? 'ቀጥታ ወጪ (ያለ መጠየቂያ)' : 'Direct Issue (No linked requisition)'}
+                    searchPlaceholder={isAmharic ? 'መጠየቂያ ፈልግ...' : 'Search approved requisition...'}
+                    options={[
+                      { value: '', label: isAmharic ? 'ቀጥታ ወጪ (ያለ መጠየቂያ)' : 'Direct Issue (No linked requisition)' },
+                      ...approvedRequests.map((r) => ({
+                        value: r._id,
+                        label: `${r.requestCode} - ${r.purpose}`,
+                        sublabel: `${r.items?.length || 0} ${isAmharic ? 'ዕቃዎች' : 'items'}`,
+                        searchText: `${r.requestCode} ${r.purpose || ''}`
+                      }))
+                    ]}
+                  />
                 </div>
               )}
 
@@ -443,47 +492,45 @@ export default function StoreIssueVoucherList() {
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {isAmharic ? 'ወጪ የሚያደርግ መጋዘን *' : 'Issuing Warehouse *'}
                   </label>
-                  <select
+                  <SearchableSelect
                     required
                     value={formData.warehouseId}
-                    onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    {warehouses.map((w) => (
-                      <option key={w._id} value={w._id}>
-                        {w.name} ({w.code})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, warehouseId: val })}
+                    placeholder={isAmharic ? 'መጋዘን ይምረጡ...' : 'Select Warehouse...'}
+                    searchPlaceholder={isAmharic ? 'መጋዘን ፈልግ...' : 'Search warehouse...'}
+                    options={warehouses.map((w) => ({
+                      value: w._id,
+                      label: `${w.name} (${w.code})`,
+                      searchText: `${w.name} ${w.code}`
+                    }))}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     {isAmharic ? 'የተቀባይ ሰራተኛ *' : 'Issued To / Recipient (Employee) *'}
                   </label>
-                  <select
+                  <SearchableSelect
                     required
                     value={formData.receivedByEmployeeId}
-                    onChange={(e) => {
-                      const emp = employees.find((item) => item._id === e.target.value);
+                    onChange={(val) => {
+                      const emp = employees.find((item) => item._id === val);
                       setFormData({
                         ...formData,
-                        receivedByEmployeeId: e.target.value,
+                        receivedByEmployeeId: val,
                         issuedToName: formatEmployeeName(emp),
                         department: emp?.department || formData.department
                       });
                     }}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">{isAmharic ? 'ሰራተኛ ይምረጡ...' : 'Select Employee...'}</option>
-                    {employees.map((emp) => (
-                      <option key={emp._id} value={emp._id}>
-                        {formatEmployeeName(emp)}
-                        {emp.employeeNumber ? ` (${emp.employeeNumber})` : ''}
-                        {emp.jobTitle ? ` — ${emp.jobTitle}` : ''}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder={isAmharic ? 'ሰራተኛ ይምረጡ...' : 'Select Employee...'}
+                    searchPlaceholder={isAmharic ? 'በስም፣ ቁጥር ወይም ስራ መደብ ፈልግ...' : 'Search employee by name, ID, or title...'}
+                    options={employees.map((emp) => ({
+                      value: emp._id,
+                      label: `${formatEmployeeName(emp)}${emp.employeeNumber ? ` (${emp.employeeNumber})` : ''}`,
+                      sublabel: emp.jobTitle || emp.department || '',
+                      searchText: `${formatEmployeeName(emp)} ${emp.employeeNumber || ''} ${emp.jobTitle || ''} ${emp.department || ''}`
+                    }))}
+                  />
                 </div>
               </div>
 
@@ -522,18 +569,18 @@ export default function StoreIssueVoucherList() {
                   >
                     <div className="flex items-center gap-3">
                       <div className="flex-1">
-                        <select
+                        <SearchableSelect
                           value={row.stockItemId}
-                          onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
-                          className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                        >
-                          <option value="">{isAmharic ? 'ወጪ የሚሆን ዕቃ ይምረጡ...' : 'Select Stock Item to Issue...'}</option>
-                          {stockItems.map((it) => (
-                            <option key={it._id} value={it._id}>
-                              {it.name} ({it.code}) - {it.unit}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={(val) => handleItemRowChange(idx, 'stockItemId', val)}
+                          placeholder={isAmharic ? 'ወጪ የሚሆን ዕቃ ይምረጡ...' : 'Select Stock Item to Issue...'}
+                          searchPlaceholder={isAmharic ? 'ዕቃ በስም ወይም ኮድ ፈልግ...' : 'Search item by name or code...'}
+                          options={stockItems.map((it) => ({
+                            value: it._id,
+                            label: `${it.name} (${it.code})`,
+                            sublabel: `${it.unit} • ${Number(it.totalQuantityOnHand ?? it.initialQuantity ?? 0).toLocaleString()} in stock`,
+                            searchText: `${it.name} ${it.code} ${it.category || ''}`
+                          }))}
+                        />
                       </div>
 
                       <div className="w-28">

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { CreditCard, RefreshCw, Eye, X, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { customerCreditService } from '../../services/billingCreditService';
 import { clientService } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
@@ -71,6 +73,8 @@ export default function CreditList() {
     const name = (item.clientName || item.client?.displayName || '').toLowerCase();
     return !q || name.includes(q);
   });
+
+  const agingPag = useSearchPagination(filtered);
 
   const filteredBalances = clients.filter((c) => {
     const q = search.toLowerCase();
@@ -212,7 +216,7 @@ export default function CreditList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filtered.map((row, idx) => {
+              {agingPag.paginatedItems.map((row, idx) => {
                 const cId = row.clientId || row.client?._id || row._id;
                 const cName = row.clientName || row.client?.displayName || 'Client';
                 return (
@@ -240,6 +244,17 @@ export default function CreditList() {
               })}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={agingPag.totalItems}
+              page={agingPag.page}
+              rowsPerPage={agingPag.rowsPerPage}
+              onPageChange={agingPag.setPage}
+              onRowsPerPageChange={agingPag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

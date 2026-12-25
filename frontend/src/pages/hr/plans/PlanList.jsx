@@ -21,6 +21,9 @@ import {
 import { planService, employeeService, evidenceService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
+import SearchInput from '../../../components/common/SearchInput';
+import TablePagination from '../../../components/common/TablePagination';
+import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
 import {
   MANAGEMENT_ROLES,
@@ -175,6 +178,11 @@ export default function PlanList({ defaultDepartment = '', lockDepartment = fals
   useEffect(() => {
     fetchPlans();
   }, [departmentFilter, defaultDepartment, lockDepartment]);
+
+  const plansPag = useSearchPagination(plans, {
+    searchExtractor: (p) =>
+      [p.name, p.periodLabel, p.department, p.type, p.keyGoal, p.description, p.status].join(' ')
+  });
 
   const toggleTeamMember = (id) => {
     setSelectedTeamIds((prev) =>
@@ -427,17 +435,22 @@ export default function PlanList({ defaultDepartment = '', lockDepartment = fals
       </div>
 
       {/* Plans Grid */}
-      <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs p-6">
+      <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs p-6 space-y-4">
+        <SearchInput
+          value={plansPag.searchTerm}
+          onChange={plansPag.setSearchTerm}
+          placeholder={isAmharic ? 'በእቅድ ስም፣ ዲፓርትመንት ወይም ጊዜ ፈልግ...' : 'Search plans by name, period, department, or status...'}
+        />
         {loading ? (
           <div className="py-12 text-center text-xs text-slate-400">{t('hrPages.plans.loading')}</div>
-        ) : plans.length === 0 ? (
+        ) : plansPag.totalItems === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400 space-y-2">
             <FileSpreadsheet className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
             <p className="font-bold text-slate-600 dark:text-slate-300">{t('hrPages.plans.empty')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {plans.map((p) => {
+            {plansPag.paginatedItems.map((p) => {
               const completedTasks = (p.tasks || []).filter((tk) => tk.status === 'completed').length;
               const totalTasks = (p.tasks || []).length;
               return (
@@ -530,6 +543,15 @@ export default function PlanList({ defaultDepartment = '', lockDepartment = fals
               );
             })}
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={plansPag.totalItems}
+            page={plansPag.page}
+            rowsPerPage={plansPag.rowsPerPage}
+            onPageChange={plansPag.setPage}
+            onRowsPerPageChange={plansPag.setRowsPerPage}
+          />
         )}
       </div>
 

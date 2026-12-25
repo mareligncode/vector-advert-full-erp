@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Banknote, Plus, CheckCircle2, X, Search, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { paymentCollectionService, invoiceService } from '../../services/billingCreditService';
 import StatusBadge from '../../components/hr/StatusBadge';
 
@@ -116,6 +118,8 @@ export default function PaymentCollectionList() {
     return matchesStatus && matchesSearch;
   });
 
+  const pag = useSearchPagination(filtered);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -190,7 +194,7 @@ export default function PaymentCollectionList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filtered.map((c) => (
+              {pag.paginatedItems.map((c) => (
                 <tr key={c._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                   <td className="py-3.5 px-4 font-black text-[#00ced1]">{c.receiptNumber || c._id?.slice(-6)}</td>
                   <td className="py-3.5 px-4 font-bold">
@@ -226,6 +230,17 @@ export default function PaymentCollectionList() {
               ))}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={pag.totalItems}
+              page={pag.page}
+              rowsPerPage={pag.rowsPerPage}
+              onPageChange={pag.setPage}
+              onRowsPerPageChange={pag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

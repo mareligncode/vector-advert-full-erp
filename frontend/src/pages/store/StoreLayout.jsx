@@ -30,7 +30,7 @@ export const STORE_NAV_ITEMS = [
   { key: 'requests', to: '/store/requests', label: 'Staff Requisitions', amLabel: 'የሰራተኞች መጠየቂያ', icon: ClipboardCheck },
   { key: 'purchaseRequests', to: '/store/purchase-requests', label: 'Purchase Requests (PR)', amLabel: 'የግዥ ጥያቄዎች (PR)', icon: ShoppingCart, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'siv', to: '/store/siv', label: 'Store Issue (SIV)', amLabel: 'የዕቃ ወጪ ቫውቸር', icon: Send, allowedRoles: STORE_ADMIN_ROLES },
-  { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw, allowedRoles: STORE_ADMIN_ROLES },
+  { key: 'returns', to: '/store/returns', label: 'Staff Returns', amLabel: 'የሰራተኞች ተመላሽ', icon: RotateCcw },
   { key: 'grvReceipts', to: '/store/grv-receipts', label: 'Inspect GRVs', amLabel: 'ገቢ እቃ ፍተሻና ማረጋገጫ', icon: PackageCheck, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'movements', to: '/store/movements', label: 'Movement Ledger', amLabel: 'የእንቅስቃሴ መዝገብ', icon: Activity, allowedRoles: STORE_ADMIN_ROLES },
   { key: 'operations', to: '/store/operations', label: 'Stock Operations', amLabel: 'ማስተካከያና ዝውውር', icon: SlidersHorizontal, allowedRoles: STORE_ADMIN_ROLES },

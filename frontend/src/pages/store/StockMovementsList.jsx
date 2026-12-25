@@ -16,6 +16,8 @@ import inventoryService from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 
 const MOVEMENT_TYPE_LABELS = {
   GRV_RECEIPT: { en: 'GRV Receipt', am: 'ገቢ እቃ (GRV)' },
@@ -70,6 +72,15 @@ export default function StockMovementsList() {
     return itemName.includes(term) || itemCode.includes(term) || refCode.includes(term);
   });
 
+  const {
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedMovements,
+    totalItems: totalMovements
+  } = useSearchPagination(filteredMovements);
+
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6">
       {/* Header */}
@@ -107,7 +118,10 @@ export default function StockMovementsList() {
             type="text"
             placeholder={isAmharic ? 'በማጣቀሻ ኮድ ወይም በእቃ ስም ፈልግ...' : 'Search by reference code or item name...'}
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setPage(1);
+            }}
             className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-[#00ced1]"
           />
         </div>
@@ -158,7 +172,7 @@ export default function StockMovementsList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {filteredMovements.map((m) => {
+                {paginatedMovements.map((m) => {
                   const item = m.stockItemId || {};
                   const isPositive =
                     Number(m.quantityIn || 0) > 0 || Number(m.quantityDelta || 0) > 0;
@@ -257,6 +271,15 @@ export default function StockMovementsList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalMovements}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

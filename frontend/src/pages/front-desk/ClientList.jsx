@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import {
   Building2,
   Plus,
@@ -386,6 +388,8 @@ export default function ClientList() {
     return true;
   });
 
+  const clientPag = useSearchPagination(filtered);
+
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* Header */}
@@ -473,7 +477,7 @@ export default function ClientList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filtered.map((c) => {
+              {clientPag.paginatedItems.map((c) => {
                 const cp = c.contactPersons?.[0];
                 return (
                   <tr key={c._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50 transition-colors">
@@ -581,6 +585,17 @@ export default function ClientList() {
               })}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={clientPag.totalItems}
+              page={clientPag.page}
+              rowsPerPage={clientPag.rowsPerPage}
+              onPageChange={clientPag.setPage}
+              onRowsPerPageChange={clientPag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

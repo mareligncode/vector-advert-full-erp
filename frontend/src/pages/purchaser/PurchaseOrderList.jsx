@@ -20,6 +20,9 @@ import supplierCreditService from '../../services/supplierCreditService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -115,6 +118,27 @@ export default function PurchaseOrderList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedOrders,
+    totalItems: totalOrders
+  } = useSearchPagination(orders, {
+    searchExtractor: (po) =>
+      [
+        po.purchaseOrderCode,
+        po.supplierId?.name,
+        po.warehouseId?.name,
+        po.status,
+        po.paymentTerms,
+        ...(po.items || []).map((it) => it.itemName || it.stockItemId?.name || '')
+      ].join(' ')
+  });
 
   const handleAddItemRow = () => {
     setFormData((prev) => ({
@@ -272,13 +296,22 @@ export default function PurchaseOrderList() {
         </div>
       )}
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በPO ኮድ፣ አቅራቢ ወይም መጋዘን ፈልግ...' : 'Search by PO code, supplier, warehouse, or status...'}
+        />
+      </div>
+
       {/* PO Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የግዥ ትዕዛዞች በመጫን ላይ...' : 'Loading purchase orders...'}
           </div>
-        ) : orders.length === 0 ? (
+        ) : totalOrders === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'ምንም የግዥ ትዕዛዝ አልተገኘም። አዲስ ለመፍጠር "አዲስ የግዥ ትዕዛዝ" የሚለውን ይጫኑ።'
@@ -300,7 +333,7 @@ export default function PurchaseOrderList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {orders.map((po) => (
+                {paginatedOrders.map((po) => (
                   <tr key={po._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="py-3.5 pl-1 font-mono font-bold text-[#00ced1]">
                       {po.purchaseOrderCode}
@@ -398,6 +431,15 @@ export default function PurchaseOrderList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalOrders}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

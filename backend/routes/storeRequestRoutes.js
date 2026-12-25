@@ -57,13 +57,9 @@ router.post(
 );
 router.delete('/siv/:id', authorizeRoles(...MANAGEMENT_ROLES), deleteStoreIssueVoucher);
 
-// Staff Returns
+// Staff Returns (Employees can submit returns/wastage for their own issued SIVs)
 router.get('/returns', getStaffReturns);
-router.post(
-  '/returns',
-  authorizeRoles(ROLES.STOREKEEPER, ...MANAGEMENT_ROLES),
-  createStaffReturn
-);
+router.post('/returns', createStaffReturn);
 router.put(
   '/returns/:id/approve',
   authorizeRoles(...MANAGEMENT_ROLES),

@@ -20,6 +20,9 @@ import {
 import { trainingService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
+import SearchInput from '../../../components/common/SearchInput';
+import TablePagination from '../../../components/common/TablePagination';
+import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
 import { MANAGEMENT_ROLES, DEPARTMENTS, hasAnyRole } from '../../../utils/rbac';
 
@@ -85,6 +88,11 @@ export default function TrainingList() {
   useEffect(() => {
     fetchTrainings();
   }, [activeTab]);
+
+  const trainingsPag = useSearchPagination(trainings, {
+    searchExtractor: (tr) =>
+      [tr.title, tr.trainingType, tr.trainerName, tr.provider, tr.location, tr.status, ...(tr.department || [])].join(' ')
+  });
 
   const toggleDepartment = (dept) => {
     setSelectedDepartments((prev) =>
@@ -250,17 +258,22 @@ export default function TrainingList() {
       </div>
 
       {/* Cards Grid */}
-      <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs p-6">
+      <div className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#0e1626] border border-slate-200/90 dark:border-slate-800 shadow-xs p-6 space-y-4">
+        <SearchInput
+          value={trainingsPag.searchTerm}
+          onChange={trainingsPag.setSearchTerm}
+          placeholder={isAmharic ? 'በስልጠና ርዕስ፣ አሰልጣኝ ወይም ቦታ ፈልግ...' : 'Search trainings by title, trainer, provider, or location...'}
+        />
         {loading ? (
           <div className="py-12 text-center text-xs text-slate-400">{t('hrPages.training.loading')}</div>
-        ) : trainings.length === 0 ? (
+        ) : trainingsPag.totalItems === 0 ? (
           <div className="py-12 text-center text-xs text-slate-400 space-y-2">
             <Award className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
             <p className="font-bold text-slate-600 dark:text-slate-300">{t('hrPages.training.empty')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {trainings.map((tr) => (
+            {trainingsPag.paginatedItems.map((tr) => (
               <div
                 key={tr._id}
                 className="p-5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between gap-4"
@@ -342,6 +355,15 @@ export default function TrainingList() {
               </div>
             ))}
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={trainingsPag.totalItems}
+            page={trainingsPag.page}
+            rowsPerPage={trainingsPag.rowsPerPage}
+            onPageChange={trainingsPag.setPage}
+            onRowsPerPageChange={trainingsPag.setRowsPerPage}
+          />
         )}
       </div>
 

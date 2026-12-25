@@ -18,6 +18,9 @@ import {
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -99,6 +102,11 @@ export default function WarehouseList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  const locationsPag = useSearchPagination(locations, {
+    searchExtractor: (loc) =>
+      [loc.name, loc.code, loc.locationType, loc.warehouseId?.name, loc.aisle, loc.rack, loc.shelf, loc.bin].join(' ')
+  });
 
   const handleCreateWarehouse = async (e) => {
     e.preventDefault();
@@ -283,16 +291,24 @@ export default function WarehouseList() {
       </div>
 
       {/* Locations Table */}
-      <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm">
-        <h3 className="text-sm font-bold text-slate-900 dark:text-white mb-3 flex items-center gap-2">
-          <Layers className="w-4 h-4 text-[#00ced1]" />
-          <span>{isAmharic ? 'የመጋዘን መተላለፊያዎች፣ መደርደሪያዎችና ሳጥኖች' : 'Storage Aisles, Shelves & Bins'}</span>
-        </h3>
+      <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Layers className="w-4 h-4 text-[#00ced1]" />
+            <span>{isAmharic ? 'የመጋዘን መተላለፊያዎች፣ መደርደሪያዎችና ሳጥኖች' : 'Storage Aisles, Shelves & Bins'}</span>
+          </h3>
+          <SearchInput
+            value={locationsPag.searchTerm}
+            onChange={locationsPag.setSearchTerm}
+            placeholder={isAmharic ? 'በቦታ ስም፣ ኮድ ወይም መጋዘን ፈልግ...' : 'Search by bin, shelf, rack, code, or warehouse...'}
+            className="w-full sm:max-w-xs"
+          />
+        </div>
         {loading ? (
           <div className="py-8 text-center text-xs text-slate-500">
             {isAmharic ? 'ቦታዎች በመጫን ላይ...' : 'Loading locations...'}
           </div>
-        ) : locations.length === 0 ? (
+        ) : locationsPag.totalItems === 0 ? (
           <div className="py-8 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic
               ? 'እስካሁን የተመዘገበ የመደርደሪያ ቦታ የለም። አዲስ ለመጨመር "Add Shelf / Bin" የሚለውን ይጫኑ።'
@@ -313,7 +329,7 @@ export default function WarehouseList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {locations.map((loc) => (
+                {locationsPag.paginatedItems.map((loc) => (
                   <tr key={loc._id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
                     <td className="py-3 pl-1 font-semibold text-slate-800 dark:text-slate-200">
                       {loc.name || loc.code}
@@ -360,6 +376,15 @@ export default function WarehouseList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={locationsPag.totalItems}
+            page={locationsPag.page}
+            rowsPerPage={locationsPag.rowsPerPage}
+            onPageChange={locationsPag.setPage}
+            onRowsPerPageChange={locationsPag.setRowsPerPage}
+          />
         )}
       </div>
 

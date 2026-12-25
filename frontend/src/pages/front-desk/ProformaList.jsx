@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Plus, ArrowRightCircle, Eye, X, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { invoiceService } from '../../services/billingCreditService';
 import { clientOrderService, clientService } from '../../services/frontDeskService';
 import StatusBadge from '../../components/hr/StatusBadge';
@@ -185,6 +187,8 @@ export default function ProformaList() {
     return matchesStatus && matchesSearch;
   });
 
+  const pag = useSearchPagination(filtered);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -258,7 +262,7 @@ export default function ProformaList() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
-              {filtered.map((p) => (
+              {pag.paginatedItems.map((p) => (
                 <tr key={p._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                   <td className="py-3.5 px-4 font-black text-[#00ced1]">{p.invoiceNumber || p._id?.slice(-6)}</td>
                   <td className="py-3.5 px-4 font-bold">
@@ -310,6 +314,17 @@ export default function ProformaList() {
               ))}
             </tbody>
           </table>
+        )}
+        {!loading && (
+          <div className="px-4 pb-4">
+            <TablePagination
+              totalItems={pag.totalItems}
+              page={pag.page}
+              rowsPerPage={pag.rowsPerPage}
+              onPageChange={pag.setPage}
+              onRowsPerPageChange={pag.setRowsPerPage}
+            />
+          </div>
         )}
       </div>
 

@@ -23,6 +23,9 @@ import grvService from '../../services/grvService';
 import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, FINANCIAL_VIEW_ROLES, ROLES } from '../../utils/rbac';
 
@@ -99,6 +102,29 @@ export default function StoreGRVAcceptanceList() {
   useEffect(() => {
     fetchGrvs();
   }, [statusFilter]);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedGrvs,
+    totalItems: totalGrvs
+  } = useSearchPagination(grvs, {
+    searchExtractor: (grv) =>
+      [
+        grv.grvCode,
+        grv.storeGrvNumber,
+        grv.supplierId?.name,
+        grv.supplierInvoiceNumber,
+        grv.deliveryNoteNumber,
+        grv.warehouseId?.name,
+        grv.status,
+        ...(grv.items || []).map((it) => it.itemName || it.stockItemId?.name || '')
+      ].join(' ')
+  });
 
   const openInspectModal = (grv) => {
     setSelectedGrv(grv);
@@ -205,41 +231,49 @@ export default function StoreGRVAcceptanceList() {
         </div>
       )}
 
-      {/* Filter Tabs */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={() => setStatusFilter('')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === ''
-              ? 'bg-[#00ced1] text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
-          }`}
-        >
-          {isAmharic ? 'ሁሉም GRVዎች' : 'All GRVs'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatusFilter('pending_store_acceptance')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === 'pending_store_acceptance'
-              ? 'bg-amber-500 text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
-          }`}
-        >
-          {isAmharic ? 'ፍተሻ የሚጠብቁ' : 'Pending Storekeeper Acceptance'}
-        </button>
-        <button
-          type="button"
-          onClick={() => setStatusFilter('accepted')}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-            statusFilter === 'accepted'
-              ? 'bg-emerald-500 text-slate-950 shadow-sm'
-              : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
-          }`}
-        >
-          {isAmharic ? 'ተቀባይነት ያገኙና ወደ መጋዘን የገቡ' : 'Accepted & Stocked'}
-        </button>
+      {/* Filter Tabs & Search */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => { setStatusFilter(''); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === ''
+                ? 'bg-[#00ced1] text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800'
+            }`}
+          >
+            {isAmharic ? 'ሁሉም GRVዎች' : 'All GRVs'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStatusFilter('pending_store_acceptance'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === 'pending_store_acceptance'
+                ? 'bg-amber-500 text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-amber-500 border border-amber-500/30'
+            }`}
+          >
+            {isAmharic ? 'ፍተሻ የሚጠብቁ' : 'Pending Storekeeper Acceptance'}
+          </button>
+          <button
+            type="button"
+            onClick={() => { setStatusFilter('accepted'); setPage(1); }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              statusFilter === 'accepted'
+                ? 'bg-emerald-500 text-slate-950 shadow-sm'
+                : 'bg-white dark:bg-[#0e1626] text-emerald-400 border border-emerald-500/30'
+            }`}
+          >
+            {isAmharic ? 'ተቀባይነት ያገኙና ወደ መጋዘን የገቡ' : 'Accepted & Stocked'}
+          </button>
+        </div>
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በGRV ኮድ፣ አቅራቢ ወይም ደረሰኝ ፈልግ...' : 'Search by GRV code, supplier, invoice, or item...'}
+          className="w-full sm:max-w-xs"
+        />
       </div>
 
       {/* GRV Table */}
@@ -248,7 +282,7 @@ export default function StoreGRVAcceptanceList() {
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'ገቢ ዕቃ ሰነዶች (GRV) በመጫን ላይ...' : 'Loading incoming Goods Received Vouchers...'}
           </div>
-        ) : grvs.length === 0 ? (
+        ) : totalGrvs === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic ? 'ከዚህ ማጣሪያ ጋር የሚዛመድ GRV አልተገኘም።' : 'No Goods Received Vouchers matching this status filter.'}
           </div>
@@ -266,7 +300,7 @@ export default function StoreGRVAcceptanceList() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {grvs.map((grv) => {
+                {paginatedGrvs.map((grv) => {
                   const isPending = grv.status === 'pending_store_acceptance';
                   const isAccepted = grv.status === 'accepted';
 
@@ -393,6 +427,15 @@ export default function StoreGRVAcceptanceList() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalGrvs}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 

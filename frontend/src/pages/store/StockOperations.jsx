@@ -19,6 +19,9 @@ import storeRequestService from '../../services/storeRequestService';
 import { employeeService } from '../../services/hrService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
 
@@ -181,6 +184,34 @@ export default function StockOperations() {
   useEffect(() => {
     loadTabData();
   }, [activeTab]);
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems: paginatedOps,
+    totalItems: totalOps
+  } = useSearchPagination(itemsList, {
+    searchExtractor: (row) =>
+      [
+        row.adjustmentCode,
+        row.transferCode,
+        row.returnCode,
+        row.wasteCode,
+        row.countCode,
+        row.reason,
+        row.notes,
+        row.remarks,
+        row.disposalMethod,
+        row.status,
+        row.warehouseId?.name,
+        row.sourceWarehouseId?.name,
+        row.destinationWarehouseId?.name
+      ].join(' ')
+  });
 
   const handleCreateOperation = async (e) => {
     e.preventDefault();
@@ -467,13 +498,22 @@ export default function StockOperations() {
         })}
       </div>
 
+      {/* Search Bar */}
+      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={isAmharic ? 'በኮድ፣ ምክንያት፣ መጋዘን ወይም ሁኔታ ፈልግ...' : 'Search by reference code, reason, warehouse, or status...'}
+        />
+      </div>
+
       {/* Data Table */}
       <div className="p-5 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm overflow-hidden">
         {loading ? (
           <div className="py-16 text-center text-xs text-slate-500">
             {isAmharic ? 'የስራ መዝገቦች በመጫን ላይ...' : 'Loading operations records...'}
           </div>
-        ) : itemsList.length === 0 ? (
+        ) : totalOps === 0 ? (
           <div className="py-16 text-center rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-dashed border-slate-200 dark:border-slate-800 text-xs text-slate-500">
             {isAmharic ? 'ለዚህ ክፍል የተመዘገበ መረጃ የለም።' : 'No records found for this operation category.'}
           </div>
@@ -491,7 +531,7 @@ export default function StockOperations() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
-                {itemsList.map((row) => {
+                {paginatedOps.map((row) => {
                   const pending = isPendingRow(row);
                   const inTransit = activeTab === 'transfers' && row.status === 'in_transit';
 
@@ -647,6 +687,15 @@ export default function StockOperations() {
               </tbody>
             </table>
           </div>
+        )}
+        {!loading && (
+          <TablePagination
+            totalItems={totalOps}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
         )}
       </div>
 
