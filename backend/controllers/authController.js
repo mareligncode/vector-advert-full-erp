@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
 import { generateToken } from '../middleware/authMiddleware.js';
-import { ALL_ROLES, ROLES, getAllowedRegistrationRoles } from '../constants/roles.js';
+import { ALL_ROLES, ROLES, ACCOUNT_STATUS, getAllowedRegistrationRoles } from '../constants/roles.js';
 import { sendPasswordResetEmail } from '../utils/emailService.js';
 import {
   sendTelegramMessage,

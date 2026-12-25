@@ -8,6 +8,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Modal dialog scroll containment (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
 :root {
   /* -------------------------------------------------------------------------
      1. PRIMARY BRAND COLOR (Dominant Turquoise Core)

@@ -1653,5 +1653,32 @@
       "prototypes": "Prototypes & BOM",
       "fabrications": "Fabrications"
     }
+  },
+  "communication": {
+    "nav": {
+      "overview": "Dashboard",
+      "notes": "Note",
+      "notifications": "Notification",
+      "messages": "Message",
+      "calendar": "Calendar",
+      "reminders": "Reminder"
+    },
+    "dashboard": {
+      "title": "Communication Hub",
+      "subtitle": "Daily overview of notifications, messages, notes, calendar schedule, and reminders",
+      "unreadNotifications": "Unread Notifications",
+      "unreadMessages": "Unread Messages",
+      "dueReminders": "Due / Overdue Reminders",
+      "todayEvents": "Today's Events & Notices",
+      "remindersAndSchedule": "Today's Reminders & Schedule",
+      "noDueReminders": "No due or overdue reminders for today.",
+      "todayCalendar": "Today's Calendar",
+      "recentNotifications": "Recent Notifications",
+      "recentMessages": "Recent Messages",
+      "pinnedAndQuick": "Pinned Notices & Quick Capture"
+    },
+    "reminders": {
+      "newBtn": "New Reminder"
+    }
   }
 }

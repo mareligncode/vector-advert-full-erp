@@ -56,10 +56,12 @@ import machineMaintenanceRoutes, { repairRouter as machineRepairRoutes } from '.
 import feedbackRouter, { complaintRouter, warrantyRouter } from './routes/postSalesRoutes.js';
 import marketingRoutes from './routes/marketingRoutes.js';
 import creativeRoutes from './routes/creativeRoutes.js';
+import communicationRoutes from './routes/communicationRoutes.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swagger.js';
 import swaggerUiOptions from './docs/swaggerUiOptions.js';
 import { initTelegramBot } from './utils/telegramService.js';
+import { startReminderWorker } from './workers/reminderWorker.js';
 import { controlGateMiddleware } from './middleware/controlGateMiddleware.js';
 
 dotenv.config();
@@ -142,6 +144,7 @@ app.use('/api/customer-complaints', complaintRouter);
 app.use('/api/warranty-claims', warrantyRouter);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/creative', creativeRoutes);
+app.use('/api/communication', communicationRoutes);
 
 // OpenAPI JSON spec and interactive Swagger UI
 app.get('/api-docs.json', (req, res) => {
@@ -177,4 +180,6 @@ app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
   // Initialize Telegram Bot if configured
   initTelegramBot();
+  // Start non-blocking async reminder polling worker (no cron)
+  startReminderWorker();
 });

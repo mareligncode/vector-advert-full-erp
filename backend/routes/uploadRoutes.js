@@ -1,21 +1,30 @@
 import express from 'express';
-import { upload, setUploadCategory } from '../middleware/uploadMiddleware.js';
-import { protect, optionalProtect } from '../middleware/authMiddleware.js';
+import { upload, sanitizeUploadCategory } from '../middleware/uploadMiddleware.js';
+import { protect } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
+
+const applyValidatedUploadCategory = (req, res, next) => {
+  const category = sanitizeUploadCategory(req.query.category);
+  if (!category) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid upload category'
+    });
+  }
+  req.uploadCategory = category;
+  next();
+};
 
 /**
  * @desc    Upload single file (used when user selects a file)
  * @route   POST /api/upload/single
- * @access  Public or Protected depending on context
+ * @access  Private (Authenticated)
  */
 router.post(
   '/single',
-  (req, res, next) => {
-    // Determine category from query or default to general attachments
-    req.uploadCategory = req.query.category || 'attachments';
-    next();
-  },
+  protect,
+  applyValidatedUploadCategory,
   upload.single('file'),
   (req, res) => {
     try {
@@ -53,14 +62,12 @@ router.post(
 /**
  * @desc    Upload multiple files at once
  * @route   POST /api/upload/multiple
- * @access  Public or Protected
+ * @access  Private (Authenticated)
  */
 router.post(
   '/multiple',
-  (req, res, next) => {
-    req.uploadCategory = req.query.category || 'attachments';
-    next();
-  },
+  protect,
+  applyValidatedUploadCategory,
   upload.array('files', 10), // Up to 10 files per batch
   (req, res) => {
     try {

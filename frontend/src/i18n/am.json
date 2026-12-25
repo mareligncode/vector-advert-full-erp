@@ -1653,5 +1653,32 @@
       "prototypes": "ፕሮቶታይፖች እና BOM",
       "fabrications": "ማምረት (Fabrications)"
     }
+  },
+  "communication": {
+    "nav": {
+      "overview": "ዳሽቦርድ",
+      "notes": "ማስታወሻ",
+      "notifications": "ማሳወቂያ",
+      "messages": "መልእክት",
+      "calendar": "የቀን መቁጠሪያ",
+      "reminders": "አስታዋሽ"
+    },
+    "dashboard": {
+      "title": "የግንኙነት ማዕከል",
+      "subtitle": "የማሳወቂያዎች፣ መልእክቶች፣ ማስታወሻዎች፣ የቀን መቁጠሪያ እና አስታዋሾች ዕለታዊ እይታ",
+      "unreadNotifications": "ያልተነበቡ ማሳወቂያዎች",
+      "unreadMessages": "ያልተነበቡ መልእክቶች",
+      "dueReminders": "የደረሱ አስታዋሾች",
+      "todayEvents": "የዛሬ መርሃ ግብሮች",
+      "remindersAndSchedule": "የዛሬ አስታዋሾች እና መርሃ ግብር",
+      "noDueReminders": "ለዛሬ የደረሰ አስታዋሽ የለም።",
+      "todayCalendar": "የዛሬ የቀን መቁጠሪያ",
+      "recentNotifications": "የቅርብ ጊዜ ማሳወቂያዎች",
+      "recentMessages": "የቅርብ ጊዜ መልእክቶች",
+      "pinnedAndQuick": "ዋና ማስታወቂያዎች እና ፈጣን ማስታወሻ"
+    },
+    "reminders": {
+      "newBtn": "አዲስ አስታዋሽ"
+    }
   }
 }

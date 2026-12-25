@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
@@ -9,35 +9,58 @@ import {
   LayoutDashboard,
   PanelLeft,
   Layers,
-  Bell
+  Bell,
+  CheckCheck,
+  AlarmClock,
+  Send
 } from 'lucide-react';
 import VectorLogo from './VectorLogo';
 import NotificationTestModal from './NotificationTestModal';
 import { useAuth } from '../context/AuthContext';
 import { useSidebar } from '../context/SidebarContext';
+import { useCommunication } from '../hooks/useCommunication';
 
 export default function Navbar() {
   const { t } = useTranslation();
   const { user, isAuthenticated, logout } = useAuth();
   const { isCollapsed, toggleCollapse, toggleMobile, openMobile } = useSidebar();
+  const { counts, recentNotifications, markNotificationRead, markAllNotificationsRead } =
+    useCommunication();
   const navigate = useNavigate();
   const location = useLocation();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [notifModalOpen, setNotifModalOpen] = useState(false);
+  const [bellPopoverOpen, setBellPopoverOpen] = useState(false);
+  const bellRef = useRef(null);
+
+  const totalAlerts = (counts.unreadNotifications || 0) + (counts.dueReminders || 0);
 
   // Close mobile drawer on route navigation
   useEffect(() => {
     setMobileMenuOpen(false);
+    setBellPopoverOpen(false);
   }, [location.pathname]);
 
-  // Close on ESC key
+  // Close on ESC key or outside click
   useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') setMobileMenuOpen(false);
+      if (e.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setBellPopoverOpen(false);
+      }
+    };
+    const handlePointerDown = (e) => {
+      if (bellRef.current && !bellRef.current.contains(e.target)) {
+        setBellPopoverOpen(false);
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('pointerdown', handlePointerDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('pointerdown', handlePointerDown);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -82,16 +105,106 @@ export default function Navbar() {
         <div className="hidden md:flex items-center gap-3 shrink-0">
           {isAuthenticated ? (
             <div className="flex items-center gap-3">
-              {/* Notification Bell (Telegram Notification Tester) */}
-              <button
-                type="button"
-                onClick={() => setNotifModalOpen(true)}
-                className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-colors cursor-pointer"
-                title="Test Telegram Notification"
-                aria-label="Test Telegram Notification"
-              >
-                <Bell className="w-4 h-4 text-[#00ced1]" />
-              </button>
+              {/* Notification Bell & Communication Quick Popover */}
+              <div className="relative" ref={bellRef}>
+                <button
+                  type="button"
+                  onClick={() => setBellPopoverOpen((v) => !v)}
+                  className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 transition-colors cursor-pointer"
+                  title="Notifications & Reminders"
+                  aria-label="Notifications & Reminders"
+                  aria-expanded={bellPopoverOpen}
+                >
+                  <Bell className="w-4 h-4 text-[#00ced1]" />
+                  {totalAlerts > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
+                      {totalAlerts > 99 ? '99+' : totalAlerts}
+                    </span>
+                  )}
+                </button>
+
+                {bellPopoverOpen && (
+                  <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden text-xs">
+                    <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                      <span className="font-black text-slate-900 dark:text-white">
+                        Alerts ({counts.unreadNotifications || 0} unread)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => markAllNotificationsRead()}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00ced1] hover:underline cursor-pointer"
+                      >
+                        <CheckCheck className="w-3.5 h-3.5" />
+                        <span>Mark all read</span>
+                      </button>
+                    </div>
+
+                    {counts.dueReminders > 0 && (
+                      <Link
+                        to="/communication/reminders"
+                        onClick={() => setBellPopoverOpen(false)}
+                        className="px-4 py-2.5 bg-amber-500/10 border-b border-amber-500/20 text-amber-700 dark:text-amber-300 flex items-center justify-between font-bold hover:bg-amber-500/15"
+                      >
+                        <span className="flex items-center gap-1.5">
+                          <AlarmClock className="w-3.5 h-3.5" />
+                          {counts.dueReminders} due/overdue reminder(s)
+                        </span>
+                        <span className="underline">View</span>
+                      </Link>
+                    )}
+
+                    <div className="max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {recentNotifications.length === 0 ? (
+                        <div className="p-4 text-center text-slate-500">No recent notifications.</div>
+                      ) : (
+                        recentNotifications.slice(0, 5).map((n) => (
+                          <button
+                            key={n._id}
+                            type="button"
+                            onClick={async () => {
+                              if (!n.isRead) await markNotificationRead(n._id);
+                              setBellPopoverOpen(false);
+                              navigate(n.targetPath || '/communication/notifications');
+                            }}
+                            className={`w-full text-left px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer ${
+                              !n.isRead ? 'bg-[#00ced1]/5' : ''
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold text-slate-900 dark:text-white truncate">
+                                {n.title}
+                              </span>
+                              {!n.isRead && <span className="w-2 h-2 rounded-full bg-[#00ced1] shrink-0" />}
+                            </div>
+                            <p className="text-[11px] text-slate-500 line-clamp-2 mt-0.5">{n.message}</p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+
+                    <div className="px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#121c2e] flex items-center justify-between gap-2">
+                      <Link
+                        to="/communication"
+                        onClick={() => setBellPopoverOpen(false)}
+                        className="font-black text-[#00ced1] hover:underline"
+                      >
+                        Open Communication Hub
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBellPopoverOpen(false);
+                          setNotifModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 font-semibold text-slate-600 dark:text-slate-300 hover:text-[#00ced1] cursor-pointer"
+                      >
+                        <Send className="w-3 h-3" />
+                        <span>Telegram Tester</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
 
               <div className="flex flex-col text-right">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate max-w-[150px]">
@@ -131,12 +244,17 @@ export default function Navbar() {
           {isAuthenticated && (
             <button
               type="button"
-              onClick={() => setNotifModalOpen(true)}
-              className="p-2 rounded-xl text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
-              title="Test Telegram Notification"
-              aria-label="Test Telegram Notification"
+              onClick={() => navigate('/communication/notifications')}
+              className="relative p-2 rounded-xl text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800/80 hover:bg-slate-200 dark:hover:bg-slate-700 transition-all cursor-pointer"
+              title="Notifications"
+              aria-label="Notifications"
             >
               <Bell className="w-4 h-4 text-[#00ced1]" />
+              {totalAlerts > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-1 rounded-full bg-rose-500 text-white text-[9px] font-black flex items-center justify-center">
+                  {totalAlerts > 99 ? '99+' : totalAlerts}
+                </span>
+              )}
             </button>
           )}
 
