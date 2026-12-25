@@ -123,8 +123,9 @@ export default function CommunicationCalendarPage() {
     const base = presetDate ? new Date(presetDate) : new Date();
     base.setHours(10, 0, 0, 0);
     const end = new Date(base.getTime() + 60 * 60_000);
+    const pad = (n) => String(n).padStart(2, '0');
     const toLocalInput = (d) =>
-      new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
     setEditingEventId(null);
     setForm({
@@ -309,29 +310,42 @@ export default function CommunicationCalendarPage() {
               return (
                 <div
                   key={idx}
-                  className="border-r border-b border-slate-100 dark:border-slate-800/80 p-1.5 sm:p-2 space-y-1 min-w-0"
+                  onClick={() => {
+                    if (day) openCreateModal(day);
+                  }}
+                  className={`group border-r border-b border-slate-100 dark:border-slate-800/80 p-1.5 sm:p-2 space-y-1 min-w-0 transition-colors ${
+                    day ? 'cursor-pointer hover:bg-cyan-50/40 dark:hover:bg-[#121c2e]/70' : ''
+                  }`}
                 >
                   {day && (
                     <>
                       <div className="flex items-center justify-between">
                         <button
                           type="button"
-                          onClick={() => openCreateModal(day)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openCreateModal(day);
+                          }}
+                          aria-label={`Create event on ${day.toDateString()}`}
                           className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center cursor-pointer ${
                             isToday
                               ? 'bg-[#00ced1] text-[#020617]'
-                              : 'hover:bg-slate-100 dark:hover:bg-slate-800'
+                              : 'group-hover:bg-slate-100 dark:group-hover:bg-slate-800'
                           }`}
                         >
                           {day.getDate()}
                         </button>
+                        <Plus className="w-3 h-3 text-[#00ced1] opacity-0 group-hover:opacity-100 transition-opacity" />
                       </div>
                       <div className="space-y-1">
                         {dayItems.slice(0, 3).map((it) => (
                           <button
                             key={it.id}
                             type="button"
-                            onClick={() => setSelectedItem(it)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedItem(it);
+                            }}
                             className="w-full text-left px-1.5 py-0.5 rounded-md text-[10px] font-bold truncate cursor-pointer text-slate-950"
                             style={{ backgroundColor: it.color || '#00ced1' }}
                           >
