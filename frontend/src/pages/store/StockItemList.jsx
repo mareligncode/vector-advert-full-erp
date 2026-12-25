@@ -146,9 +146,28 @@ export default function StockItemList({ stockScope = 'general' }) {
     fetchItems();
   }, [selectedCategory, stockScope]);
 
+  const getNextItemCode = (prefix, existingItems = []) => {
+    const year = new Date().getFullYear();
+    const yearPattern = new RegExp(`^${prefix}-${year}-(\\d+)$`, 'i');
+    const genericPattern = new RegExp(`^${prefix}-(?:\\d{4}-)?(\\d+)$`, 'i');
+    let maxSeq = 0;
+    existingItems.forEach((it) => {
+      const m = String(it.code || '').trim().match(yearPattern) || String(it.code || '').trim().match(genericPattern);
+      if (m && m[1]) {
+        const n = parseInt(m[1], 10);
+        if (n > maxSeq) maxSeq = n;
+      }
+    });
+    return `${prefix}-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
+  };
+
   const openCreateModal = () => {
     setEditingItem(null);
-    setFormData(initialForm);
+    const prefix = isMarketing ? 'MKT' : 'STK';
+    setFormData({
+      ...initialForm,
+      code: getNextItemCode(prefix, items)
+    });
     setErrorMsg('');
     setSuccessMsg('');
     setModalOpen(true);
@@ -206,6 +225,7 @@ export default function StockItemList({ stockScope = 'general' }) {
 
       const payload = {
         ...formData,
+        code: editingItem ? formData.code : undefined,
         stockScope,
         multiplierNumerator: Number(formData.multiplierNumerator) || 1,
         multiplierDenominator: Number(formData.multiplierDenominator) || 1,
@@ -571,15 +591,14 @@ export default function StockItemList({ stockScope = 'general' }) {
 
                 <div>
                   <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                    {isAmharic ? 'የዕቃ ኮድ / SKU (ባዶ ከተተወ በራሱ ይፈጠራል)' : 'Item Code / SKU (Auto if blank)'}
+                    {isAmharic ? 'የዕቃ ኮድ / SKU (በራሱ የሚፈጠር)' : 'Item Code / SKU (Auto-generated)'}
                   </label>
                   <input
                     type="text"
                     name="code"
                     value={formData.code}
-                    onChange={handleFormChange}
-                    placeholder="e.g. RAW-VN-001"
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
+                    readOnly
+                    className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed focus:outline-none"
                   />
                 </div>
 

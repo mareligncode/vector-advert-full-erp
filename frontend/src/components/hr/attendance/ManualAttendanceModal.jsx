@@ -27,6 +27,7 @@ export default function ManualAttendanceModal({
   isOpen,
   onClose,
   record,
+  config = null,
   onSuccess
 }) {
   const { t } = useTranslation();
@@ -209,7 +210,9 @@ export default function ManualAttendanceModal({
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070b12] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
             <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-[#00ced1]" />
-              <span>{t('hrPages.attendance.morningShift')} (08:30 – 12:30)</span>
+              <span>
+                {t('hrPages.attendance.morningShift')} ({config?.morningTime?.startTime || '—'} – {config?.morningTime?.endTime || '—'})
+              </span>
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -241,7 +244,9 @@ export default function ManualAttendanceModal({
           <div className="p-4 rounded-2xl bg-slate-50 dark:bg-[#070b12] border border-slate-200/80 dark:border-slate-800/80 space-y-3">
             <h4 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Clock className="w-3.5 h-3.5 text-teal-400" />
-              <span>{t('hrPages.attendance.afternoonShift')} (07:30 – 17:30)</span>
+              <span>
+                {t('hrPages.attendance.afternoonShift')} ({config?.afternoonTime?.startTime || '—'} – {config?.afternoonTime?.endTime || '—'})
+              </span>
             </h4>
             <div className="grid grid-cols-2 gap-3">
               <div>

@@ -3,6 +3,7 @@ import ProcurementAssignment from '../models/ProcurementAssignment.js';
 import VendorPriceComparison from '../models/VendorPriceComparison.js';
 import PurchaseOrder from '../models/PurchaseOrder.js';
 import PurchaserAuction from '../models/PurchaserAuction.js';
+import Evidence from '../models/Evidence.js';
 import { generateCode } from '../utils/inventoryService.js';
 import { attachFilesToEvidence, getEvidenceForEntity } from '../utils/evidenceHelper.js';
 
@@ -294,7 +295,7 @@ export const updateProcurementAssignmentStatus = async (req, res) => {
 export const getVendorPriceComparisons = async (req, res) => {
   try {
     const comparisons = await VendorPriceComparison.find()
-      .populate('purchaseRequestId', 'requestCode purpose')
+      .populate('purchaseRequestId', 'requestCode purpose items')
       .populate('suppliers', 'name code')
       .populate('selectedSupplierId', 'name code')
       .populate('quotes.supplierId', 'name code')
@@ -614,15 +615,112 @@ export const rejectPurchaseOrder = async (req, res) => {
 // 5. Purchaser Auctions & Bidding
 // ==========================================
 
+const parseJsonArray = (val) => {
+  if (!val) return [];
+  if (Array.isArray(val)) return val;
+  try {
+    const parsed = JSON.parse(val);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+};
+
+const prepareUploadedBidFiles = (files = [], body = {}) => {
+  const titles = parseJsonArray(body.documentTitles);
+  const descriptions = parseJsonArray(body.documentDescriptions);
+  return files.map((file, idx) => ({
+    ...file,
+    title: titles[idx] || file.originalname || 'Tender Bid Document',
+    description: descriptions[idx] || ''
+  }));
+};
+
+const buildDetailedBidPayload = (body = {}, auction, isPublic = false) => {
+  const seq = (auction.bids?.length || 0) + 1;
+  const bidNumber = `${auction.auctionCode}-B${String(seq).padStart(2, '0')}`;
+  const subtotal = Number(body.subtotal || 0);
+  const discountAmount = Number(body.discountAmount || 0);
+  const taxRate = body.taxRate !== undefined && body.taxRate !== '' ? Number(body.taxRate) : 15;
+  const deliveryCost = Number(body.deliveryCost || 0);
+  const rawTotal = Number(body.totalAmount ?? body.bidAmount ?? 0);
+  const taxableBase = Math.max(0, subtotal - discountAmount);
+  const taxAmount =
+    body.taxAmount !== undefined && body.taxAmount !== ''
+      ? Number(body.taxAmount)
+      : Number(((taxableBase * taxRate) / 100).toFixed(2));
+  const computedTotal =
+    rawTotal > 0 ? rawTotal : Number((taxableBase + taxAmount + deliveryCost).toFixed(2));
+
+  const vatRegistered =
+    body.vatRegistered === true || body.vatRegistered === 'true' || body.vatRegistered === '1';
+
+  return {
+    bidNumber,
+    supplierId: isPublic ? null : body.supplierId || null,
+    supplierName: body.supplierName?.trim() || '',
+    contactPerson: body.contactPerson?.trim() || '',
+    supplierEmail: body.supplierEmail?.trim() || '',
+    supplierPhone: body.supplierPhone?.trim() || '',
+    companyAddress: body.companyAddress?.trim() || '',
+    businessType: body.businessType?.trim() || '',
+    tinNumber: body.tinNumber?.trim() || '',
+    businessLicenseNumber: body.businessLicenseNumber?.trim() || '',
+    vatRegistered,
+    vatNumber: vatRegistered ? body.vatNumber?.trim() || '' : '',
+    currency: body.currency?.trim() || 'ETB',
+    subtotal,
+    discountAmount,
+    taxRate,
+    taxAmount,
+    deliveryCost,
+    bidBondAmount: Number(body.bidBondAmount || 0),
+    totalAmount: computedTotal,
+    bidValidityDays: Number(body.bidValidityDays || 30),
+    deliveryTime: String(body.deliveryTime ?? body.deliveryCommitmentDays ?? body.deliveryDays ?? ''),
+    deliveryLocation: body.deliveryLocation?.trim() || '',
+    paymentTerms: body.paymentTerms?.trim() || '',
+    warrantyTerms: body.warrantyTerms?.trim() || '',
+    technicalSpecs: body.technicalSpecs?.trim() || '',
+    notes: body.notes?.trim() || '',
+    submittedFrom: isPublic ? 'public' : 'internal'
+  };
+};
+
 export const getPurchaserAuctions = async (req, res) => {
   try {
     const auctions = await PurchaserAuction.find()
       .populate('purchaseRequestId', 'requestCode purpose')
       .populate('invitedSuppliers', 'name code')
       .populate('bids.supplierId', 'name code')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
-    res.json({ success: true, count: auctions.length, data: auctions });
+    const allBidIds = auctions.flatMap((a) => (a.bids || []).map((b) => b._id));
+    const bidEvidences =
+      allBidIds.length > 0
+        ? await Evidence.find({
+            entityType: 'PurchaserAuctionBid',
+            entityId: { $in: allBidIds }
+          }).lean()
+        : [];
+    const evidenceByBidId = new Map(
+      bidEvidences.map((ev) => [String(ev.entityId), ev.attachments || []])
+    );
+
+    const enriched = auctions.map((a) => ({
+      ...a,
+      bids: (a.bids || []).map((b) => {
+        const docs = evidenceByBidId.get(String(b._id)) || [];
+        return {
+          ...b,
+          documentCount: docs.length,
+          documents: docs
+        };
+      })
+    }));
+
+    res.json({ success: true, count: enriched.length, data: enriched });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -668,12 +766,22 @@ export const submitBid = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Auction not found' });
     }
 
-    auction.bids.push({
-      ...req.body,
-      totalAmount: Number(req.body.totalAmount ?? req.body.bidAmount ?? 0),
-      deliveryTime: Number(req.body.deliveryTime ?? req.body.deliveryCommitmentDays ?? req.body.deliveryDays ?? 0)
-    });
+    const bidPayload = buildDetailedBidPayload(req.body, auction, false);
+    auction.bids.push(bidPayload);
     await auction.save();
+
+    const savedBid = auction.bids[auction.bids.length - 1];
+    const filesToAttach = req.files?.length > 0 ? prepareUploadedBidFiles(req.files, req.body) : [];
+    if (filesToAttach.length > 0 && savedBid?._id) {
+      await attachFilesToEvidence({
+        entityType: 'PurchaserAuctionBid',
+        entityId: savedBid._id,
+        files: filesToAttach,
+        user: req.user,
+        title: `Bid ${bidPayload.bidNumber} Document`,
+        status: 'verified'
+      });
+    }
 
     res.status(201).json({ success: true, message: 'Supplier bid recorded', data: auction });
   } catch (error) {
@@ -699,23 +807,64 @@ export const submitPublicBid = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Open auction not found' });
     }
 
-    const { supplierName, supplierEmail, supplierPhone, totalAmount, bidAmount, deliveryTime, deliveryCommitmentDays, notes } = req.body;
+    const { supplierName } = req.body;
     if (!supplierName || !supplierName.trim()) {
       return res.status(400).json({ success: false, message: 'Supplier / Company name is required' });
     }
 
-    auction.bids.push({
-      supplierId: null,
-      supplierName: supplierName.trim(),
-      supplierEmail: supplierEmail?.trim() || '',
-      supplierPhone: supplierPhone?.trim() || '',
-      totalAmount: Number(totalAmount ?? bidAmount ?? 0),
-      deliveryTime: Number(deliveryTime ?? deliveryCommitmentDays ?? 0),
-      notes: notes?.trim() || ''
-    });
+    const bidPayload = buildDetailedBidPayload(req.body, auction, true);
+    auction.bids.push(bidPayload);
     await auction.save();
 
-    res.status(201).json({ success: true, message: 'Bid submitted successfully' });
+    const savedBid = auction.bids[auction.bids.length - 1];
+    const filesToAttach = req.files?.length > 0 ? prepareUploadedBidFiles(req.files, req.body) : [];
+    if (filesToAttach.length > 0 && savedBid?._id) {
+      await attachFilesToEvidence({
+        entityType: 'PurchaserAuctionBid',
+        entityId: savedBid._id,
+        files: filesToAttach,
+        user: null,
+        title: `Bid ${bidPayload.bidNumber} Document`,
+        status: 'pending'
+      });
+    }
+
+    res.status(201).json({
+      success: true,
+      message: 'Bid submitted successfully',
+      data: {
+        bidNumber: bidPayload.bidNumber,
+        documentCount: filesToAttach.length
+      }
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+export const updateBidStatus = async (req, res) => {
+  try {
+    const { id, bidId } = req.params;
+    const { status } = req.body;
+    const allowed = ['submitted', 'shortlisted', 'accepted', 'rejected'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ success: false, message: `Invalid bid status: ${status}` });
+    }
+
+    const auction = await PurchaserAuction.findById(id);
+    if (!auction) {
+      return res.status(404).json({ success: false, message: 'Auction not found' });
+    }
+
+    const bid = auction.bids.id(bidId);
+    if (!bid) {
+      return res.status(404).json({ success: false, message: 'Bid not found' });
+    }
+
+    bid.status = status;
+    await auction.save();
+
+    res.json({ success: true, message: `Bid status updated to ${status}`, data: bid });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

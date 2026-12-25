@@ -10,7 +10,8 @@ import {
   Clock,
   Award,
   Eye,
-  Paperclip
+  Paperclip,
+  FileText
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import supplierCreditService from '../../services/supplierCreditService';
@@ -18,6 +19,7 @@ import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import SearchInput from '../../components/common/SearchInput';
 import TablePagination from '../../components/common/TablePagination';
+import PublicSubmittedBidsList from './PublicSubmittedBidsList';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, FINANCIAL_VIEW_ROLES, MANAGEMENT_ROLES, ROLES } from '../../utils/rbac';
@@ -30,6 +32,7 @@ export default function PurchaserAuctionList() {
   const canViewFinancials = hasAnyRole(user, [...FINANCIAL_VIEW_ROLES, ROLES.PURCHASING, ROLES.FINANCE]);
 
   const [auctions, setAuctions] = useState([]);
+  const [activeTab, setActiveTab] = useState('tenders');
   const [viewAuction, setViewAuction] = useState(null);
   const [suppliers, setSuppliers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -170,7 +173,22 @@ export default function PurchaserAuctionList() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setActiveTab((t) => (t === 'submitted' ? 'tenders' : 'submitted'))}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border font-semibold text-xs transition-colors shadow-sm cursor-pointer ${
+              activeTab === 'submitted'
+                ? 'border-[#00ced1] bg-[#00ced1]/15 text-[#00ced1]'
+                : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-[#0e1626] text-slate-700 dark:text-slate-200 hover:border-[#00ced1] hover:text-[#00ced1]'
+            }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{isAmharic ? 'የቀረቡ ጨረታዎች' : 'Submitted Bids'}</span>
+            <span className="px-1.5 py-0.5 rounded-full bg-[#00ced1]/15 text-[#00ced1] font-mono text-[10px] font-bold">
+              {auctions.reduce((sum, a) => sum + (a.bids?.length || 0), 0)}
+            </span>
+          </button>
           <a
             href="/tenders"
             target="_blank"
@@ -219,14 +237,50 @@ export default function PurchaserAuctionList() {
         </div>
       )}
 
-      {/* Search Bar */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
-        <SearchInput
-          value={searchTerm}
-          onChange={setSearchTerm}
-          placeholder={isAmharic ? 'በርዕስ፣ መግለጫ ወይም አቅራቢ ፈልግ...' : 'Search by tender title, code, description, or bidder...'}
-        />
+      {/* Sub-navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('tenders')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === 'tenders'
+              ? 'bg-[#00ced1]/15 text-[#00ced1] border border-[#00ced1]/30'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          }`}
+        >
+          <Gavel className="w-3.5 h-3.5" />
+          <span>{isAmharic ? 'ጨረታዎችና ጨረታ ግዥ' : 'Tenders & Auctions'}</span>
+          <span className="font-mono text-[10px] opacity-80">({auctions.length})</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('submitted')}
+          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+            activeTab === 'submitted'
+              ? 'bg-[#00ced1]/15 text-[#00ced1] border border-[#00ced1]/30'
+              : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800/60'
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5" />
+          <span>{isAmharic ? 'ከሕዝብ ገጽ የቀረቡ ጨረታዎች' : 'Submitted Bids (Public & Internal)'}</span>
+          <span className="font-mono text-[10px] opacity-80">
+            ({auctions.reduce((sum, a) => sum + (a.bids?.length || 0), 0)})
+          </span>
+        </button>
       </div>
+
+      {activeTab === 'submitted' ? (
+        <PublicSubmittedBidsList embedded />
+      ) : (
+        <>
+          {/* Search Bar */}
+          <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800/80 shadow-sm flex items-center gap-3">
+            <SearchInput
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder={isAmharic ? 'በርዕስ፣ መግለጫ ወይም አቅራቢ ፈልግ...' : 'Search by tender title, code, description, or bidder...'}
+            />
+          </div>
 
       {/* Auctions Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -275,20 +329,58 @@ export default function PurchaserAuctionList() {
                   <span className="text-slate-400 text-[11px] font-semibold block">Logged Supplier Bids:</span>
                   {auc.bids.map((b, idx) => (
                     <div
-                      key={idx}
-                      className="p-2 rounded-lg bg-slate-50/70 dark:bg-[#121c2e]/70 flex items-center justify-between"
+                      key={b._id || idx}
+                      className="p-2.5 rounded-lg bg-slate-50/70 dark:bg-[#121c2e]/70 flex items-center justify-between gap-2"
                     >
-                      <div>
-                        <span className="font-semibold text-slate-700 dark:text-slate-300">
-                          {b.supplierId?.name || b.supplierName || 'Vendor'}
-                        </span>
-                        <span className="ml-2 text-[11px] text-slate-400">
-                          ({b.deliveryTime ?? b.deliveryCommitmentDays ?? b.deliveryDays ?? 0} days)
-                        </span>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          {b.bidNumber && (
+                            <span className="font-mono text-[10px] font-bold text-[#00ced1] bg-[#00ced1]/10 px-1.5 py-0.5 rounded">
+                              {b.bidNumber}
+                            </span>
+                          )}
+                          <span className="font-semibold text-slate-700 dark:text-slate-300 truncate">
+                            {b.supplierId?.name || b.supplierName || 'Vendor'}
+                          </span>
+                          <span className="text-[11px] text-slate-400">
+                            ({b.deliveryTime ?? b.deliveryCommitmentDays ?? b.deliveryDays ?? 0} days)
+                          </span>
+                        </div>
+                        {(b.contactPerson || b.tinNumber || b.paymentTerms) && (
+                          <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                            {[
+                              b.contactPerson ? `Attn: ${b.contactPerson}` : null,
+                              b.tinNumber ? `TIN: ${b.tinNumber}` : null,
+                              b.paymentTerms || null
+                            ]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </div>
+                        )}
                       </div>
-                      <span className="font-mono font-bold text-emerald-400">
-                        ETB {Number(b.totalAmount ?? b.bidAmount ?? 0).toLocaleString()}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-bold text-emerald-400">
+                          {b.currency || 'ETB'} {Number(b.totalAmount ?? b.bidAmount ?? 0).toLocaleString()}
+                        </span>
+                        {b._id && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEvidenceDrawer({
+                                isOpen: true,
+                                entityType: 'PurchaserAuctionBid',
+                                entityId: b._id,
+                                entityTitle: `${b.bidNumber || 'Bid'} — ${b.supplierId?.name || b.supplierName || 'Vendor'}`
+                              })
+                            }
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-[10px] font-bold text-slate-500 dark:text-slate-300 transition-colors cursor-pointer"
+                            title={isAmharic ? 'የጨረታ ሰነዶች' : 'View Bid Documents (Evidence)'}
+                          >
+                            <Paperclip className="w-3 h-3" />
+                            <span>{b.documentCount || 0}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -339,6 +431,8 @@ export default function PurchaserAuctionList() {
           onPageChange={setPage}
           onRowsPerPageChange={setRowsPerPage}
         />
+      )}
+        </>
       )}
 
       {/* Modal: New Auction */}
@@ -554,14 +648,32 @@ export default function PurchaserAuctionList() {
                   title: isAmharic ? 'የቀረቡ ጨረታዎች' : 'Logged Supplier Bids',
                   type: 'table',
                   columns: [
-                    { key: 'supplier', label: isAmharic ? 'አቅራቢ' : 'Supplier' },
-                    ...(canViewFinancials ? [{ key: 'amount', label: isAmharic ? 'የጨረታ ዋጋ' : 'Bid Amount', align: 'right', mono: true, bold: true }] : []),
-                    { key: 'notes', label: isAmharic ? 'ማስታወሻ' : 'Notes' }
+                    { key: 'bidRef', label: isAmharic ? 'መለያ' : 'Bid Ref', mono: true },
+                    { key: 'supplier', label: isAmharic ? 'አቅራቢና ግንኙነት' : 'Supplier & Contact' },
+                    { key: 'compliance', label: isAmharic ? 'TIN / ፈቃድ' : 'TIN / License', mono: true },
+                    { key: 'terms', label: isAmharic ? 'ክፍያ / ዋስትና' : 'Payment / Terms' },
+                    { key: 'delivery', label: isAmharic ? 'ማቅረቢያ' : 'Delivery' },
+                    ...(canViewFinancials ? [{ key: 'amount', label: isAmharic ? 'የጨረታ ዋጋ' : 'Total Bid', align: 'right', mono: true, bold: true }] : []),
+                    { key: 'docs', label: isAmharic ? 'ሰነዶች' : 'Docs', align: 'center', mono: true }
                   ],
                   rows: (viewAuction.bids || []).map((b) => ({
-                    supplier: b.supplierId?.name || 'Vendor',
-                    amount: `ETB ${Number(b.bidAmount || 0).toLocaleString()}`,
-                    notes: b.notes || '—'
+                    bidRef: b.bidNumber || '—',
+                    supplier: [
+                      b.supplierId?.name || b.supplierName || 'Vendor',
+                      b.contactPerson ? `(${b.contactPerson})` : '',
+                      b.supplierPhone || b.supplierEmail || ''
+                    ]
+                      .filter(Boolean)
+                      .join(' • '),
+                    compliance: [b.tinNumber ? `TIN: ${b.tinNumber}` : '', b.businessLicenseNumber ? `Lic: ${b.businessLicenseNumber}` : '']
+                      .filter(Boolean)
+                      .join(' / ') || '—',
+                    terms: [b.paymentTerms, b.warrantyTerms ? `Warranty: ${b.warrantyTerms}` : '', b.notes]
+                      .filter(Boolean)
+                      .join(' • ') || '—',
+                    delivery: `${b.deliveryTime ?? b.deliveryCommitmentDays ?? b.deliveryDays ?? 0} days`,
+                    amount: `${b.currency || 'ETB'} ${Number(b.totalAmount ?? b.bidAmount ?? 0).toLocaleString()}`,
+                    docs: `${b.documentCount || 0} file(s)`
                   }))
                 }
               ]

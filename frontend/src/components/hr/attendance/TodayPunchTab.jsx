@@ -43,6 +43,17 @@ function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   return Math.round(R * c);
 }
 
+const formatTime12h = (timeStr) => {
+  if (!timeStr || typeof timeStr !== 'string' || !timeStr.includes(':')) return timeStr || '—';
+  const [hStr, mStr] = timeStr.split(':');
+  const h = parseInt(hStr, 10);
+  const m = parseInt(mStr, 10);
+  if (Number.isNaN(h) || Number.isNaN(m)) return timeStr;
+  const suffix = h >= 12 ? 'PM' : 'AM';
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${String(hour12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${suffix}`;
+};
+
 export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, onNavigateToConfig, canConfig }) {
   const { t, i18n } = useTranslation();
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -246,11 +257,12 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
   const morningStartTime = config?.morningTime?.startTime || '08:30';
   const morningEndTime = config?.morningTime?.endTime || '12:30';
   const lunchStartTime = config?.lunchTime?.startTime || config?.morningTime?.endTime || '12:30';
-  const lunchEndTime = config?.lunchTime?.endTime || config?.afternoonTime?.startTime || '07:30';
-  const afternoonStartTime = config?.afternoonTime?.startTime || '07:30';
+  const lunchEndTime = config?.lunchTime?.endTime || config?.afternoonTime?.startTime || '13:30';
+  const afternoonStartTime = config?.afternoonTime?.startTime || '13:30';
   const afternoonEndTime = config?.afternoonTime?.endTime || '17:30';
   const lateGrace = config?.lateAllowedMinutes ?? 15;
   const earlyGrace = config?.earlyLeaveAllowedMinutes ?? 15;
+  const overtimeAfterMins = config?.overtimeStartAfterMinutes ?? 30;
 
   // Real-time calculation of timing status
   const timingStatus = useMemo(() => {
@@ -285,7 +297,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
 
     const isEarlyMorningLeave = curMinutes < lStartTotal - earlyGrace;
     const isEarlyAfternoonLeave = curMinutes < aEndTotal - earlyGrace;
-    const isOvertimeNow = curMinutes >= aEndTotal + 30;
+    const isOvertimeNow = curMinutes >= aEndTotal + overtimeAfterMins;
 
     return {
       isLunchTime,
@@ -295,7 +307,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
       isEarlyAfternoonLeave,
       isOvertimeNow
     };
-  }, [currentTime, morningStartTime, morningEndTime, lunchStartTime, lunchEndTime, afternoonStartTime, afternoonEndTime, lateGrace, earlyGrace]);
+  }, [currentTime, morningStartTime, morningEndTime, lunchStartTime, lunchEndTime, afternoonStartTime, afternoonEndTime, lateGrace, earlyGrace, overtimeAfterMins]);
 
   return (
     <div className="space-y-6">
@@ -708,7 +720,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               <span>🌅 Morning Entrance</span>
             </span>
             <p className="text-base font-black font-mono text-slate-900 dark:text-white">
-              {morningStartTime}
+              {formatTime12h(morningStartTime)}
             </p>
             <p className="text-[11px] text-slate-400">
               Grace up to <span className="font-semibold text-slate-600 dark:text-slate-300">+{lateGrace}m</span>
@@ -721,10 +733,10 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               <span>🥪 Lunch Departure</span>
             </span>
             <p className="text-base font-black font-mono text-amber-800 dark:text-amber-300">
-              {lunchStartTime}
+              {formatTime12h(lunchStartTime)}
             </p>
             <p className="text-[11px] text-slate-400">
-              Break: <span className="font-semibold text-slate-600 dark:text-slate-300">{lunchStartTime} – {lunchEndTime}</span>
+              Break: <span className="font-semibold text-slate-600 dark:text-slate-300">{formatTime12h(lunchStartTime)} – {formatTime12h(lunchEndTime)}</span>
             </p>
           </div>
 
@@ -734,7 +746,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               <span>☀️ Afternoon Return</span>
             </span>
             <p className="text-base font-black font-mono text-slate-900 dark:text-white">
-              {afternoonStartTime}
+              {formatTime12h(afternoonStartTime)}
             </p>
             <p className="text-[11px] text-slate-400">
               Grace up to <span className="font-semibold text-slate-600 dark:text-slate-300">+{lateGrace}m</span>
@@ -747,10 +759,10 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               <span>🏁 Day Departure</span>
             </span>
             <p className="text-base font-black font-mono text-slate-900 dark:text-white">
-              {afternoonEndTime}
+              {formatTime12h(afternoonEndTime)}
             </p>
             <p className="text-[11px] text-slate-400">
-              Overtime after <span className="font-semibold text-slate-600 dark:text-slate-300">+30m</span>
+              Overtime after <span className="font-semibold text-slate-600 dark:text-slate-300">+{overtimeAfterMins}m</span>
             </p>
           </div>
         </div>
@@ -776,7 +788,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               </h3>
             </div>
             <span className="text-xs font-mono font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-md">
-              {config?.morningTime?.startTime || '08:30'} – {config?.morningTime?.endTime || '12:30'}
+              {formatTime12h(morningStartTime)} – {formatTime12h(morningEndTime)}
             </span>
           </div>
 
@@ -888,7 +900,7 @@ export default function TodayPunchTab({ config, todayLog, onAttendanceChanged, o
               </h3>
             </div>
             <span className="text-xs font-mono font-semibold text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-2 py-0.5 rounded-md">
-              {config?.afternoonTime?.startTime || '07:30'} – {config?.afternoonTime?.endTime || '17:30'}
+              {formatTime12h(afternoonStartTime)} – {formatTime12h(afternoonEndTime)}
             </span>
           </div>
 

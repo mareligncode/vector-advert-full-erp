@@ -44,6 +44,12 @@ export default function StaffRequisitionList() {
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
+  const [approveModal, setApproveModal] = useState({
+    isOpen: false,
+    request: null,
+    comment: '',
+    items: []
+  });
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [targetRequestId, setTargetRequestId] = useState(null);
   const [rejectionReason, setRejectionReason] = useState('');
@@ -125,6 +131,7 @@ export default function StaffRequisitionList() {
       [
         r.requestCode,
         r.requestedBy?.email,
+        r.approvedBy?.email,
         r.purpose,
         r.requestType,
         r.approvalStatus,
@@ -133,11 +140,47 @@ export default function StaffRequisitionList() {
       ].join(' ')
   });
 
-  const handleApprove = async (id) => {
+  const openApproveModal = (req) => {
+    setErrorMsg('');
+    setApproveModal({
+      isOpen: true,
+      request: req,
+      comment: '',
+      items: (req.items || []).map((it) => ({
+        _id: it._id,
+        itemName: it.stockItemId?.name || it.itemName || 'Item',
+        unit: it.stockItemId?.unit || it.unit || '',
+        baseUnit: it.baseUnit || it.stockItemId?.baseUnit || '',
+        multiplier: Number(it.multiplier || it.stockItemId?.multiplier || 1) || 1,
+        requestedQuantity: Number(it.requestedQuantity ?? it.quantity ?? 0),
+        requestedTotalQuantity: Number(it.requestedTotalQuantity ?? 0),
+        approvedQuantity: Number(it.requestedQuantity ?? it.quantity ?? 0)
+      }))
+    });
+  };
+
+  const handleConfirmApprove = async (e) => {
+    e.preventDefault();
+    if (!approveModal.request) return;
     try {
       setSaving(true);
-      await storeRequestService.approveStaffRequest(id);
-      setSuccessMsg('Requisition approved successfully! Items can now be issued via SIV.');
+      setErrorMsg('');
+      await storeRequestService.approveStaffRequest(approveModal.request._id, {
+        approvalComment: approveModal.comment.trim() || undefined,
+        items: approveModal.items.map((it) => ({
+          _id: it._id,
+          approvedQuantity: Math.min(
+            Math.max(0, Number(it.approvedQuantity) || 0),
+            Number(it.requestedQuantity) || 0
+          )
+        }))
+      });
+      setSuccessMsg(
+        isAmharic
+          ? 'መጠየቂያው በተፈቀደው መጠን ጸድቋል! በSIV ወጪ ማድረግ ይቻላል።'
+          : 'Requisition approved with allowed quantities! Items can now be issued via SIV.'
+      );
+      setApproveModal({ isOpen: false, request: null, comment: '', items: [] });
       fetchData();
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to approve request');
@@ -364,7 +407,9 @@ export default function StaffRequisitionList() {
                   <th className="pb-3">{isAmharic ? 'ጠያቂና ዓላማ' : 'Requested By & Purpose'}</th>
                   <th className="pb-3">{isAmharic ? 'አይነት' : 'Type'}</th>
                   <th className="pb-3">{isAmharic ? 'የተጠየቁ ዕቃዎች' : 'Items Requested'}</th>
+                  <th className="pb-3">{isAmharic ? 'የተፈቀደ መጠን' : 'Allowed Qty'}</th>
                   <th className="pb-3">{isAmharic ? 'ይሁንታ' : 'Approval'}</th>
+                  <th className="pb-3">{isAmharic ? 'ያጸደቀው' : 'Approved By'}</th>
                   <th className="pb-3">{isAmharic ? 'ወጪ ሁኔታ' : 'Issuance'}</th>
                   <th className="pb-3 text-right pr-1">{isAmharic ? 'የመጋዘን ተግባር' : 'Store Actions'}</th>
                 </tr>
@@ -372,7 +417,8 @@ export default function StaffRequisitionList() {
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
                 {paginatedRequests.map((r) => {
                   const isPending = r.approvalStatus === 'pending';
-                  const isApproved = r.approvalStatus === 'approved';
+                  const isApproved =
+                    r.approvalStatus === 'approved' || r.approvalStatus === 'partially_approved';
                   const isIssued = r.issuedStatus === 'fully_issued';
 
                   return (
@@ -413,32 +459,95 @@ export default function StaffRequisitionList() {
                         ))}
                       </td>
 
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        {isPending ? (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        ) : (
+                          r.items?.map((it, idx) => {
+                            const allowedQty = Number(it.approvedQuantity ?? 0);
+                            const reqQty = Number(it.requestedQuantity ?? it.quantity ?? 0);
+                            const unit = it.stockItemId?.unit || it.unit || '';
+                            const baseUnit = it.baseUnit || it.stockItemId?.baseUnit || '';
+                            const reduced = allowedQty < reqQty && r.approvalStatus !== 'rejected';
+                            return (
+                              <div key={idx} className="text-[11px] flex items-center gap-1 flex-wrap">
+                                <span
+                                  className={`font-mono font-bold ${
+                                    r.approvalStatus === 'rejected' || allowedQty === 0
+                                      ? 'text-rose-400'
+                                      : reduced
+                                      ? 'text-amber-500'
+                                      : 'text-emerald-400'
+                                  }`}
+                                >
+                                  {r.approvalStatus === 'rejected' ? 0 : allowedQty} {unit}
+                                </span>
+                                {it.approvedTotalQuantity > 0 && baseUnit && baseUnit !== unit && (
+                                  <span className="font-mono text-slate-400">
+                                    ({it.approvedTotalQuantity} {baseUnit})
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </td>
+
                       <td className="py-3.5">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase ${
                             isPending
                               ? 'bg-amber-500/15 text-amber-500'
+                              : r.approvalStatus === 'partially_approved'
+                              ? 'bg-sky-500/15 text-sky-400'
                               : isApproved
                               ? 'bg-emerald-500/15 text-emerald-400'
                               : 'bg-rose-500/15 text-rose-400'
                           }`}
                         >
-                          {r.approvalStatus}
+                          {r.approvalStatus?.replace('_', ' ')}
                         </span>
                       </td>
 
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        {r.approvedBy?.email ? (
+                          <div>
+                            <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                              {r.approvedBy.email}
+                            </div>
+                            {r.approvedAt && (
+                              <div className="text-[10px] text-slate-400">
+                                {new Date(r.approvedAt).toLocaleDateString()}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">—</span>
+                        )}
+                      </td>
+
                       <td className="py-3.5">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-mono ${
-                            isIssued
-                              ? 'bg-emerald-500/10 text-emerald-400'
-                              : r.issuedStatus === 'partially_issued'
-                              ? 'bg-sky-500/10 text-sky-400'
-                              : 'bg-slate-500/10 text-slate-400'
-                          }`}
-                        >
-                          {r.issuedStatus || 'not_issued'}
-                        </span>
+                        {(() => {
+                          const rawStatus = r.issuedStatus || 'not_issued';
+                          const displayStatus =
+                            r.approvalStatus === 'partially_approved' &&
+                            (rawStatus === 'unissued' || rawStatus === 'not_issued')
+                              ? 'partially_issued'
+                              : rawStatus;
+                          return (
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-md text-[10px] font-mono ${
+                                isIssued
+                                  ? 'bg-emerald-500/10 text-emerald-400'
+                                  : displayStatus === 'partially_issued'
+                                  ? 'bg-sky-500/10 text-sky-400'
+                                  : 'bg-slate-500/10 text-slate-400'
+                              }`}
+                            >
+                              {displayStatus}
+                            </span>
+                          );
+                        })()}
                       </td>
 
                       <td className="py-3.5 pr-1 text-right">
@@ -464,7 +573,7 @@ export default function StaffRequisitionList() {
                             <>
                               <button
                                 type="button"
-                                onClick={() => handleApprove(r._id)}
+                                onClick={() => openApproveModal(r)}
                                 disabled={saving}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 font-bold text-[11px] transition-colors cursor-pointer"
                               >
@@ -858,6 +967,126 @@ export default function StaffRequisitionList() {
           </div>
         </div>
       )}
+      {/* Approve & Set Allowed Quantities Modal */}
+      {approveModal.isOpen && approveModal.request && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-sm">
+          <form
+            onSubmit={handleConfirmApprove}
+            className="w-full max-w-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-base font-black text-emerald-400 flex items-center gap-2">
+                  <Check className="w-5 h-5" />
+                  <span>
+                    {isAmharic
+                      ? `መጠየቂያ አጽድቅና መጠን ወስን (${approveModal.request.requestCode})`
+                      : `Approve & Set Allowed Qty (${approveModal.request.requestCode})`}
+                  </span>
+                </h3>
+                <p className="text-[11px] text-slate-400 mt-0.5">
+                  {approveModal.request.requestedBy?.email || 'Staff'} • {approveModal.request.purpose || ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setApproveModal({ isOpen: false, request: null, comment: '', items: [] })}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+              {approveModal.items.map((it, idx) => {
+                const hasDualUnit = Boolean(it.baseUnit && it.unit && it.baseUnit !== it.unit);
+                const allowedBase = Number(((Number(it.approvedQuantity) || 0) * it.multiplier).toFixed(4));
+                return (
+                  <div
+                    key={it._id || idx}
+                    className="p-3 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-bold text-slate-900 dark:text-white truncate">{it.itemName}</div>
+                      <div className="text-[11px] text-slate-400 font-mono">
+                        {isAmharic ? 'የተጠየቀ:' : 'Requested:'} {it.requestedQuantity} {it.unit}
+                        {hasDualUnit ? ` (${it.requestedTotalQuantity} ${it.baseUnit})` : ''}
+                      </div>
+                      {hasDualUnit && (
+                        <div className="text-[10px] text-[#00ced1] font-mono">
+                          {isAmharic ? 'የተፈቀደ:' : 'Allowed:'} {allowedBase} {it.baseUnit}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <input
+                        type="number"
+                        min="0"
+                        max={it.requestedQuantity}
+                        step="any"
+                        required
+                        value={it.approvedQuantity}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setApproveModal((prev) => {
+                            const updated = [...prev.items];
+                            updated[idx] = { ...updated[idx], approvedQuantity: val };
+                            return { ...prev, items: updated };
+                          });
+                        }}
+                        className="w-24 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 font-mono font-bold text-right text-emerald-400 focus:outline-none focus:border-emerald-500"
+                      />
+                      <span className="text-[11px] font-mono text-slate-400 w-12 truncate">{it.unit}</span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {isAmharic ? 'የማጽደቂያ ማስታወሻ (አማራጭ)' : 'Approval Comment (Optional)'}
+              </label>
+              <textarea
+                rows={2}
+                value={approveModal.comment}
+                onChange={(e) => setApproveModal((prev) => ({ ...prev, comment: e.target.value }))}
+                placeholder={
+                  isAmharic
+                    ? 'ምሳሌ፡ ባለው ክምችት መሰረት መጠኑ ተቀንሷል...'
+                    : 'e.g. Reduced quantity based on available stock...'
+                }
+                className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 resize-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => setApproveModal({ isOpen: false, request: null, comment: '', items: [] })}
+                className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-semibold cursor-pointer"
+              >
+                {isAmharic ? 'ሰርዝ' : 'Cancel'}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold cursor-pointer disabled:opacity-50"
+              >
+                {saving
+                  ? isAmharic
+                    ? 'በማጽደቅ ላይ...'
+                    : 'Approving...'
+                  : isAmharic
+                  ? 'ማጽደቅን አረጋግጥ'
+                  : 'Confirm Approval'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {/* Universal Evidence & Notes Drawer */}
       <EvidenceDrawer
         isOpen={evidenceDrawer.isOpen}

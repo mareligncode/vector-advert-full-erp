@@ -18,7 +18,7 @@ import { attendanceService } from '../../../services/hrService';
 import StatusBadge from '../StatusBadge';
 import AttendanceDetailModal from './AttendanceDetailModal';
 
-export default function MyAttendanceTab() {
+export default function MyAttendanceTab({ config = null }) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState([]);
@@ -421,6 +421,7 @@ export default function MyAttendanceTab() {
         isOpen={Boolean(selectedRecord)}
         onClose={() => setSelectedRecord(null)}
         record={selectedRecord}
+        config={config}
       />
     </div>
   );

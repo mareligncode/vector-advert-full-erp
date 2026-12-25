@@ -425,13 +425,19 @@ export default function PurchaserGRVList() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold whitespace-nowrap">
                   <th className="pb-3 pl-1">{isAmharic ? 'የGRV ኮድ' : 'GRV Code'}</th>
                   <th className="pb-3">{isAmharic ? 'አቅራቢና PO' : 'Supplier & PO'}</th>
                   <th className="pb-3">{isAmharic ? 'ደረሰኞች' : 'Invoices'}</th>
                   <th className="pb-3">{isAmharic ? 'መጋዘን' : 'Warehouse'}</th>
-                  <th className="pb-3">{isAmharic ? 'የገቡ ዕቃዎች' : 'Delivered Items'}</th>
-                  <th className="pb-3 text-right pr-1">{isAmharic ? 'የመጋዘን ኃላፊ ማረጋገጫ' : 'Storekeeper Acceptance'}</th>
+                  <th className="pb-3">{isAmharic ? 'ዕቃ / ብዛት / መለኪያ' : 'Item / Qty & Unit'}</th>
+                  {canViewFinancials && (
+                    <>
+                      <th className="pb-3 text-right">{isAmharic ? 'የአንዱ ዋጋ' : 'Unit Price'}</th>
+                      <th className="pb-3 text-right">{isAmharic ? 'ጠቅላላ ዋጋ' : 'Total Price'}</th>
+                    </>
+                  )}
+                  <th className="pb-3 text-right pr-1">{isAmharic ? 'ሁኔታና ተግባር' : 'Acceptance & Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60">
@@ -486,16 +492,64 @@ export default function PurchaserGRVList() {
                         {g.warehouseId?.name || 'Store'}
                       </td>
 
-                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
-                        {g.items?.map((it, idx) => (
-                          <div key={idx} className="text-[11px] flex items-center gap-1">
-                            <span className="font-semibold">{it.itemName || it.stockItemId?.name}:</span>
-                            <span className="font-mono text-[#00ced1] font-bold">
-                              {it.receivedQuantity || it.quantity} {it.unit}
-                            </span>
-                          </div>
-                        ))}
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300 align-top">
+                        <div className="space-y-1">
+                          {g.items?.map((it, idx) => {
+                            const qty = it.receivedQuantity ?? it.quantity ?? 0;
+                            const unit = it.unit || it.stockItemId?.unit || '';
+                            const baseUnit = it.baseUnit || it.stockItemId?.baseUnit || '';
+                            const baseTotal = it.receivedTotalQuantity ?? 0;
+                            return (
+                              <div key={idx} className="text-[11px] flex items-center gap-1.5 whitespace-nowrap">
+                                <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                  {it.itemName || it.stockItemId?.name || 'Item'}:
+                                </span>
+                                <span className="font-mono text-[#00ced1] font-bold">
+                                  {Number(qty).toLocaleString()} {unit}
+                                </span>
+                                {baseTotal > 0 && baseUnit && baseUnit !== unit && (
+                                  <span className="font-mono text-[10px] text-slate-400">
+                                    ({Number(baseTotal).toLocaleString()} {baseUnit})
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </td>
+
+                      {canViewFinancials && (
+                        <>
+                          <td className="py-3.5 text-right font-mono align-top whitespace-nowrap">
+                            <div className="space-y-1">
+                              {g.items?.map((it, idx) => (
+                                <div key={idx} className="text-[11px] text-slate-700 dark:text-slate-300">
+                                  ETB {Number(it.unitCost || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  {it.unit ? <span className="text-[10px] text-slate-400">/{it.unit}</span> : null}
+                                </div>
+                              ))}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 text-right font-mono align-top whitespace-nowrap">
+                            <div className="space-y-1">
+                              {g.items?.map((it, idx) => (
+                                <div key={idx} className="text-[11px] text-slate-600 dark:text-slate-300">
+                                  ETB {Number(it.totalCost || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                </div>
+                              ))}
+                              {(g.items?.length > 1 || Number(g.totalAmount || 0) > 0) && (
+                                <div className="pt-1 mt-1 border-t border-slate-200 dark:border-slate-700/80 text-xs font-extrabold text-[#00ced1]">
+                                  ETB {Number(g.totalAmount || 0).toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                                  {g.includeVat && (
+                                    <span className="block text-[9px] font-normal text-slate-400">incl. VAT</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </>
+                      )}
 
                       <td className="py-3.5 pr-1 text-right">
                         <div className="flex items-center justify-end gap-2">
@@ -813,17 +867,16 @@ export default function PurchaserGRVList() {
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                               <label className="block text-[11px] font-semibold text-slate-500 mb-0.5">
-                                {isAmharic ? 'የዕቃ ኮድ *' : 'Item Code *'}
+                                {isAmharic ? 'የዕቃ ኮድ (በራሱ የሚፈጠር)' : 'Item Code (Auto-generated)'}
                               </label>
                               <input
                                 type="text"
-                                required
+                                readOnly
                                 value={row.itemCode}
-                                onChange={(e) => handleItemChange(idx, 'itemCode', e.target.value)}
-                                className={`w-full p-1.5 rounded-lg bg-white dark:bg-[#121c2e] border font-mono text-xs ${
+                                className={`w-full p-1.5 rounded-lg bg-slate-100 dark:bg-[#0b1220] border font-mono text-xs cursor-not-allowed focus:outline-none ${
                                   codeConflict
                                     ? 'border-amber-500 text-amber-500'
-                                    : 'border-slate-200 dark:border-slate-700'
+                                    : 'border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400'
                                 }`}
                               />
                               <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -833,7 +886,7 @@ export default function PurchaserGRVList() {
                                     : 'Code exists — backend will auto-assign next'
                                   : isAmharic
                                   ? 'ካለው ተከታይ ኮድ የቀጠለ'
-                                  : 'Continued from existing catalog'}
+                                  : 'Auto-generated from catalog'}
                               </span>
                             </div>
 

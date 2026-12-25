@@ -47,11 +47,39 @@ const bidSchema = new mongoose.Schema(
       type: String,
       trim: true
     },
+    contactPerson: {
+      type: String,
+      trim: true
+    },
     supplierEmail: {
       type: String,
       trim: true
     },
     supplierPhone: {
+      type: String,
+      trim: true
+    },
+    companyAddress: {
+      type: String,
+      trim: true
+    },
+    businessType: {
+      type: String,
+      trim: true
+    },
+    tinNumber: {
+      type: String,
+      trim: true
+    },
+    businessLicenseNumber: {
+      type: String,
+      trim: true
+    },
+    vatRegistered: {
+      type: Boolean,
+      default: false
+    },
+    vatNumber: {
       type: String,
       trim: true
     },
@@ -63,9 +91,22 @@ const bidSchema = new mongoose.Schema(
       type: Date,
       default: Date.now
     },
+    currency: {
+      type: String,
+      trim: true,
+      default: 'ETB'
+    },
     subtotal: {
       type: Number,
       default: 0
+    },
+    discountAmount: {
+      type: Number,
+      default: 0
+    },
+    taxRate: {
+      type: Number,
+      default: 15
     },
     taxAmount: {
       type: Number,
@@ -75,15 +116,45 @@ const bidSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    bidBondAmount: {
+      type: Number,
+      default: 0
+    },
     totalAmount: {
       type: Number,
       required: true
     },
+    bidValidityDays: {
+      type: Number,
+      default: 30
+    },
     deliveryTime: {
       type: String
     },
+    deliveryLocation: {
+      type: String,
+      trim: true
+    },
     paymentTerms: {
-      type: String
+      type: String,
+      trim: true
+    },
+    warrantyTerms: {
+      type: String,
+      trim: true
+    },
+    technicalSpecs: {
+      type: String,
+      trim: true
+    },
+    notes: {
+      type: String,
+      trim: true
+    },
+    submittedFrom: {
+      type: String,
+      enum: ['public', 'internal'],
+      default: 'internal'
     },
     status: {
       type: String,

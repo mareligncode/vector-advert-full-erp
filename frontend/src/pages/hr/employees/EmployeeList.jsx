@@ -36,6 +36,7 @@ import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import EmployeeFormModal from '../../../components/hr/EmployeeFormModal';
 import EmployeeDetailModal from '../../../components/hr/EmployeeDetailModal';
+import TablePagination from '../../../components/common/TablePagination';
 import {
   canCreateEmployee,
   canEditEmployee,
@@ -97,7 +98,23 @@ export default function EmployeeList() {
       if (res.success && res.data) {
         setEmployees(res.data);
         if (res.pagination) {
-          setPagination(res.pagination);
+          setPagination({
+            page: Number(res.pagination.page) || page,
+            limit: Number(res.pagination.limit) || limit,
+            total: Number(res.pagination.total) || res.data.length,
+            pages: Math.max(1, Number(res.pagination.pages || res.pagination.totalPages) || 1)
+          });
+        } else {
+          const total = Number(res.total ?? res.count ?? res.data.length);
+          const resolvedPage = Number(res.page) || page;
+          const resolvedLimit = Number(limit) || 10;
+          const resolvedPages = Math.max(1, Number(res.totalPages) || Math.ceil(total / resolvedLimit));
+          setPagination({
+            page: resolvedPage,
+            limit: resolvedLimit,
+            total,
+            pages: resolvedPages
+          });
         }
       }
     } catch (err) {
@@ -893,47 +910,14 @@ export default function EmployeeList() {
         )}
 
         {/* Pagination Bar */}
-        <div className="p-3 sm:p-4 border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/50 dark:bg-[#152238]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
-          <div>
-            {t('employee.showingRange', { shown: filteredEmployees.length, total: pagination.total || employees.length })}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-[11px] text-slate-400">{t('employee.rowsPerPage')}</span>
-            <select
-              value={pagination.limit}
-              onChange={(e) => fetchEmployees(1, Number(e.target.value))}
-              className="px-2 py-1 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-xs font-bold"
-            >
-              <option value="10">10</option>
-              <option value="20">20</option>
-              <option value="50">50</option>
-              <option value="100">100</option>
-            </select>
-
-            <div className="flex items-center gap-1 ml-2">
-              <button
-                type="button"
-                onClick={() => fetchEmployees(pagination.page - 1, pagination.limit)}
-                disabled={pagination.page <= 1}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="px-2 font-bold text-slate-700 dark:text-slate-300">
-                {pagination.page} / {pagination.pages || 1}
-              </span>
-              <button
-                type="button"
-                onClick={() => fetchEmployees(pagination.page + 1, pagination.limit)}
-                disabled={pagination.page >= (pagination.pages || 1)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        </div>
+        <TablePagination
+          totalItems={pagination.total || filteredEmployees.length}
+          page={pagination.page}
+          rowsPerPage={pagination.limit}
+          onPageChange={(nextPage) => fetchEmployees(nextPage, pagination.limit)}
+          onRowsPerPageChange={(nextLimit) => fetchEmployees(1, nextLimit)}
+          className="px-4 pb-4 mt-0 bg-slate-50/50 dark:bg-[#152238]/30"
+        />
       </div>
 
       {/* CREATE Personnel Modal */}

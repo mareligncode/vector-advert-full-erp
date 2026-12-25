@@ -51,8 +51,10 @@ export default function SupplierCreditList() {
     phone: '',
     email: '',
     tin: '',
-    paymentTerms: 'Credit - 30 days',
-    address: 'Addis Ababa'
+    businessType: '',
+    location: '',
+    itemDescription: '',
+    paymentTerms: 'Credit - 30 days'
   });
 
   // Form: Record Payment
@@ -87,13 +89,42 @@ export default function SupplierCreditList() {
     fetchData();
   }, []);
 
+  const getNextSupplierCode = (existingSuppliers = []) => {
+    const year = new Date().getFullYear();
+    const yearPattern = new RegExp(`^SUP-${year}-(\\d+)$`, 'i');
+    const genericPattern = /^SUP-(?:\d{4}-)?(\d+)$/i;
+    let maxSeq = 0;
+    existingSuppliers.forEach((s) => {
+      const m = String(s?.code || '').trim().match(yearPattern) || String(s?.code || '').trim().match(genericPattern);
+      if (m && m[1]) {
+        const n = parseInt(m[1], 10);
+        if (n > maxSeq) maxSeq = n;
+      }
+    });
+    return `SUP-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
+  };
+
   const handleCreateSupplier = async (e) => {
     e.preventDefault();
     try {
       setSaving(true);
       setErrorMsg('');
-      await supplierCreditService.createSupplier(supplierForm);
+      await supplierCreditService.createSupplier({
+        ...supplierForm,
+        code: undefined
+      });
       setSuccessMsg('Supplier added to directory!');
+      setSupplierForm({
+        name: '',
+        code: '',
+        phone: '',
+        email: '',
+        tin: '',
+        businessType: '',
+        location: '',
+        itemDescription: '',
+        paymentTerms: 'Credit - 30 days'
+      });
       setModalOpen(false);
       fetchData();
     } catch (err) {
@@ -163,7 +194,8 @@ export default function SupplierCreditList() {
   );
 
   const suppliersPag = useSearchPagination(suppliers, {
-    searchExtractor: (s) => [s.code, s.name, s.phone, s.email, s.tin, s.paymentTerms, s.status].join(' ')
+    searchExtractor: (s) =>
+      [s.code, s.name, s.phone, s.email, s.tin, s.businessType, s.location, s.itemDescription, s.paymentTerms, s.status].join(' ')
   });
   const creditsPag = useSearchPagination(filteredCredits, {
     searchExtractor: (c) =>
@@ -210,6 +242,10 @@ export default function SupplierCreditList() {
             <button
               type="button"
               onClick={() => {
+                setSupplierForm((prev) => ({
+                  ...prev,
+                  code: getNextSupplierCode(suppliers)
+                }));
                 setModalOpen(true);
                 setErrorMsg('');
                 setSuccessMsg('');
@@ -341,6 +377,9 @@ export default function SupplierCreditList() {
                 <thead>
                   <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-semibold">
                     <th className="pb-3 pl-1">{isAmharic ? 'የአቅራቢ ኮድና ስም' : 'Supplier Code & Name'}</th>
+                    <th className="pb-3">{isAmharic ? 'የስራ ዘርፍ' : 'Business Type'}</th>
+                    <th className="pb-3">{isAmharic ? 'አድራሻ / ቦታ' : 'Location'}</th>
+                    <th className="pb-3">{isAmharic ? 'የእቃ መግለጫ' : 'Item Description'}</th>
                     <th className="pb-3">{isAmharic ? 'መገናኛ' : 'Contact Details'}</th>
                     <th className="pb-3">{isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms'}</th>
                     <th className="pb-3">{isAmharic ? 'የTIN ቁጥር' : 'TIN Number'}</th>
@@ -354,6 +393,18 @@ export default function SupplierCreditList() {
                       <td className="py-3.5 pl-1 font-medium text-slate-900 dark:text-slate-100">
                         <span className="font-mono text-[11px] text-[#00ced1] block font-bold">{s.code}</span>
                         <span className="font-semibold text-slate-900 dark:text-white">{s.name}</span>
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        {s.businessType || '—'}
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300">
+                        {s.location || s.address?.city || '—'}
+                      </td>
+
+                      <td className="py-3.5 text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={s.itemDescription || ''}>
+                        {s.itemDescription || '—'}
                       </td>
 
                       <td className="py-3.5 text-slate-600 dark:text-slate-300">
@@ -710,13 +761,12 @@ export default function SupplierCreditList() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold mb-1">Code</label>
+                  <label className="block font-semibold mb-1">Code (Auto-generated)</label>
                   <input
                     type="text"
-                    placeholder="e.g. SUP-001"
                     value={supplierForm.code}
-                    onChange={(e) => setSupplierForm({ ...supplierForm, code: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                    readOnly
+                    className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed focus:outline-none"
                   />
                 </div>
                 <div>
@@ -753,6 +803,40 @@ export default function SupplierCreditList() {
                     className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
                   />
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'የስራ ዘርፍ (Business Type)' : 'Business Type'}</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Importer, Wholesaler, Manufacturer"
+                    value={supplierForm.businessType}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, businessType: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">{isAmharic ? 'ቦታ / አድራሻ (Location)' : 'Location'}</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Bole, Addis Ababa"
+                    value={supplierForm.location}
+                    onChange={(e) => setSupplierForm({ ...supplierForm, location: e.target.value })}
+                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold mb-1">{isAmharic ? 'የእቃ መግለጫ (Item Description)' : 'Item Description'}</label>
+                <textarea
+                  rows={2}
+                  placeholder="e.g. Vinyl rolls, eco-solvent inks, acrylic sheets, aluminum profiles..."
+                  value={supplierForm.itemDescription}
+                  onChange={(e) => setSupplierForm({ ...supplierForm, itemDescription: e.target.value })}
+                  className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 resize-none"
+                />
               </div>
 
               <div>
@@ -927,8 +1011,10 @@ export default function SupplierCreditList() {
                     { label: isAmharic ? 'ስልክ' : 'Phone', value: viewRecord.data?.phone || 'N/A', mono: true },
                     { label: isAmharic ? 'ኢሜይል' : 'Email', value: viewRecord.data?.email || 'N/A' },
                     { label: isAmharic ? 'የTIN ቁጥር' : 'TIN Number', value: viewRecord.data?.tin || 'N/A', mono: true },
+                    { label: isAmharic ? 'የስራ ዘርፍ' : 'Business Type', value: viewRecord.data?.businessType || '—' },
+                    { label: isAmharic ? 'ቦታ / አድራሻ' : 'Location', value: viewRecord.data?.location || viewRecord.data?.address?.city || '—' },
                     { label: isAmharic ? 'የክፍያ ሁኔታ' : 'Payment Terms', value: viewRecord.data?.paymentTerms || 'Credit - 30 days' },
-                    { label: isAmharic ? 'አድራሻ' : 'Address', value: viewRecord.data?.address || '—', span: 2 },
+                    { label: isAmharic ? 'የእቃ መግለጫ' : 'Item Description', value: viewRecord.data?.itemDescription || '—', span: 2 },
                     { label: isAmharic ? 'ማስታወሻ' : 'Notes', value: viewRecord.data?.notes || '—', span: 2 }
                   ]
                 }

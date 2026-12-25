@@ -30,8 +30,8 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
   const [morningStart, setMorningStart] = useState('08:30');
   const [morningEnd, setMorningEnd] = useState('12:30');
   const [lunchStart, setLunchStart] = useState('12:30');
-  const [lunchEnd, setLunchEnd] = useState('07:30');
-  const [afternoonStart, setAfternoonStart] = useState('07:30');
+  const [lunchEnd, setLunchEnd] = useState('13:30');
+  const [afternoonStart, setAfternoonStart] = useState('13:30');
   const [afternoonEnd, setAfternoonEnd] = useState('17:30');
 
   const [isSelfieRequired, setIsSelfieRequired] = useState(true);
@@ -39,6 +39,7 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
   const [autoOvertimeAllow, setAutoOvertimeAllow] = useState(false);
   const [lateAllowedMinutes, setLateAllowedMinutes] = useState(15);
   const [earlyLeaveAllowedMinutes, setEarlyLeaveAllowedMinutes] = useState(15);
+  const [overtimeStartAfterMinutes, setOvertimeStartAfterMinutes] = useState(30);
   const [maxAllowedDistanceMeters, setMaxAllowedDistanceMeters] = useState(200);
 
   const [offices, setOffices] = useState([]);
@@ -68,8 +69,8 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
       setMorningStart(initialConfig.morningTime?.startTime || '08:30');
       setMorningEnd(initialConfig.morningTime?.endTime || '12:30');
       setLunchStart(initialConfig.lunchTime?.startTime || initialConfig.morningTime?.endTime || '12:30');
-      setLunchEnd(initialConfig.lunchTime?.endTime || initialConfig.afternoonTime?.startTime || '07:30');
-      setAfternoonStart(initialConfig.afternoonTime?.startTime || '07:30');
+      setLunchEnd(initialConfig.lunchTime?.endTime || initialConfig.afternoonTime?.startTime || '13:30');
+      setAfternoonStart(initialConfig.afternoonTime?.startTime || '13:30');
       setAfternoonEnd(initialConfig.afternoonTime?.endTime || '17:30');
 
       setIsSelfieRequired(initialConfig.isSelfieRequired ?? true);
@@ -77,6 +78,7 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
       setAutoOvertimeAllow(initialConfig.autoOvertimeAllow ?? false);
       setLateAllowedMinutes(initialConfig.lateAllowedMinutes ?? 15);
       setEarlyLeaveAllowedMinutes(initialConfig.earlyLeaveAllowedMinutes ?? 15);
+      setOvertimeStartAfterMinutes(initialConfig.overtimeStartAfterMinutes ?? 30);
       setMaxAllowedDistanceMeters(initialConfig.maxAllowedDistanceMeters ?? 200);
 
       setOffices(
@@ -225,6 +227,7 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
           autoOvertimeAllow,
           lateAllowedMinutes: Number(lateAllowedMinutes),
           earlyLeaveAllowedMinutes: Number(earlyLeaveAllowedMinutes),
+          overtimeStartAfterMinutes: Number(overtimeStartAfterMinutes),
           maxAllowedDistanceMeters: Number(maxAllowedDistanceMeters),
           locationReferences: updated.map((o) => ({
             officeName: o.officeName,
@@ -264,6 +267,7 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
         autoOvertimeAllow,
         lateAllowedMinutes: Number(lateAllowedMinutes),
         earlyLeaveAllowedMinutes: Number(earlyLeaveAllowedMinutes),
+        overtimeStartAfterMinutes: Number(overtimeStartAfterMinutes),
         maxAllowedDistanceMeters: Number(maxAllowedDistanceMeters),
         locationReferences: offices.map((o) => ({
           officeName: o.officeName,
@@ -510,8 +514,8 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
           </div>
         </div>
 
-        {/* Grace Period & Default Max Distance */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2">
+        {/* Grace Period, Early Leave, Overtime Threshold & Max Distance */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
           <div>
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               {t('hrPages.attendance.gracePeriod')}
@@ -534,6 +538,19 @@ export default function AttendanceConfigTab({ initialConfig, onConfigUpdated }) 
               min="0"
               value={earlyLeaveAllowedMinutes}
               onChange={(e) => setEarlyLeaveAllowedMinutes(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#070b12] text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+              Overtime Start After (mins)
+            </label>
+            <input
+              type="number"
+              min="0"
+              value={overtimeStartAfterMinutes}
+              onChange={(e) => setOvertimeStartAfterMinutes(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-[#070b12] text-xs font-semibold text-slate-900 dark:text-white focus:outline-none focus:border-[#00ced1]"
             />
           </div>

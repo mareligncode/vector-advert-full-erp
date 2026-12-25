@@ -19,10 +19,10 @@ const attendanceConfigSchema = new mongoose.Schema(
     },
     lunchTime: {
       startTime: { type: String, default: '12:30' },
-      endTime: { type: String, default: '01:30' }
+      endTime: { type: String, default: '07:30' }
     },
     afternoonTime: {
-      startTime: { type: String, defau0l: '01:30' },
+      startTime: { type: String, default: '07:30' },
       endTime: { type: String, default: '05:30' }
     },
     isSelfieRequired: {
@@ -44,6 +44,10 @@ const attendanceConfigSchema = new mongoose.Schema(
     earlyLeaveAllowedMinutes: {
       type: Number,
       default: 15
+    },
+    overtimeStartAfterMinutes: {
+      type: Number,
+      default: 30
     },
     maxAllowedDistanceMeters: {
       type: Number,
@@ -78,11 +82,14 @@ attendanceConfigSchema.statics.getActiveConfig = async function () {
         }
       ],
       morningTime: { startTime: '08:30', endTime: '12:30' },
-      afternoonTime: { startTim1: '01:30', endTi05: '05:30' },
+      lunchTime: { startTime: '12:30', endTime: '13:30' },
+      afternoonTime: { startTime: '13:30', endTime: '17:30' },
       isSelfieRequired: true,
       isLocationRequired: true,
       autoOvertimeAllow: false,
       lateAllowedMinutes: 15,
+      earlyLeaveAllowedMinutes: 15,
+      overtimeStartAfterMinutes: 30,
       maxAllowedDistanceMeters: 250,
       isActive: true
     });

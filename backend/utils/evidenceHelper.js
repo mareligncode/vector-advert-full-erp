@@ -21,10 +21,11 @@ export async function attachFilesToEvidence({
   entityType,
   entityId,
   files = [],
-  user,
+  user = null,
   title = 'Document Attachment',
   description = '',
   note = '',
+  status = 'verified',
   session = null
 }) {
   if (!entityType || !entityId || !files || files.length === 0) {
@@ -39,7 +40,7 @@ export async function attachFilesToEvidence({
     evidence = new Evidence({
       entityType,
       entityId,
-      entityOwner: user?._id,
+      entityOwner: user?._id || null,
       attachments: [],
       notes: []
     });
@@ -65,17 +66,17 @@ export async function attachFilesToEvidence({
       fileName,
       mimeType,
       fileSize,
-      uploadedBy: user?._id,
-      status: 'verified',
-      reviewedBy: user?._id,
-      reviewedAt: new Date()
+      uploadedBy: user?._id || null,
+      status,
+      reviewedBy: status === 'verified' ? user?._id || null : null,
+      reviewedAt: status === 'verified' ? new Date() : null
     });
   }
 
-  if (note && note.trim()) {
+  if (note && note.trim() && user?._id) {
     evidence.notes.push({
       content: note.trim(),
-      author: user?._id
+      author: user._id
     });
   }
 

@@ -538,6 +538,18 @@ export const createWarehouse = async (req, res) => {
     const code = req.body.code || (await generateCode('WH', Warehouse, 'code'));
     const warehouse = new Warehouse({ ...req.body, code });
     await warehouse.save();
+
+    if (req.body.attachments?.length > 0 || req.files?.length > 0) {
+      const filesToAttach = req.files?.length > 0 ? req.files : req.body.attachments;
+      await attachFilesToEvidence({
+        entityType: 'Warehouse',
+        entityId: warehouse._id,
+        files: filesToAttach,
+        user: req.user,
+        title: `Warehouse ${warehouse.code} Attachments`
+      });
+    }
+
     res.status(201).json({ success: true, data: warehouse });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
@@ -593,8 +605,21 @@ export const getWarehouseLocations = async (req, res) => {
 
 export const createWarehouseLocation = async (req, res) => {
   try {
-    const location = new WarehouseLocation(req.body);
+    const code = req.body.code?.trim() || (await generateCode('LOC', WarehouseLocation, 'code'));
+    const location = new WarehouseLocation({ ...req.body, code });
     await location.save();
+
+    if (req.body.attachments?.length > 0 || req.files?.length > 0) {
+      const filesToAttach = req.files?.length > 0 ? req.files : req.body.attachments;
+      await attachFilesToEvidence({
+        entityType: 'WarehouseLocation',
+        entityId: location._id,
+        files: filesToAttach,
+        user: req.user,
+        title: `Location ${location.code} Attachments`
+      });
+    }
+
     res.status(201).json({ success: true, data: location });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });

@@ -29,7 +29,9 @@ export const procurementService = {
   // Auctions & Bids
   getPurchaserAuctions: async (params = {}) => (await api.get('/procurement/auctions', { params })).data,
   createPurchaserAuction: async (data) => (await api.post('/procurement/auctions', data)).data,
-  submitBid: async (id, data) => (await api.post(`/procurement/auctions/${id}/bids`, data)).data
+  submitBid: async (id, data) => (await api.post(`/procurement/auctions/${id}/bids`, data)).data,
+  updateBidStatus: async (auctionId, bidId, status) =>
+    (await api.put(`/procurement/auctions/${auctionId}/bids/${bidId}/status`, { status })).data
 };
 
 export default procurementService;

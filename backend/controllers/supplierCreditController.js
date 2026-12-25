@@ -21,7 +21,10 @@ export const getSuppliers = async (req, res) => {
       query.$or = [
         { name: { $regex: search, $options: 'i' } },
         { code: { $regex: search, $options: 'i' } },
-        { contactPerson: { $regex: search, $options: 'i' } }
+        { contactPerson: { $regex: search, $options: 'i' } },
+        { businessType: { $regex: search, $options: 'i' } },
+        { location: { $regex: search, $options: 'i' } },
+        { itemDescription: { $regex: search, $options: 'i' } }
       ];
     }
 

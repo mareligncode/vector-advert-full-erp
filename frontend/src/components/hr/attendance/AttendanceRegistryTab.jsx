@@ -24,7 +24,7 @@ import StatusBadge from '../StatusBadge';
 import AttendanceDetailModal from './AttendanceDetailModal';
 import ManualAttendanceModal from './ManualAttendanceModal';
 
-export default function AttendanceRegistryTab({ canEdit = false }) {
+export default function AttendanceRegistryTab({ canEdit = false, config = null }) {
   const { t } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [records, setRecords] = useState([]);
@@ -483,6 +483,7 @@ export default function AttendanceRegistryTab({ canEdit = false }) {
         isOpen={Boolean(selectedRecord)}
         onClose={() => setSelectedRecord(null)}
         record={selectedRecord}
+        config={config}
         canEdit={canEdit}
         onEditClick={(rec) => setEditingRecord(rec)}
       />
@@ -492,6 +493,7 @@ export default function AttendanceRegistryTab({ canEdit = false }) {
         isOpen={Boolean(editingRecord)}
         onClose={() => setEditingRecord(null)}
         record={editingRecord}
+        config={config}
         onSuccess={() => fetchRegistry(pagination.page)}
       />
     </div>

@@ -612,8 +612,12 @@ export async function processSIVIssuance({ siv, issuedBy, session = null }) {
       for (const rItem of staffReq.items) {
         const matchingSivItems = siv.items.filter(
           (si) =>
-            si.staffRequestItemId &&
-            si.staffRequestItemId.toString() === rItem._id.toString()
+            (si.staffRequestItemId &&
+              si.staffRequestItemId.toString() === rItem._id.toString()) ||
+            (!si.staffRequestItemId &&
+              si.stockItemId &&
+              rItem.stockItemId &&
+              si.stockItemId.toString() === rItem.stockItemId.toString())
         );
         for (const mItem of matchingSivItems) {
           rItem.issuedQuantity = Number(

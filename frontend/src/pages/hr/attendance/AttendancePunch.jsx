@@ -168,10 +168,10 @@ export default function AttendancePunch() {
           />
         )}
 
-        {activeTab === 'my-records' && <MyAttendanceTab />}
+        {activeTab === 'my-records' && <MyAttendanceTab config={config} />}
 
         {activeTab === 'registry' && isManager && (
-          <AttendanceRegistryTab canEdit={isHrAdmin} />
+          <AttendanceRegistryTab canEdit={isHrAdmin} config={config} />
         )}
 
         {activeTab === 'config' && canConfig && (

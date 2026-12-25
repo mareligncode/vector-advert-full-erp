@@ -93,7 +93,7 @@ export default function StoreIssueVoucherList() {
         storeRequestService.getStoreIssueVouchers(),
         inventoryService.getStockItems({ limit: 1000 }),
         inventoryService.getWarehouses(),
-        storeRequestService.getStaffRequests({ approvalStatus: 'approved' }),
+        storeRequestService.getStaffRequests({ limit: 200 }),
         employeeService.getEmployees({ limit: 100 })
       ]);
 
@@ -106,7 +106,14 @@ export default function StoreIssueVoucherList() {
           setFormData((prev) => ({ ...prev, warehouseId: whList[0]._id }));
         }
       }
-      if (reqsRes.status === 'fulfilled') setApprovedRequests(reqsRes.value.data || []);
+      if (reqsRes.status === 'fulfilled') {
+        const eligible = (reqsRes.value.data || []).filter(
+          (r) =>
+            (r.approvalStatus === 'approved' || r.approvalStatus === 'partially_approved') &&
+            r.issuedStatus !== 'fully_issued'
+        );
+        setApprovedRequests(eligible);
+      }
       if (empRes.status === 'fulfilled') setEmployees(empRes.value.data?.employees || empRes.value.data || []);
     } catch (err) {
       console.error('Error loading SIV data:', err);

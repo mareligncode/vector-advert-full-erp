@@ -39,6 +39,18 @@ const supplierSchema = new mongoose.Schema(
       type: String,
       trim: true
     },
+    businessType: {
+      type: String,
+      trim: true
+    },
+    location: {
+      type: String,
+      trim: true
+    },
+    itemDescription: {
+      type: String,
+      trim: true
+    },
     bankName: {
       type: String,
       trim: true

@@ -13,10 +13,12 @@ import {
   X,
   Edit2,
   Trash2,
-  Eye
+  Eye,
+  Paperclip
 } from 'lucide-react';
 import inventoryService from '../../services/inventoryService';
 import { employeeService } from '../../services/hrService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import SearchInput from '../../components/common/SearchInput';
 import TablePagination from '../../components/common/TablePagination';
@@ -29,6 +31,22 @@ const formatEmployeeName = (emp) => {
   if (emp.fullName) return emp.fullName;
   const full = [emp.name?.first, emp.name?.middle, emp.name?.last].filter(Boolean).join(' ');
   return full || [emp.firstName, emp.lastName].filter(Boolean).join(' ') || emp.email || emp.employeeNumber || '';
+};
+
+const getNextPrefixedCode = (prefix, records = []) => {
+  const year = new Date().getFullYear();
+  const yearPattern = new RegExp(`^${prefix}-${year}-(\\d+)$`, 'i');
+  const genericPattern = new RegExp(`^${prefix}-(?:\\d{4}-)?(\\d+)$`, 'i');
+  let maxSeq = 0;
+  records.forEach((rec) => {
+    const str = String(rec?.code || '').trim();
+    const m = str.match(yearPattern) || str.match(genericPattern);
+    if (m && m[1]) {
+      const n = parseInt(m[1], 10);
+      if (n > maxSeq) maxSeq = n;
+    }
+  });
+  return `${prefix}-${year}-${String(maxSeq + 1).padStart(4, '0')}`;
 };
 
 export default function WarehouseList() {
@@ -50,6 +68,21 @@ export default function WarehouseList() {
   const [successMsg, setSuccessMsg] = useState('');
   const [viewWarehouse, setViewWarehouse] = useState(null);
   const [viewLocation, setViewLocation] = useState(null);
+  const [evidenceDrawer, setEvidenceDrawer] = useState({
+    isOpen: false,
+    entityType: 'Warehouse',
+    entityId: '',
+    entityTitle: ''
+  });
+
+  const openEvidence = (entityType, item, title) => {
+    setEvidenceDrawer({
+      isOpen: true,
+      entityType,
+      entityId: item._id,
+      entityTitle: title
+    });
+  };
 
   const [warehouseForm, setWarehouseForm] = useState({
     name: '',
@@ -115,6 +148,7 @@ export default function WarehouseList() {
       setErrorMsg('');
       await inventoryService.createWarehouse({
         ...warehouseForm,
+        code: undefined,
         managerId: warehouseForm.managerId || undefined
       });
       setSuccessMsg('Warehouse registered successfully!');
@@ -132,14 +166,9 @@ export default function WarehouseList() {
     try {
       setSaving(true);
       setErrorMsg('');
-      const generatedCode =
-        locationForm.code ||
-        [locationForm.aisle, locationForm.rack, locationForm.shelf, locationForm.bin]
-          .filter(Boolean)
-          .join('-');
       await inventoryService.createLocation({
         ...locationForm,
-        code: generatedCode
+        code: undefined
       });
       setSuccessMsg('Shelf/Bin location registered!');
       setModalOpen(false);
@@ -185,6 +214,12 @@ export default function WarehouseList() {
             <button
               type="button"
               onClick={() => {
+                setWarehouseForm((prev) => ({
+                  ...prev,
+                  name: '',
+                  code: getNextPrefixedCode('WH', warehouses),
+                  description: ''
+                }));
                 setIsLocationModal(false);
                 setModalOpen(true);
                 setErrorMsg('');
@@ -201,6 +236,12 @@ export default function WarehouseList() {
             <button
               type="button"
               onClick={() => {
+                setLocationForm((prev) => ({
+                  ...prev,
+                  code: getNextPrefixedCode('LOC', locations),
+                  name: '',
+                  description: ''
+                }));
                 setIsLocationModal(true);
                 setModalOpen(true);
                 setErrorMsg('');
@@ -261,6 +302,14 @@ export default function WarehouseList() {
                 <span className="text-slate-500">{locsForWh.length} Storage Bins</span>
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-emerald-400">Active</span>
+                  <button
+                    type="button"
+                    onClick={() => openEvidence('Warehouse', wh, `${wh.name} (${wh.code})`)}
+                    className="p-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                    title={isAmharic ? 'አባሪዎችና ማስታወሻዎች' : 'Attachments & Evidence'}
+                  >
+                    <Paperclip className="w-3.5 h-3.5" />
+                  </button>
                   <button
                     type="button"
                     onClick={() => setViewWarehouse(wh)}
@@ -349,6 +398,14 @@ export default function WarehouseList() {
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
+                          onClick={() => openEvidence('WarehouseLocation', loc, `${loc.name || loc.code} (${loc.code})`)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'አባሪዎችና ማስታወሻዎች' : 'Attachments & Evidence'}
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setViewLocation(loc)}
                           className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
                           title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
@@ -420,13 +477,12 @@ export default function WarehouseList() {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-semibold mb-1">Code</label>
+                    <label className="block font-semibold mb-1">Code (Auto-generated)</label>
                     <input
                       type="text"
-                      placeholder="e.g. WH-MAIN"
                       value={warehouseForm.code}
-                      onChange={(e) => setWarehouseForm({ ...warehouseForm, code: e.target.value })}
-                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                      readOnly
+                      className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed focus:outline-none"
                     />
                   </div>
                   <div>
@@ -541,13 +597,12 @@ export default function WarehouseList() {
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Location Code *</label>
+                    <label className="block font-semibold mb-1">Location Code (Auto-generated)</label>
                     <input
                       type="text"
-                      placeholder="e.g. A1-R1-S1-B1"
                       value={locationForm.code}
-                      onChange={(e) => setLocationForm({ ...locationForm, code: e.target.value })}
-                      className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 font-mono"
+                      readOnly
+                      className="w-full p-2.5 rounded-xl bg-slate-100 dark:bg-[#0b1220] border border-slate-200 dark:border-slate-700/80 text-slate-500 dark:text-slate-400 font-mono cursor-not-allowed focus:outline-none"
                     />
                   </div>
                 </div>
@@ -677,6 +732,15 @@ export default function WarehouseList() {
               ]
             : []
         }
+      />
+
+      {/* Universal Evidence & Notes Drawer */}
+      <EvidenceDrawer
+        isOpen={evidenceDrawer.isOpen}
+        onClose={() => setEvidenceDrawer((prev) => ({ ...prev, isOpen: false }))}
+        entityType={evidenceDrawer.entityType}
+        entityId={evidenceDrawer.entityId}
+        entityTitle={evidenceDrawer.entityTitle}
       />
     </div>
   );

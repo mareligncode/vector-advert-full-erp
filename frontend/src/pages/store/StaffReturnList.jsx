@@ -115,12 +115,47 @@ export default function StaffReturnList() {
     return () => clearTimeout(timer);
   }, [fetchData]);
 
+  const buildItemRowFromSivItem = (it) => {
+    const stockObj = typeof it.stockItemId === 'object' ? it.stockItemId : stockItems.find((s) => s._id === it.stockItemId);
+    const stockItemId = stockObj?._id || it.stockItemId || '';
+    const unit = it.unit || stockObj?.unit || 'unit';
+    const baseUnit = it.baseUnit || stockObj?.baseUnit || unit;
+    const multiplier = Number(it.multiplier || stockObj?.multiplier || 1) || 1;
+    const issuedQty = Number(it.issuedQuantity ?? it.quantity ?? 0);
+    const issuedTotalQty = Number(it.issuedTotalQuantity || issuedQty * multiplier);
+    return {
+      stockItemId,
+      sivItemId: it._id || '',
+      itemName: it.itemName || stockObj?.name || 'Item',
+      itemCode: stockObj?.code || '',
+      unit,
+      baseUnit,
+      multiplier,
+      issuedQuantity: issuedQty,
+      issuedTotalQuantity: issuedTotalQty,
+      returnUnitType: 'package',
+      quantity: issuedQty || 1,
+      condition: 'good'
+    };
+  };
+
   const handleSelectSIV = (sivId) => {
     if (!sivId) {
       setFormData((prev) => ({
         ...prev,
         sivId: '',
-        items: [{ stockItemId: '', sivItemId: '', quantity: 1, condition: 'good' }]
+        items: [
+          {
+            stockItemId: '',
+            sivItemId: '',
+            returnUnitType: 'package',
+            unit: '',
+            baseUnit: '',
+            multiplier: 1,
+            quantity: 1,
+            condition: 'good'
+          }
+        ]
       }));
       return;
     }
@@ -137,19 +172,71 @@ export default function StaffReturnList() {
         selectedSiv.receivedByEmployeeId ||
         prev.returnedByEmployeeId,
       items:
-        selectedSiv.items?.map((it) => ({
-          stockItemId: it.stockItemId?._id || it.stockItemId,
-          sivItemId: it._id || '',
-          quantity: it.issuedQuantity ?? it.quantity ?? 1,
-          condition: 'good'
-        })) || [{ stockItemId: '', sivItemId: '', quantity: 1, condition: 'good' }]
+        selectedSiv.items?.length > 0
+          ? selectedSiv.items.map(buildItemRowFromSivItem)
+          : [
+              {
+                stockItemId: '',
+                sivItemId: '',
+                returnUnitType: 'package',
+                unit: '',
+                baseUnit: '',
+                multiplier: 1,
+                quantity: 1,
+                condition: 'good'
+              }
+            ]
     }));
   };
+
+  const selectedSivObj = sivs.find((s) => s._id === formData.sivId) || null;
+  const availableItemOptions = selectedSivObj
+    ? (selectedSivObj.items || []).map((it) => {
+        const stockObj = typeof it.stockItemId === 'object' ? it.stockItemId : stockItems.find((s) => s._id === it.stockItemId);
+        const unit = it.unit || stockObj?.unit || 'unit';
+        const baseUnit = it.baseUnit || stockObj?.baseUnit || unit;
+        const mult = Number(it.multiplier || stockObj?.multiplier || 1) || 1;
+        const issuedQty = Number(it.issuedQuantity ?? it.quantity ?? 0);
+        const issuedTotal = Number(it.issuedTotalQuantity || issuedQty * mult);
+        return {
+          value: String(stockObj?._id || it.stockItemId),
+          label: `${it.itemName || stockObj?.name || 'Item'}${stockObj?.code ? ` (${stockObj.code})` : ''}`,
+          sublabel:
+            baseUnit && baseUnit !== unit
+              ? `Received: ${issuedQty} ${unit} (${issuedTotal} ${baseUnit}) • 1 ${unit} = ${mult} ${baseUnit}`
+              : `Received: ${issuedQty} ${unit}`,
+          searchText: `${it.itemName || stockObj?.name || ''} ${stockObj?.code || ''}`,
+          sivItem: it
+        };
+      })
+    : isStoreAdmin
+    ? stockItems.map((it) => ({
+        value: String(it._id),
+        label: `${it.name} (${it.code})`,
+        sublabel:
+          it.baseUnit && it.baseUnit !== it.unit
+            ? `1 ${it.unit} = ${it.multiplier || 1} ${it.baseUnit}`
+            : it.unit,
+        searchText: `${it.name} ${it.code}`
+      }))
+    : [];
 
   const handleAddItemRow = () => {
     setFormData((prev) => ({
       ...prev,
-      items: [...prev.items, { stockItemId: '', sivItemId: '', quantity: 1, condition: 'good' }]
+      items: [
+        ...prev.items,
+        {
+          stockItemId: '',
+          sivItemId: '',
+          returnUnitType: 'package',
+          unit: '',
+          baseUnit: '',
+          multiplier: 1,
+          quantity: 1,
+          condition: 'good'
+        }
+      ]
     }));
   };
 
@@ -163,7 +250,30 @@ export default function StaffReturnList() {
   const handleItemRowChange = (idx, field, value) => {
     setFormData((prev) => {
       const updated = [...prev.items];
-      updated[idx] = { ...updated[idx], [field]: value };
+      if (field === 'stockItemId') {
+        if (selectedSivObj) {
+          const matched = (selectedSivObj.items || []).find(
+            (si) => String(si.stockItemId?._id || si.stockItemId) === String(value)
+          );
+          if (matched) {
+            updated[idx] = buildItemRowFromSivItem(matched);
+            return { ...prev, items: updated };
+          }
+        }
+        const stockObj = stockItems.find((s) => String(s._id) === String(value));
+        updated[idx] = {
+          ...updated[idx],
+          stockItemId: value,
+          sivItemId: '',
+          itemName: stockObj?.name || '',
+          unit: stockObj?.unit || '',
+          baseUnit: stockObj?.baseUnit || stockObj?.unit || '',
+          multiplier: Number(stockObj?.multiplier || 1) || 1,
+          returnUnitType: 'package'
+        };
+      } else {
+        updated[idx] = { ...updated[idx], [field]: value };
+      }
       return { ...prev, items: updated };
     });
   };
@@ -201,13 +311,29 @@ export default function StaffReturnList() {
         ...formData,
         sivId: formData.sivId || undefined,
         returnedByEmployeeId: formData.returnedByEmployeeId || undefined,
-        items: validItems.map((it) => ({
-          ...it,
-          sivItemId: it.sivItemId || undefined,
-          returnedQuantity: Number(it.quantity) || 0,
-          acceptedQuantity: Number(it.quantity) || 0,
-          quantity: Number(it.quantity) || 0
-        }))
+        items: validItems.map((it) => {
+          const rawQty = Number(it.quantity) || 0;
+          const mult = Number(it.multiplier) || 1;
+          const isBase = it.returnUnitType === 'base';
+          const returnedQty = isBase
+            ? (mult > 0 ? Number((rawQty / mult).toFixed(4)) : rawQty)
+            : Number(rawQty.toFixed(4));
+          const returnedTotal = isBase
+            ? Number(rawQty.toFixed(4))
+            : Number((rawQty * mult).toFixed(4));
+
+          return {
+            ...it,
+            sivItemId: it.sivItemId || undefined,
+            returnUnitType: it.returnUnitType || 'package',
+            inputQuantity: rawQty,
+            returnedQuantity: returnedQty,
+            returnedTotalQuantity: returnedTotal,
+            acceptedQuantity: returnedQty,
+            acceptedTotalQuantity: returnedTotal,
+            quantity: returnedQty
+          };
+        })
       });
 
       setSuccessMsg('Staff return submitted for manager approval!');
@@ -218,7 +344,18 @@ export default function StaffReturnList() {
         returnedByEmployeeId: '',
         reason: 'Unused materials from finished job order',
         notes: '',
-        items: [{ stockItemId: '', sivItemId: '', quantity: 1, condition: 'good' }]
+        items: [
+          {
+            stockItemId: '',
+            sivItemId: '',
+            returnUnitType: 'package',
+            unit: '',
+            baseUnit: '',
+            multiplier: 1,
+            quantity: 1,
+            condition: 'good'
+          }
+        ]
       }));
       fetchData();
     } catch (err) {
@@ -662,73 +799,151 @@ export default function StaffReturnList() {
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-slate-700 dark:text-slate-300">
-                    {isAmharic ? 'የተመለሱ ዕቃዎች' : 'Returned Items'}
+                    {selectedSivObj
+                      ? isAmharic
+                        ? 'ከተመረጠው SIV የተረከቧቸው ዕቃዎች'
+                        : 'Returned Items (From Selected SIV)'
+                      : isAmharic
+                      ? 'የተመለሱ ዕቃዎች'
+                      : 'Returned Items'}
                   </span>
-                  <button
-                    type="button"
-                    onClick={handleAddItemRow}
-                    className="text-xs text-[#00ced1] hover:underline font-bold cursor-pointer"
-                  >
-                    {isAmharic ? '+ ሌላ ዕቃ ጨምር' : '+ Add Another Item'}
-                  </button>
+                  {(isStoreAdmin || selectedSivObj) && (
+                    <button
+                      type="button"
+                      onClick={handleAddItemRow}
+                      className="text-xs text-[#00ced1] hover:underline font-bold cursor-pointer"
+                    >
+                      {isAmharic ? '+ ሌላ ዕቃ ጨምር' : '+ Add Another Item'}
+                    </button>
+                  )}
                 </div>
 
-                {formData.items.map((row, idx) => (
-                  <div
-                    key={idx}
-                    className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 flex flex-wrap sm:flex-nowrap items-center gap-2"
-                  >
-                    <div className="flex-1 min-w-[180px]">
-                      <select
-                        required
-                        value={row.stockItemId}
-                        onChange={(e) => handleItemRowChange(idx, 'stockItemId', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">{isAmharic ? 'ዕቃ ይምረጡ...' : 'Select Stock Item...'}</option>
-                        {stockItems.map((it) => (
-                          <option key={it._id} value={it._id}>
-                            {it.name} ({it.code}) - {it.unit}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div className="w-24">
-                      <input
-                        type="number"
-                        min="0.0001"
-                        step="any"
-                        required
-                        value={row.quantity}
-                        onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
-                      />
-                    </div>
-
-                    <div className="w-32">
-                      <select
-                        value={row.condition || 'good'}
-                        onChange={(e) => handleItemRowChange(idx, 'condition', e.target.value)}
-                        className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="good">Good</option>
-                        <option value="damaged">Damaged</option>
-                        <option value="defective">Defective</option>
-                      </select>
-                    </div>
-
-                    {formData.items.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveItemRow(idx)}
-                        className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
-                      >
-                        <X className="w-4 h-4" />
-                      </button>
-                    )}
+                {!isStoreAdmin && !selectedSivObj ? (
+                  <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-500 text-xs">
+                    {isAmharic
+                      ? 'ዕቃ ለመመለስ ወይም ብክነት ለመመዝገብ መጀመሪያ ከላይ ከቀድሞ የዕቃ ጥያቄዎ SIV ይምረጡ።'
+                      : 'Please select one of your issued SIVs above to choose items you received.'}
                   </div>
-                ))}
+                ) : (
+                  formData.items.map((row, idx) => {
+                    const hasDualUnit = Boolean(row.baseUnit && row.unit && row.baseUnit !== row.unit);
+                    const mult = Number(row.multiplier) || 1;
+                    const isBase = row.returnUnitType === 'base';
+                    const rawQty = Number(row.quantity) || 0;
+                    const convertedHint = hasDualUnit
+                      ? isBase
+                        ? `= ${mult > 0 ? Number((rawQty / mult).toFixed(4)) : rawQty} ${row.unit}`
+                        : `= ${Number((rawQty * mult).toFixed(4))} ${row.baseUnit}`
+                      : '';
+                    const maxAllowed =
+                      selectedSivObj && row.stockItemId
+                        ? isBase
+                          ? Number(row.issuedTotalQuantity || (row.issuedQuantity || 0) * mult)
+                          : Number(row.issuedQuantity || 0)
+                        : undefined;
+
+                    return (
+                      <div
+                        key={idx}
+                        className="p-3 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2"
+                      >
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                          <div className="flex-1 min-w-[180px]">
+                            <SearchableSelect
+                              required
+                              value={row.stockItemId}
+                              onChange={(val) => handleItemRowChange(idx, 'stockItemId', val)}
+                              placeholder={
+                                selectedSivObj
+                                  ? isAmharic
+                                    ? 'ከSIV የተቀበሉትን ዕቃ ይምረጡ...'
+                                    : 'Select received item from SIV...'
+                                  : isAmharic
+                                  ? 'ዕቃ ይምረጡ...'
+                                  : 'Select Stock Item...'
+                              }
+                              searchPlaceholder={isAmharic ? 'ዕቃ ፈልግ...' : 'Search item...'}
+                              options={availableItemOptions}
+                              emptyText={
+                                selectedSivObj
+                                  ? 'No matching received items in this SIV'
+                                  : 'No matching items'
+                              }
+                            />
+                          </div>
+
+                          {/* Unit Selection (Package vs Base Unit) */}
+                          <div className="w-28">
+                            <select
+                              value={row.returnUnitType || 'package'}
+                              onChange={(e) => handleItemRowChange(idx, 'returnUnitType', e.target.value)}
+                              disabled={!row.stockItemId || !hasDualUnit}
+                              className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 disabled:opacity-60"
+                              aria-label={isAmharic ? 'መለኪያ ምረጥ' : 'Select Unit'}
+                            >
+                              <option value="package">{row.unit || 'Unit'}</option>
+                              {hasDualUnit && (
+                                <option value="base">{row.baseUnit}</option>
+                              )}
+                            </select>
+                          </div>
+
+                          <div className="w-24">
+                            <input
+                              type="number"
+                              min="0.0001"
+                              max={maxAllowed > 0 ? maxAllowed : undefined}
+                              step="any"
+                              required
+                              value={row.quantity}
+                              onChange={(e) => handleItemRowChange(idx, 'quantity', e.target.value)}
+                              className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-mono text-right"
+                            />
+                          </div>
+
+                          <div className="w-32">
+                            <select
+                              value={row.condition || 'good'}
+                              onChange={(e) => handleItemRowChange(idx, 'condition', e.target.value)}
+                              className="w-full p-2 rounded-lg bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                            >
+                              <option value="good">Good</option>
+                              <option value="damaged">Damaged</option>
+                              <option value="defective">Defective</option>
+                            </select>
+                          </div>
+
+                          {formData.items.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveItemRow(idx)}
+                              className="p-1.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                            >
+                              <X className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+
+                        {(hasDualUnit || (selectedSivObj && row.stockItemId)) && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-slate-500 dark:text-slate-400 px-1">
+                            <span>
+                              {selectedSivObj && row.stockItemId
+                                ? `${isAmharic ? 'የተረከቡት መጠን:' : 'Received:'} ${row.issuedQuantity} ${row.unit}${
+                                    hasDualUnit ? ` (${row.issuedTotalQuantity} ${row.baseUnit})` : ''
+                                  }`
+                                : ''}
+                            </span>
+                            {hasDualUnit && (
+                              <span className="text-[#00ced1] font-bold">
+                                1 {row.unit} = {mult} {row.baseUnit} &nbsp;•&nbsp; {convertedHint}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
               </div>
 
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">

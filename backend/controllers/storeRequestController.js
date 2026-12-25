@@ -43,7 +43,7 @@ export const getStaffRequests = async (req, res) => {
       .populate('requestedBy', 'email employeeNumber')
       .populate('approvedBy', 'email')
       .populate('warehouseId', 'name code')
-      .populate('items.stockItemId', 'name code unit baseUnit')
+      .populate('items.stockItemId', 'name code unit baseUnit multiplier multiplierNumerator multiplierDenominator')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -229,7 +229,15 @@ export const approveStaffRequest = async (req, res) => {
       for (const itemInput of items) {
         const target = staffRequest.items.id(itemInput._id);
         if (target) {
-          const approvedQty = Number(itemInput.approvedQuantity) ?? target.requestedQuantity;
+          const parsed = Number(itemInput.approvedQuantity);
+          const rawApproved = Number.isFinite(parsed) ? parsed : Number(target.requestedQuantity) || 0;
+          if (rawApproved < 0 || rawApproved > Number(target.requestedQuantity || 0) + 0.0001) {
+            return res.status(400).json({
+              success: false,
+              message: `Allowed quantity for "${target.itemName || 'item'}" must be between 0 and ${target.requestedQuantity}.`
+            });
+          }
+          const approvedQty = Number(rawApproved.toFixed(4));
           const multiplier = Number(target.multiplier) || 1;
           target.approvedQuantity = approvedQty;
           target.approvedTotalQuantity = Number((approvedQty * multiplier).toFixed(4));
@@ -261,6 +269,12 @@ export const approveStaffRequest = async (req, res) => {
         : totalApprovedQuantity > 0
         ? 'partially_approved'
         : 'rejected';
+    if (
+      staffRequest.approvalStatus === 'partially_approved' &&
+      staffRequest.issuedStatus !== 'fully_issued'
+    ) {
+      staffRequest.issuedStatus = 'partially_issued';
+    }
     staffRequest.approvedBy = req.user._id;
     staffRequest.approvedAt = new Date();
     const reviewNote = approvalComment || comments || notes;
@@ -346,7 +360,7 @@ export const getStoreIssueVouchers = async (req, res) => {
       .populate('issuedBy', 'email')
       .populate('receivedBy', 'email')
       .populate('receivedByEmployeeId', 'name employeeNumber jobTitle department')
-      .populate('items.stockItemId', 'name code unit baseUnit')
+      .populate('items.stockItemId', 'name code unit baseUnit multiplier multiplierNumerator multiplierDenominator')
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(Number(limit));
@@ -665,46 +679,128 @@ export const createStaffReturn = async (req, res) => {
     const sivItemsById = new Map((sivDoc?.items || []).map((si) => [String(si._id), si]));
     const sivItemsByStockId = new Map((sivDoc?.items || []).map((si) => [String(si.stockItemId), si]));
 
+    // Track already-returned quantities (pending or accepted) for this SIV so users cannot over-return
+    const alreadyReturnedByKey = new Map();
+    if (sivDoc) {
+      const existingReturns = await StaffReturn.find({
+        sivId: sivDoc._id,
+        status: { $in: ['pending_review', 'accepted', 'partially_accepted'] }
+      })
+        .select('items')
+        .lean();
+
+      for (const ret of existingReturns) {
+        for (const ri of ret.items || []) {
+          const key = ri.sivItemId ? `id:${ri.sivItemId}` : `stk:${ri.stockItemId}`;
+          const prev = alreadyReturnedByKey.get(key) || 0;
+          const baseAmt =
+            Number(ri.returnedTotalQuantity) > 0
+              ? Number(ri.returnedTotalQuantity)
+              : Number(ri.returnedQuantity || 0) * (Number(ri.multiplier) || 1);
+          alreadyReturnedByKey.set(key, Number((prev + baseAmt).toFixed(4)));
+        }
+      }
+    }
+
     let totalQuantity = 0;
     let totalTotalQuantity = 0;
+    const formattedItems = [];
+    const requestedForKey = new Map();
 
-    const formattedItems = items.map((item) => {
+    for (const item of items) {
       const stock = stockMap.get(String(item.stockItemId));
       const matchedSivItem =
         (item.sivItemId && sivItemsById.get(String(item.sivItemId))) ||
         (item.stockItemId && sivItemsByStockId.get(String(item.stockItemId))) ||
         null;
 
-      const multNum = stock?.multiplierNumerator ?? Number(item.multiplierNumerator) ?? 1;
-      const multDen = stock?.multiplierDenominator ?? Number(item.multiplierDenominator) ?? 1;
+      // Enforce: when an SIV is linked (mandatory for employees), only items received on that SIV can be returned
+      if (sivDoc && !matchedSivItem) {
+        return res.status(400).json({
+          success: false,
+          message: `Item "${stock?.name || item.itemName || item.stockItemId}" was not received through SIV ${sivDoc.sivCode}`
+        });
+      }
+
+      const multNum =
+        matchedSivItem?.multiplierNumerator ??
+        stock?.multiplierNumerator ??
+        Number(item.multiplierNumerator) ??
+        1;
+      const multDen =
+        matchedSivItem?.multiplierDenominator ??
+        stock?.multiplierDenominator ??
+        Number(item.multiplierDenominator) ??
+        1;
       const multiplier =
+        matchedSivItem?.multiplier ||
         stock?.multiplier ||
         (multDen !== 0 ? Number((multNum / multDen).toFixed(6)) : Number(item.multiplier) || 1);
 
-      const returnedQty = Number(item.returnedQuantity ?? item.quantity ?? item.acceptedQuantity) || 0;
-      const acceptedQty = Number(item.acceptedQuantity ?? item.returnedQuantity ?? item.quantity) || 0;
-      const returnedTotal = Number((returnedQty * multiplier).toFixed(4));
-      const acceptedTotal = Number((acceptedQty * multiplier).toFixed(4));
+      const unitMode = item.returnUnitType === 'base' ? 'base' : 'package';
+      const rawQty = Number(item.inputQuantity ?? item.returnedQuantity ?? item.quantity ?? item.acceptedQuantity) || 0;
+
+      if (rawQty <= 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'Return quantity must be greater than 0'
+        });
+      }
+
+      let returnedQty = 0;
+      let returnedTotal = 0;
+
+      if (unitMode === 'base') {
+        const baseInput = Number(item.returnedTotalQuantity ?? rawQty) || rawQty;
+        returnedTotal = Number(baseInput.toFixed(4));
+        returnedQty = multiplier > 0 ? Number((returnedTotal / multiplier).toFixed(4)) : returnedTotal;
+      } else {
+        returnedQty = Number(rawQty.toFixed(4));
+        returnedTotal = Number((returnedQty * multiplier).toFixed(4));
+      }
+
+      // Enforce: cannot return more than received (issued) quantity minus previously returned quantities
+      if (sivDoc && matchedSivItem) {
+        const key = matchedSivItem._id ? `id:${matchedSivItem._id}` : `stk:${matchedSivItem.stockItemId}`;
+        const issuedTotal =
+          Number(matchedSivItem.issuedTotalQuantity) > 0
+            ? Number(matchedSivItem.issuedTotalQuantity)
+            : Number(matchedSivItem.issuedQuantity ?? matchedSivItem.quantity ?? 0) * multiplier;
+        const alreadyReturned = alreadyReturnedByKey.get(key) || 0;
+        const alreadyInThisReq = requestedForKey.get(key) || 0;
+        const remainingTotal = Math.max(0, Number((issuedTotal - alreadyReturned - alreadyInThisReq).toFixed(4)));
+
+        if (returnedTotal > remainingTotal + 0.0001) {
+          const baseUnitLabel = matchedSivItem.baseUnit || stock?.baseUnit || stock?.unit || 'unit';
+          const pkgUnitLabel = matchedSivItem.unit || stock?.unit || 'unit';
+          const remainingPkg = multiplier > 0 ? Number((remainingTotal / multiplier).toFixed(4)) : remainingTotal;
+          return res.status(400).json({
+            success: false,
+            message: `Cannot return more than received for "${stock?.name || matchedSivItem.itemName || 'item'}". Remaining returnable: ${remainingPkg} ${pkgUnitLabel} (${remainingTotal} ${baseUnitLabel}).`
+          });
+        }
+        requestedForKey.set(key, Number((alreadyInThisReq + returnedTotal).toFixed(4)));
+      }
 
       totalQuantity += returnedQty;
       totalTotalQuantity += returnedTotal;
 
-      return {
+      formattedItems.push({
         ...item,
         sivItemId: item.sivItemId || matchedSivItem?._id || null,
         returnedQuantity: returnedQty,
         returnedTotalQuantity: returnedTotal,
-        acceptedQuantity: acceptedQty,
-        acceptedTotalQuantity: acceptedTotal,
-        unit: item.unit || stock?.unit,
-        baseUnit: item.baseUnit || stock?.baseUnit,
+        acceptedQuantity: returnedQty,
+        acceptedTotalQuantity: returnedTotal,
+        unit: item.unit || matchedSivItem?.unit || stock?.unit,
+        baseUnit: item.baseUnit || matchedSivItem?.baseUnit || stock?.baseUnit,
         multiplierNumerator: multNum,
         multiplierDenominator: multDen,
         multiplier,
         condition: item.condition || 'good',
         reason: item.reason || reason
-      };
-    });
+      });
+    }
 
     const returnCode = await generateCode('RET', StaffReturn, 'returnCode');
     const staffReturn = new StaffReturn({

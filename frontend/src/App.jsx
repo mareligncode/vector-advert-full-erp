@@ -100,6 +100,7 @@ import VendorComparisonList from './pages/purchaser/VendorComparisonList';
 import PurchaseOrderList from './pages/purchaser/PurchaseOrderList';
 import PurchaserGRVList from './pages/purchaser/PurchaserGRVList';
 import PurchaserAuctionList from './pages/purchaser/PurchaserAuctionList';
+import PublicSubmittedBidsList from './pages/purchaser/PublicSubmittedBidsList';
 import SupplierCreditList from './pages/purchaser/SupplierCreditList';
 import CreditManagementList from './pages/purchaser/CreditManagementList';
 import TransportCostList from './pages/purchaser/TransportCostList';
@@ -559,6 +560,7 @@ export default function App() {
                       <Route path="orders" element={<PurchaseOrderList />} />
                       <Route path="grv" element={<PurchaserGRVList />} />
                       <Route path="auctions" element={<PurchaserAuctionList />} />
+                      <Route path="submitted-bids" element={<PublicSubmittedBidsList />} />
                       <Route path="suppliers" element={<SupplierCreditList />} />
                       <Route path="credit-management" element={<CreditManagementList />} />
                       <Route path="transport-costs" element={<TransportCostList />} />

@@ -21,6 +21,7 @@ import inventoryService from '../../services/inventoryService';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import DetailViewModal from '../../components/common/DetailViewModal';
 import SearchInput from '../../components/common/SearchInput';
+import SearchableSelect from '../../components/common/SearchableSelect';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { useAuth } from '../../context/AuthContext';
@@ -65,6 +66,7 @@ export default function PurchaseOrderList() {
   };
 
   const [formData, setFormData] = useState({
+    purchaseRequestId: '',
     supplierId: '',
     warehouseId: '',
     comparisonId: '',
@@ -139,6 +141,54 @@ export default function PurchaseOrderList() {
         ...(po.items || []).map((it) => it.itemName || it.stockItemId?.name || '')
       ].join(' ')
   });
+
+  const handleSelectApprovedComparison = (compId) => {
+    if (!compId) {
+      setFormData((prev) => ({
+        ...prev,
+        comparisonId: '',
+        purchaseRequestId: ''
+      }));
+      return;
+    }
+
+    const comp = approvedComparisons.find((c) => c._id === compId);
+    if (!comp) return;
+
+    const winningSupplierId = comp.selectedSupplierId?._id || comp.selectedSupplierId || '';
+    const winningQuote = (comp.quotes || []).find(
+      (q) => String(q.supplierId?._id || q.supplierId) === String(winningSupplierId)
+    );
+    const pr = comp.purchaseRequestId || {};
+    const prItems = Array.isArray(pr.items) ? pr.items : [];
+
+    setFormData((prev) => ({
+      ...prev,
+      comparisonId: comp._id,
+      purchaseRequestId: pr._id || '',
+      supplierId: winningSupplierId || prev.supplierId,
+      paymentTerms: winningQuote?.paymentTerms || prev.paymentTerms,
+      items:
+        prItems.length > 0
+          ? prItems.map((it) => {
+              const stockId = it.stockItemId?._id || it.stockItemId || '';
+              const stockObj = stockItems.find((s) => String(s._id) === String(stockId));
+              return {
+                purchaseRequestItemId: it._id,
+                stockItemId: stockId,
+                isNewItem: Boolean(it.isNewItem || !stockId),
+                itemName: it.itemName || stockObj?.name || 'Item',
+                unit: it.unit || stockObj?.unit || 'pcs',
+                baseUnit: it.baseUnit || stockObj?.baseUnit || it.unit || 'pcs',
+                quantity: Number(it.quantity) || 1,
+                multiplier: Number(it.multiplier || stockObj?.multiplier || 1) || 1,
+                unitPrice: Number(it.estimatedUnitCost || stockObj?.unitCost || 0),
+                taxRate: 15
+              };
+            })
+          : prev.items
+    }));
+  };
 
   const handleAddItemRow = () => {
     setFormData((prev) => ({
@@ -462,38 +512,67 @@ export default function PurchaseOrderList() {
             </div>
 
             <form onSubmit={handleCreatePO} className="p-6 overflow-y-auto space-y-4 text-xs">
+              {approvedComparisons.length > 0 && (
+                <div className="p-3 rounded-xl bg-[#00ced1]/5 border border-[#00ced1]/20">
+                  <label className="block font-bold text-[#00ced1] mb-1">
+                    {isAmharic
+                      ? 'ከፀደቀ የዋጋ ማወዳደሪያ / PR ሙላ (አማራጭ)'
+                      : 'Prefill From Approved Vendor Comparison / PR (Optional)'}
+                  </label>
+                  <SearchableSelect
+                    value={formData.comparisonId}
+                    onChange={(val) => handleSelectApprovedComparison(val)}
+                    placeholder={isAmharic ? 'በእጅ PO ፍጠር (ያለ ማወዳደሪያ)' : 'Select Approved Comparison / PR...'}
+                    searchPlaceholder={isAmharic ? 'በኮድ፣ PR ወይም አቅራቢ ፈልግ...' : 'Search by VPC code, PR code, or supplier...'}
+                    options={[
+                      { value: '', label: isAmharic ? 'በእጅ PO ፍጠር (ያለ ማወዳደሪያ)' : 'Manual PO (No linked comparison)' },
+                      ...approvedComparisons.map((c) => {
+                        const pr = c.purchaseRequestId || {};
+                        const supName = c.selectedSupplierId?.name || 'Winner TBD';
+                        return {
+                          value: c._id,
+                          label: `${c.comparisonCode} — ${pr.requestCode || 'PR'} (${supName})`,
+                          sublabel: `${pr.purpose || ''} • ${(pr.items || []).length} item(s)`,
+                          searchText: `${c.comparisonCode} ${pr.requestCode || ''} ${pr.purpose || ''} ${supName}`
+                        };
+                      })
+                    ]}
+                  />
+                </div>
+              )}
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block font-semibold mb-1">Supplier *</label>
-                  <select
+                  <SearchableSelect
                     required
                     value={formData.supplierId}
-                    onChange={(e) => setFormData({ ...formData, supplierId: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    <option value="">Select Supplier...</option>
-                    {suppliers.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name} ({s.code})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, supplierId: val })}
+                    placeholder="Select Supplier..."
+                    searchPlaceholder="Search supplier by name or code..."
+                    options={suppliers.map((s) => ({
+                      value: s._id,
+                      label: `${s.name} (${s.code})`,
+                      sublabel: s.businessType || s.location || '',
+                      searchText: `${s.name} ${s.code} ${s.businessType || ''} ${s.location || ''}`
+                    }))}
+                  />
                 </div>
 
                 <div>
                   <label className="block font-semibold mb-1">Destination Warehouse *</label>
-                  <select
+                  <SearchableSelect
                     required
                     value={formData.warehouseId}
-                    onChange={(e) => setFormData({ ...formData, warehouseId: e.target.value })}
-                    className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                  >
-                    {warehouses.map((w) => (
-                      <option key={w._id} value={w._id}>
-                        {w.name} ({w.code})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => setFormData({ ...formData, warehouseId: val })}
+                    placeholder="Select Warehouse..."
+                    searchPlaceholder="Search warehouse..."
+                    options={warehouses.map((w) => ({
+                      value: w._id,
+                      label: `${w.name} (${w.code})`,
+                      searchText: `${w.name} ${w.code}`
+                    }))}
+                  />
                 </div>
 
                 <div>
@@ -535,20 +614,33 @@ export default function PurchaseOrderList() {
                     key={idx}
                     className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800 space-y-2.5"
                   >
-                    <div className="flex items-center justify-between">
-                      <select
-                        required
-                        value={row.stockItemId}
-                        onChange={(e) => handleItemChange(idx, 'stockItemId', e.target.value)}
-                        className="flex-1 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="">Select Catalog Item...</option>
-                        {stockItems.map((it) => (
-                          <option key={it._id} value={it._id}>
-                            {it.name} ({it.code}) - {it.unit}
-                          </option>
-                        ))}
-                      </select>
+                    <div className="flex items-center justify-between gap-2">
+                      {row.isNewItem && !row.stockItemId ? (
+                        <input
+                          type="text"
+                          required
+                          value={row.itemName}
+                          onChange={(e) => handleItemChange(idx, 'itemName', e.target.value)}
+                          placeholder="New Item Name (from PR)"
+                          className="flex-1 p-2 rounded-xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+                        />
+                      ) : (
+                        <div className="flex-1">
+                          <SearchableSelect
+                            required
+                            value={row.stockItemId}
+                            onChange={(val) => handleItemChange(idx, 'stockItemId', val)}
+                            placeholder="Select Catalog Item..."
+                            searchPlaceholder="Search item by name or code..."
+                            options={stockItems.map((it) => ({
+                              value: it._id,
+                              label: `${it.name} (${it.code})`,
+                              sublabel: it.unit,
+                              searchText: `${it.name} ${it.code} ${it.category || ''}`
+                            }))}
+                          />
+                        </div>
+                      )}
 
                       {formData.items.length > 1 && (
                         <button

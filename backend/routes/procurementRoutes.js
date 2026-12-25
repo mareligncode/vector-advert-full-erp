@@ -20,17 +20,24 @@ import {
   getPurchaserAuctions,
   createPurchaserAuction,
   submitBid,
+  updateBidStatus,
   getPublicAuctions,
   submitPublicBid
 } from '../controllers/procurementController.js';
 import { protect, authorizeRoles } from '../middleware/authMiddleware.js';
+import { upload, setUploadCategory } from '../middleware/uploadMiddleware.js';
 import { ROLES, MANAGEMENT_ROLES } from '../constants/roles.js';
 
 const router = express.Router();
 
 // Public Tenders / Auctions endpoints (no auth required)
 router.get('/public/auctions', getPublicAuctions);
-router.post('/public/auctions/:id/bids', submitPublicBid);
+router.post(
+  '/public/auctions/:id/bids',
+  setUploadCategory('tenders'),
+  upload.any(),
+  submitPublicBid
+);
 
 router.use(protect);
 
@@ -101,7 +108,14 @@ router.post(
 router.post(
   '/auctions/:id/bids',
   authorizeRoles(ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  setUploadCategory('tenders'),
+  upload.any(),
   submitBid
+);
+router.put(
+  '/auctions/:id/bids/:bidId/status',
+  authorizeRoles(ROLES.PURCHASING, ...MANAGEMENT_ROLES),
+  updateBidStatus
 );
 
 export default router;
