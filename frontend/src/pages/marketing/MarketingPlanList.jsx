@@ -66,10 +66,13 @@ const emptyKpi = () => ({
   revenueGenerated: 0
 });
 
+const todayDateStr = () => new Date().toISOString().slice(0, 10);
+
 const EMPTY_FORM = {
   planID: '',
   planType: 'digital',
   periodType: 'monthly',
+  createdDate: todayDateStr(),
   startDate: '',
   endDate: '',
   budget: 0,
@@ -129,7 +132,7 @@ export default function MarketingPlanList() {
 
   const openCreate = () => {
     setEditingPlan(null);
-    setForm(EMPTY_FORM);
+    setForm({ ...EMPTY_FORM, createdDate: todayDateStr() });
     setModalOpen(true);
   };
 
@@ -139,6 +142,7 @@ export default function MarketingPlanList() {
       planID: plan.planID || '',
       planType: plan.planType || 'digital',
       periodType: plan.periodType || 'monthly',
+      createdDate: (plan.createdDate || plan.createdAt) ? String(plan.createdDate || plan.createdAt).slice(0, 10) : todayDateStr(),
       startDate: plan.startDate ? plan.startDate.slice(0, 10) : '',
       endDate: plan.endDate ? plan.endDate.slice(0, 10) : '',
       budget: plan.budget || 0,
@@ -233,6 +237,7 @@ export default function MarketingPlanList() {
         ...(form.planID ? { planID: form.planID } : {}),
         planType: form.planType,
         periodType: form.periodType,
+        createdDate: form.createdDate || undefined,
         startDate: form.startDate || undefined,
         endDate: form.endDate || undefined,
         budget: Number(form.budget || 0),
@@ -390,6 +395,9 @@ export default function MarketingPlanList() {
                       {p.planID && p.planID !== p.planNumber && (
                         <div className="text-[10px] text-slate-400">{p.planID}</div>
                       )}
+                      <div className="text-[10px] font-normal text-slate-400">
+                        {t('marketing.plans.createdDate', 'Created')}: {formatDate(p.createdDate || p.createdAt)}
+                      </div>
                     </td>
                     <td className="py-3 px-4 capitalize text-slate-700 dark:text-slate-300">
                       {p.planType} • {p.periodType}
@@ -614,6 +622,17 @@ export default function MarketingPlanList() {
                       </option>
                     ))}
                   </select>
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.plans.createdDate', 'Date Created')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.createdDate}
+                    onChange={(e) => setForm({ ...form, createdDate: e.target.value })}
+                    className="brand-input"
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
@@ -1030,24 +1049,6 @@ export default function MarketingPlanList() {
                       </div>
                       <div>
                         <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                          {t('marketing.plans.actualNumber', 'Actual Number')}
-                        </label>
-                        <input
-                          type="number"
-                          value={k.actualNumber}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              kpi: p.kpi.map((item, idx) =>
-                                idx === ki ? { ...item, actualNumber: e.target.value } : item
-                              )
-                            }))
-                          }
-                          className="brand-input"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10px] font-bold text-slate-600 dark:text-slate-300 mb-1">
                           {t('marketing.plans.planAchieved', 'Plan Achieved (%)')}
                         </label>
                         <input
@@ -1162,6 +1163,10 @@ export default function MarketingPlanList() {
               <div>
                 <span className="text-slate-400 block">{t('marketing.common.status', 'Status')}</span>
                 <StatusBadge value={detailTarget.status} />
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.plans.createdDate', 'Date Created')}</span>
+                <span className="font-bold">{formatDate(detailTarget.createdDate || detailTarget.createdAt)}</span>
               </div>
               <div>
                 <span className="text-slate-400 block">{t('marketing.common.dates', 'Dates')}</span>

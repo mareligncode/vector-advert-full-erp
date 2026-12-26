@@ -127,19 +127,18 @@ const router = express.Router();
 // All marketing endpoints require authentication
 router.use(protect);
 
-// Shared Product Snapshots / Store Marketing Stock (accessible by Storekeeper, CEO, CAO, COO, Marketing Head, Marketing Staff)
+// Shared Product Snapshots / Store Marketing Stock
+// Viewable by Storekeeper, CEO, CAO, COO, Marketing Head, Marketing Staff.
+// Create / Update / Delete restricted to Marketing Head, COO, and CEO only.
 router
   .route('/product-snapshots')
   .get(authorizeRoles(...STORE_MARKETING_ROLES), getProductSnapshots)
-  .post(authorizeRoles(...STORE_MARKETING_ROLES), createProductSnapshot);
+  .post(authorizeRoles(...MARKETING_LEAD_ROLES), createProductSnapshot);
 router
   .route('/product-snapshots/:id')
   .get(authorizeRoles(...STORE_MARKETING_ROLES), getProductSnapshotById)
-  .put(authorizeRoles(...STORE_MARKETING_ROLES), updateProductSnapshot)
-  .delete(
-    authorizeRoles(...MARKETING_LEAD_ROLES, ROLES.STOREKEEPER, ROLES.CAO),
-    deleteProductSnapshot
-  );
+  .put(authorizeRoles(...MARKETING_LEAD_ROLES), updateProductSnapshot)
+  .delete(authorizeRoles(...MARKETING_LEAD_ROLES), deleteProductSnapshot);
 
 // All remaining marketing endpoints require Marketing/COO/CEO access (never CAO or Storekeeper)
 router.use(authorizeRoles(...MARKETING_ACCESS_ROLES));

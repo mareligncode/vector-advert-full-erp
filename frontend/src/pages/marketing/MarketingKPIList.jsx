@@ -432,7 +432,7 @@ export default function MarketingKPIList() {
                         ) : null}
                         {Number(item.revenueGenerated) > 0 && (
                           <div className="text-[10px] text-emerald-600 font-semibold">
-                            {formatBirr(item.revenueGenerated)}
+                            Revenue: {formatBirr(item.revenueGenerated)}
                           </div>
                         )}
                       </td>
@@ -701,7 +701,7 @@ export default function MarketingKPIList() {
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                    {t('marketing.kpi.actualCol', 'Actual')}
+                    {t('marketing.kpi.actualCol', 'Actual Achieved')} ({form.measurementUnit || 'KPI Unit'})
                   </label>
                   <input
                     type="number"
@@ -709,6 +709,9 @@ export default function MarketingKPIList() {
                     onChange={(e) => setForm({ ...form, actualValue: e.target.value })}
                     className="brand-input"
                   />
+                  <span className="block text-[10px] text-slate-400 mt-0.5">
+                    Count achieved (used for Variance &amp; %)
+                  </span>
                 </div>
                 <div>
                   <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
@@ -733,6 +736,9 @@ export default function MarketingKPIList() {
                     onChange={(e) => setForm({ ...form, revenueGenerated: e.target.value })}
                     className="brand-input"
                   />
+                  <span className="block text-[10px] text-slate-400 mt-0.5">
+                    Total money earned (ETB)
+                  </span>
                 </div>
               </div>
 

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Paperclip, MessageSquare, Trash2, Edit2, Eye, X } from 'lucide-react';
+import { Plus, Paperclip, MessageSquare, Trash2, Edit2, Eye, X } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
@@ -14,6 +14,9 @@ import {
 } from './components/MarketingBadges';
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
+import SearchInput from '../../components/common/SearchInput';
+import TablePagination from '../../components/common/TablePagination';
+import useSearchPagination from '../../hooks/useSearchPagination';
 
 const EMPTY_REPORT_KPI = () => ({
   planKpiId: '',
@@ -58,7 +61,8 @@ export default function MarketingReportList() {
   const [plans, setPlans] = useState([]);
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [channelFilter, setChannelFilter] = useState('all');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -70,7 +74,7 @@ export default function MarketingReportList() {
     try {
       setLoading(true);
       const [rptRes, planRes, actRes] = await Promise.all([
-        marketingService.reports.list({ search: search || undefined }),
+        marketingService.reports.list({ limit: 500 }),
         marketingService.plans.list({ limit: 100 }),
         marketingService.activities.list({ limit: 100 })
       ]);
@@ -80,11 +84,40 @@ export default function MarketingReportList() {
     } finally {
       setLoading(false);
     }
-  }, [search]);
+  }, []);
 
   useEffect(() => {
     fetchItems();
   }, [fetchItems]);
+
+  const filteredItems = items.filter((item) => {
+    if (statusFilter !== 'all' && item.status !== statusFilter) return false;
+    if (channelFilter !== 'all' && item.channelType !== channelFilter) return false;
+    return true;
+  });
+
+  const {
+    searchTerm,
+    setSearchTerm,
+    page,
+    setPage,
+    rowsPerPage,
+    setRowsPerPage,
+    paginatedItems,
+    totalItems
+  } = useSearchPagination(filteredItems, {
+    searchExtractor: (it) =>
+      [
+        it.reportNumber,
+        it.reportCode,
+        it.taskDescription,
+        it.locationAddress,
+        it.channelType,
+        it.planType,
+        it.status,
+        formatEmpName(it.createdBy)
+      ].join(' ')
+  });
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -148,17 +181,43 @@ export default function MarketingReportList() {
         </button>
       </div>
 
-      <div className="bg-white dark:bg-[#0e1626] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
-        <div className="relative max-w-md">
-          <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t('marketing.reports.searchPlaceholder', 'Search report number, location, or description...')}
-            className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
-          />
-        </div>
+      <div className="bg-white dark:bg-[#0e1626] p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center gap-3">
+        <SearchInput
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder={t('marketing.reports.searchPlaceholder', 'Search report number, location, or description...')}
+          className="flex-1"
+        />
+        <select
+          value={statusFilter}
+          onChange={(e) => {
+            setStatusFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+        >
+          <option value="all">{t('marketing.common.allStatuses', 'All Statuses')}</option>
+          {['started', 'in_progress', 'completed', 'submitted', 'reviewed'].map((s) => (
+            <option key={s} value={s}>
+              {s.replace(/_/g, ' ')}
+            </option>
+          ))}
+        </select>
+        <select
+          value={channelFilter}
+          onChange={(e) => {
+            setChannelFilter(e.target.value);
+            setPage(1);
+          }}
+          className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs font-semibold"
+        >
+          <option value="all">{t('marketing.common.allChannels', 'All Channels')}</option>
+          {['digital', 'offline', 'event', 'pr', 'outbound', 'other'].map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
       </div>
 
       <div className="bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
@@ -183,14 +242,14 @@ export default function MarketingReportList() {
                     {t('marketing.common.loading', 'Loading...')}
                   </td>
                 </tr>
-              ) : items.length === 0 ? (
+              ) : paginatedItems.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-8 text-center text-slate-400">
                     {t('marketing.common.noRecords', 'No records found.')}
                   </td>
                 </tr>
               ) : (
-                items.map((item) => (
+                paginatedItems.map((item) => (
                   <tr key={item._id} className="hover:bg-slate-50/70 dark:hover:bg-[#152238]/50">
                     <td className="py-3 px-4 font-mono font-bold text-slate-900 dark:text-white">
                       {item.reportNumber}
@@ -331,6 +390,14 @@ export default function MarketingReportList() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          totalItems={totalItems}
+          page={page}
+          rowsPerPage={rowsPerPage}
+          onPageChange={setPage}
+          onRowsPerPageChange={setRowsPerPage}
+          className="px-4 pb-4 mt-0"
+        />
       </div>
 
       {modalOpen && (

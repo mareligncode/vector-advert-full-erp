@@ -8,6 +8,8 @@ import { StatusBadge, DetailModal, formatDate, formatEmpName } from './component
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 
+const todayDateStr = () => new Date().toISOString().slice(0, 10);
+
 const EMPTY_FORM = {
   planID: '',
   planKpiId: '',
@@ -20,6 +22,7 @@ const EMPTY_FORM = {
   note: '',
   priority: 'medium',
   assignedTo: [],
+  createdDate: todayDateStr(),
   startDate: '',
   endDate: '',
   status: 'pending'
@@ -83,6 +86,7 @@ export default function MarketingActivityList() {
       planID: form.planID || undefined,
       planKpiId: form.planKpiId || null,
       mainActivityNumber: form.mainActivityNumber ? Number(form.mainActivityNumber) : undefined,
+      createdDate: form.createdDate || undefined,
       startDate: form.startDate || undefined,
       endDate: form.endDate || undefined,
       ...(form.note.trim() ? { note: form.note.trim() } : {})
@@ -113,7 +117,7 @@ export default function MarketingActivityList() {
           type="button"
           onClick={() => {
             setEditing(null);
-            setForm(EMPTY_FORM);
+            setForm({ ...EMPTY_FORM, createdDate: todayDateStr() });
             setModalOpen(true);
           }}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#00ced1] text-slate-950 text-xs font-bold hover:brightness-95 cursor-pointer"
@@ -192,6 +196,9 @@ export default function MarketingActivityList() {
                           Out of Plan
                         </span>
                       )}
+                      <div className="text-[10px] font-normal text-slate-400">
+                        {t('marketing.plans.createdDate', 'Created')}: {formatDate(item.createdDate || item.createdAt)}
+                      </div>
                     </td>
                     <td className="py-3 px-4 capitalize text-slate-700 dark:text-slate-300">
                       {item.channelType || '—'} • {item.planType || '—'}
@@ -288,6 +295,9 @@ export default function MarketingActivityList() {
                               note: '',
                               priority: item.priority || 'medium',
                               assignedTo: (item.assignedTo || []).map((a) => a._id || a),
+                              createdDate: (item.createdDate || item.createdAt)
+                                ? String(item.createdDate || item.createdAt).slice(0, 10)
+                                : todayDateStr(),
                               startDate: item.startDate ? item.startDate.slice(0, 10) : '',
                               endDate: item.endDate ? item.endDate.slice(0, 10) : '',
                               status: item.status || 'pending'
@@ -509,7 +519,18 @@ export default function MarketingActivityList() {
                   {t('marketing.activities.outOfPlan', 'Out of Plan')}
                 </label>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
+                    {t('marketing.plans.createdDate', 'Date Created')}
+                  </label>
+                  <input
+                    type="date"
+                    value={form.createdDate}
+                    onChange={(e) => setForm({ ...form, createdDate: e.target.value })}
+                    className="brand-input"
+                  />
+                </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
                     {t('marketing.common.startDate', 'Start Date')}
@@ -619,6 +640,16 @@ export default function MarketingActivityList() {
               <div>
                 <span className="text-slate-400 block">Main Activity #</span>
                 <span className="font-bold">{detailTarget.mainActivityNumber ?? '—'}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.plans.createdDate', 'Date Created')}</span>
+                <span className="font-bold">{formatDate(detailTarget.createdDate || detailTarget.createdAt)}</span>
+              </div>
+              <div>
+                <span className="text-slate-400 block">{t('marketing.common.dates', 'Dates')}</span>
+                <span className="font-bold">
+                  {formatDate(detailTarget.startDate)} – {formatDate(detailTarget.endDate)}
+                </span>
               </div>
             </div>
             <div>

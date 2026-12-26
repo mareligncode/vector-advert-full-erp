@@ -43,7 +43,7 @@ const tenderSchema = new mongoose.Schema(
     comments: { type: [chatMessageSchema], default: [] },
     status: {
       type: String,
-      enum: ['draft', 'requested', 'pending', 'approved', 'lost', 'won', 'submitted', 'cancelled'],
+      enum: ['draft', 'requested', 'pending', 'started', 'approved', 'submitted', 'won', 'lost', 'cancelled'],
       default: 'draft'
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'Employee' }

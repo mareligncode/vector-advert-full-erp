@@ -9,6 +9,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  color-scheme: light;
   /* -------------------------------------------------------------------------
      1. PRIMARY BRAND COLOR (Dominant Turquoise Core)
      ------------------------------------------------------------------------- */
@@ -114,6 +115,7 @@
    DARK MODE TOKENS (Activated by .dark class on html / document element)
    ========================================================================== */
 .dark {
+  color-scheme: dark;
   --bg-primary: #070b12;
   --bg-surface: #0e1626;
   --bg-elevated: #152238;
@@ -435,6 +437,18 @@ a[style*="backgroundColor: #00ced1"] * {
 .brand-input::placeholder {
   color: var(--text-muted);
   opacity: 0.7;
+}
+
+select,
+select.brand-input {
+  color: var(--text-main);
+  background-color: var(--bg-surface);
+}
+
+select option,
+select optgroup {
+  background-color: var(--bg-surface);
+  color: var(--text-main);
 }
 
 .badge-brand {

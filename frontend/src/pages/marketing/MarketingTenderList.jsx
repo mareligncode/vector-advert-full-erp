@@ -15,6 +15,39 @@ import {
 import MarketingCommentsDrawer from './components/MarketingCommentsDrawer';
 import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 
+const TENDER_STATUS_OPTIONS = [
+  'draft',
+  'requested',
+  'pending',
+  'started',
+  'approved',
+  'submitted',
+  'won',
+  'lost',
+  'cancelled'
+];
+
+const toDateTimeLocal = (val) => {
+  if (!val) return '';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const formatDateTime = (val) => {
+  if (!val) return '—';
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+};
+
 const EMPTY_FORM = {
   tenderReferenceNumber: '',
   entryDate: '',
@@ -173,8 +206,8 @@ export default function MarketingTenderList() {
                         Est: {formatBirr(item.estimatedValueBirr)}
                       </div>
                     </td>
-                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                      {formatDate(item.submissionDeadline)}
+                    <td className="py-3 px-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      {formatDateTime(item.submissionDeadline)}
                     </td>
                     <td className="py-3 px-4">
                       <StatusBadge value={item.approvalStatus} />
@@ -192,13 +225,11 @@ export default function MarketingTenderList() {
                           }}
                           className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-[11px] font-bold"
                         >
-                          {['draft', 'requested', 'pending', 'approved', 'submitted', 'won', 'lost', 'cancelled'].map(
-                            (s) => (
-                              <option key={s} value={s}>
-                                {s}
-                              </option>
-                            )
-                          )}
+                          {TENDER_STATUS_OPTIONS.map((s) => (
+                            <option key={s} value={s} className="capitalize">
+                              {s}
+                            </option>
+                          ))}
                         </select>
                       ) : (
                         <StatusBadge value={item.status} />
@@ -269,9 +300,7 @@ export default function MarketingTenderList() {
                                 cpoAmountBirr: item.cpoAmountBirr ?? 0,
                                 publicationDate: item.publicationDate ? item.publicationDate.slice(0, 10) : '',
                                 documentPriceBirr: item.documentPriceBirr ?? 0,
-                                submissionDeadline: item.submissionDeadline
-                                  ? item.submissionDeadline.slice(0, 10)
-                                  : '',
+                                submissionDeadline: toDateTimeLocal(item.submissionDeadline),
                                 estimatedValueBirr: item.estimatedValueBirr ?? 0,
                                 purchaseApproved: Boolean(item.purchaseApproved),
                                 status: item.status || 'draft',
@@ -345,13 +374,11 @@ export default function MarketingTenderList() {
                       onChange={(e) => setForm({ ...form, status: e.target.value })}
                       className="brand-input"
                     >
-                      {['draft', 'requested', 'pending', 'approved', 'lost', 'won', 'submitted', 'cancelled'].map(
-                        (s) => (
-                          <option key={s} value={s}>
-                            {s}
-                          </option>
-                        )
-                      )}
+                      {TENDER_STATUS_OPTIONS.map((s) => (
+                        <option key={s} value={s} className="capitalize">
+                          {s}
+                        </option>
+                      ))}
                     </select>
                   ) : (
                     <div className="brand-input bg-slate-100/70 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 cursor-not-allowed capitalize font-semibold">
@@ -500,10 +527,10 @@ export default function MarketingTenderList() {
                 </div>
                 <div>
                   <label className="block font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    {t('marketing.tenders.deadlineLabel', 'Submission Deadline')}
+                    {t('marketing.tenders.deadlineLabel', 'Submission Deadline (Date & Time)')}
                   </label>
                   <input
-                    type="date"
+                    type="datetime-local"
                     value={form.submissionDeadline}
                     onChange={(e) => setForm({ ...form, submissionDeadline: e.target.value })}
                     className="brand-input"
@@ -578,7 +605,7 @@ export default function MarketingTenderList() {
               </div>
               <div>
                 <span className="text-slate-400 block">Deadline</span>
-                <span className="font-bold">{formatDate(detailTarget.submissionDeadline)}</span>
+                <span className="font-bold">{formatDateTime(detailTarget.submissionDeadline)}</span>
               </div>
             </div>
             <div>
