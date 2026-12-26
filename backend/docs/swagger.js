@@ -12,6 +12,7 @@ import { inventoryPaths } from './paths/inventoryPaths.js';
 import { supplyChainPaths } from './paths/supplyChainPaths.js';
 import { operationsTags, operationsPaths } from './operationsSwagger.js';
 import { creativeTags, creativePaths } from './creativeSwagger.js';
+import { communicationPaths } from './paths/communicationPaths.js';
 
 const PORT = process.env.PORT || 5000;
 
@@ -54,6 +55,7 @@ export const swaggerSpec = {
     { name: 'Procurement', description: 'Purchase requests, buyer assignments, price comparisons, Purchase Orders & auctions' },
     { name: 'Supplier Credits', description: 'Supplier master records, payable credit balances, settlements & tax rules' },
     { name: 'Uploads & Evidence', description: 'Multer file uploads and the polymorphic Evidence attachment/note hub' },
+    { name: 'Communication', description: 'Notes & notices, in-app notifications, messages, unified calendar, reminders & long polling' },
     ...operationsTags,
     ...creativeTags
   ],
@@ -72,7 +74,8 @@ export const swaggerSpec = {
     ...inventoryPaths,
     ...supplyChainPaths,
     ...operationsPaths,
-    ...creativePaths
+    ...creativePaths,
+    ...communicationPaths
   }
 };
 

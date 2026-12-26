@@ -6,6 +6,7 @@ import { HR_NAV_ITEMS } from '../pages/hr/HRLayout';
 import { STORE_NAV_ITEMS } from '../pages/store/StoreLayout';
 import { PURCHASER_NAV_ITEMS } from '../pages/purchaser/PurchaserLayout';
 import { FRONTDESK_NAV_ITEMS } from '../pages/front-desk/FrontDeskLayout';
+import { COMMUNICATION_NAV_ITEMS } from '../pages/communication/communicationNav';
 import authService from '../services/authService';
 import { useAuth } from '../context/AuthContext';
 
@@ -13,7 +14,8 @@ const SUBMODULE_MAP = {
   hr: HR_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to })),
   store: STORE_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to })),
   purchaser: PURCHASER_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to })),
-  frontdesk: FRONTDESK_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to }))
+  frontdesk: FRONTDESK_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to })),
+  communication: COMMUNICATION_NAV_ITEMS.map((item) => ({ key: item.key, name: item.label, path: item.to }))
 };
 
 const encodeStartAppParam = (path) => {

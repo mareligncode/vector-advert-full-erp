@@ -14,6 +14,7 @@
     "test:evidence": "node tests/evidenceApi.test.js",
     "test:clearance": "node tests/clearanceApi.test.js",
     "test:payroll": "node tests/payrollUnit.test.js",
+    "test:communication": "node tests/communicationPhase1Unit.test.js && node tests/communicationPhase2Unit.test.js && node tests/communicationApi.test.js",
     "swagger:validate": "node docs/validateSwagger.js",
     "swagger:export": "node docs/validateSwagger.js --write"
   },

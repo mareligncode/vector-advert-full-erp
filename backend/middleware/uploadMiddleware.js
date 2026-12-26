@@ -12,11 +12,45 @@ if (!fs.existsSync(uploadRootDir)) {
   fs.mkdirSync(uploadRootDir, { recursive: true });
 }
 
+export const ALLOWED_UPLOAD_CATEGORIES = new Set([
+  'attachments',
+  'attendance',
+  'clearances',
+  'communication',
+  'creative',
+  'design',
+  'employees',
+  'evidence',
+  'field-visits',
+  'internships',
+  'interviews',
+  'leave',
+  'national-ids',
+  'recruitment',
+  'resumes',
+  'signatures'
+]);
+
+/**
+ * Validate and normalize an upload subfolder category against an explicit allowlist.
+ * Returns null if the category is invalid or attempts path traversal.
+ */
+export const sanitizeUploadCategory = (rawCategory) => {
+  const normalized = String(rawCategory || 'attachments').trim().toLowerCase();
+  if (!ALLOWED_UPLOAD_CATEGORIES.has(normalized)) {
+    return null;
+  }
+  return normalized;
+};
+
 // Storage configuration with dynamic folder categorization
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     // Dynamic subfolder based on route or fieldname (e.g. 'recruitment', 'internships', 'employees', 'resumes')
-    const category = req.uploadCategory || 'attachments';
+    const category = sanitizeUploadCategory(req.uploadCategory);
+    if (!category) {
+      return cb(new Error('Invalid upload category'), '');
+    }
     const targetDir = path.join(uploadRootDir, category);
 
     if (!fs.existsSync(targetDir)) {
@@ -37,7 +71,7 @@ const storage = multer.diskStorage({
 
 // File filter (documents, images, pdfs, sheets, archives)
 const fileFilter = (req, file, cb) => {
-  const allowedExtensions = /jpeg|jpg|png|webp|gif|pdf|doc|docx|xls|xlsx|ppt|pptx|txt|zip|rar/;
+  const allowedExtensions = /^(jpeg|jpg|png|webp|gif|pdf|doc|docx|xls|xlsx|ppt|pptx|txt|zip|rar)$/;
   const ext = path.extname(file.originalname).toLowerCase().replace('.', '');
   
   if (allowedExtensions.test(ext)) {

@@ -23,6 +23,7 @@ import grvRoutes from '../routes/grvRoutes.js';
 import storeRequestRoutes from '../routes/storeRequestRoutes.js';
 import procurementRoutes from '../routes/procurementRoutes.js';
 import supplierCreditRoutes from '../routes/supplierCreditRoutes.js';
+import communicationRoutes from '../routes/communicationRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -47,7 +48,8 @@ const mountedRouters = [
   ['/api/grv', grvRoutes],
   ['/api/store-requests', storeRequestRoutes],
   ['/api/procurement', procurementRoutes],
-  ['/api/supplier-credits', supplierCreditRoutes]
+  ['/api/supplier-credits', supplierCreditRoutes],
+  ['/api/communication', communicationRoutes]
 ];
 
 const normalizeExpressPathToOpenApi = (basePath, routePath) => {

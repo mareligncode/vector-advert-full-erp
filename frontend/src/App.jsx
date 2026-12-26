@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CommunicationProvider } from './context/CommunicationContext';
 import { SidebarProvider } from './context/SidebarContext';
 import Navbar from './components/Navbar';
 import Sidebar, { ERP_MODULES } from './components/Sidebar';
@@ -135,6 +136,15 @@ import CreativeDesignsPage from './pages/creative/CreativeDesignsPage';
 import CreativePrototypesPage from './pages/creative/CreativePrototypesPage';
 import CreativeFabricationsPage from './pages/creative/CreativeFabricationsPage';
 
+// Communication Subsystem Pages (Module 14)
+import CommunicationLayout from './pages/communication/CommunicationLayout';
+import CommunicationDashboard from './pages/communication/CommunicationDashboard';
+import CommunicationNotesPage from './pages/communication/CommunicationNotesPage';
+import CommunicationNotificationsPage from './pages/communication/CommunicationNotificationsPage';
+import CommunicationMessagesPage from './pages/communication/CommunicationMessagesPage';
+import CommunicationCalendarPage from './pages/communication/CommunicationCalendarPage';
+import CommunicationRemindersPage from './pages/communication/CommunicationRemindersPage';
+
 function StoreIndexRoute() {
   const { user } = useAuth();
   if (hasAnyRole(user, STORE_ADMIN_ROLES)) {
@@ -211,7 +221,8 @@ export default function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <SidebarProvider>
+        <CommunicationProvider>
+          <SidebarProvider>
           <BrowserRouter>
             <TelegramStartAppHandler />
             {/* Fixed Viewport Root Shell */}
@@ -625,6 +636,23 @@ export default function App() {
                       <Route path="fabrications" element={<CreativeFabricationsPage />} />
                     </Route>
 
+                    {/* Protected Communication Subsystem Routes (Module 14) */}
+                    <Route
+                      path="/communication"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.communication}>
+                          <CommunicationLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<CommunicationDashboard />} />
+                      <Route path="notes" element={<CommunicationNotesPage />} />
+                      <Route path="notifications" element={<CommunicationNotificationsPage />} />
+                      <Route path="messages" element={<CommunicationMessagesPage />} />
+                      <Route path="calendar" element={<CommunicationCalendarPage />} />
+                      <Route path="reminders" element={<CommunicationRemindersPage />} />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -645,6 +673,7 @@ export default function App() {
                         m.path !== '/design' &&
                         m.path !== '/creative' &&
                         m.path !== '/marketing' &&
+                        m.path !== '/communication' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>
@@ -675,7 +704,8 @@ export default function App() {
               </div>
             </div>
           </BrowserRouter>
-        </SidebarProvider>
+          </SidebarProvider>
+        </CommunicationProvider>
       </AuthProvider>
     </ThemeProvider>
   );

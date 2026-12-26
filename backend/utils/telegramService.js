@@ -1,6 +1,9 @@
 import crypto from 'crypto';
 import { Telegraf } from 'telegraf';
 import User from '../models/User.js';
+import Reminder from '../models/Reminder.js';
+import { scheduleNextRecurringReminder } from './reminderUtils.js';
+import { emitToUser, wakeReminderWorker, escapeTelegramHtml } from './communicationEvents.js';
 
 let bot = null;
 
@@ -114,6 +117,94 @@ export const initTelegramBot = () => {
         return ctx.reply(`✅ Linked to: ${user.email} (Roles: ${user.roles.join(', ')})`);
       } else {
         return ctx.reply(`❌ Not connected to any Vector Advert ERP account.`);
+      }
+    });
+
+    // Inline callback: Mark Reminder Done
+    bot.action(/^rem_done:([a-f0-9]{24})$/, async (ctx) => {
+      try {
+        const chatId = String(ctx.chat?.id || ctx.from?.id || '');
+        const user = await User.findOne({ telegramChatId: chatId });
+        if (!user) {
+          return ctx.answerCbQuery('Account is not linked.', { show_alert: true });
+        }
+
+        const reminderId = ctx.match[1];
+        const reminder = await Reminder.findOneAndUpdate(
+          { _id: reminderId, owner: user._id },
+          {
+            $set: {
+              status: 'completed',
+              completedAt: new Date()
+            }
+          },
+          { new: true }
+        );
+
+        if (!reminder) {
+          return ctx.answerCbQuery('Reminder not found or unauthorized.', { show_alert: true });
+        }
+
+        const nextReminder = await scheduleNextRecurringReminder(reminder);
+        if (nextReminder) wakeReminderWorker();
+
+        emitToUser(user._id, { type: 'reminder', data: reminder.toObject() });
+
+        await ctx.answerCbQuery('Reminder marked as done!');
+        const nextNote = nextReminder
+          ? `\n🔁 Next occurrence: ${new Date(nextReminder.remindAt).toLocaleString()}`
+          : '';
+        await ctx.editMessageText(
+          `✅ <b>Completed:</b> ${escapeTelegramHtml(reminder.title)}${nextNote}`,
+          { parse_mode: 'HTML' }
+        ).catch(() => {});
+      } catch (err) {
+        console.error('[Telegram Bot] rem_done error:', err.message);
+        await ctx.answerCbQuery('Failed to complete reminder.');
+      }
+    });
+
+    // Inline callback: Snooze Reminder by N minutes
+    bot.action(/^rem_snooze:([a-f0-9]{24}):(\d+)$/, async (ctx) => {
+      try {
+        const chatId = String(ctx.chat?.id || ctx.from?.id || '');
+        const user = await User.findOne({ telegramChatId: chatId });
+        if (!user) {
+          return ctx.answerCbQuery('Account is not linked.', { show_alert: true });
+        }
+
+        const reminderId = ctx.match[1];
+        const minutes = Math.min(10080, Math.max(1, Number(ctx.match[2]) || 15));
+        const snoozedUntil = new Date(Date.now() + minutes * 60_000);
+
+        const reminder = await Reminder.findOneAndUpdate(
+          { _id: reminderId, owner: user._id },
+          {
+            $set: {
+              status: 'snoozed',
+              snoozedUntil,
+              remindAt: snoozedUntil,
+              notificationDispatched: false
+            }
+          },
+          { new: true }
+        );
+
+        if (!reminder) {
+          return ctx.answerCbQuery('Reminder not found or unauthorized.', { show_alert: true });
+        }
+
+        wakeReminderWorker();
+        emitToUser(user._id, { type: 'reminder', data: reminder.toObject() });
+
+        await ctx.answerCbQuery(`Snoozed for ${minutes} minutes`);
+        await ctx.editMessageText(
+          `💤 <b>Snoozed (${minutes}m):</b> ${escapeTelegramHtml(reminder.title)}\nNext alert: ${snoozedUntil.toLocaleString()}`,
+          { parse_mode: 'HTML' }
+        ).catch(() => {});
+      } catch (err) {
+        console.error('[Telegram Bot] rem_snooze error:', err.message);
+        await ctx.answerCbQuery('Failed to snooze reminder.');
       }
     });
 

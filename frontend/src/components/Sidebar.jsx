@@ -182,10 +182,10 @@ export const ERP_MODULES = [
     id: '14',
     key: 'communication',
     name: 'Communication',
-    func: 'Internal chat, notices & threads',
+    func: 'Notes, notifications, chat, calendar & reminders',
     path: '/communication',
     icon: MessageSquare,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.communication
   },
   {
