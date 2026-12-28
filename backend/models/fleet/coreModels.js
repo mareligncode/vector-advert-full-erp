@@ -191,9 +191,24 @@ const vehicleRequestSchema = new mongoose.Schema(
     assignedvehicle: { type: mongoose.Schema.Types.ObjectId, ref: 'Vehicle', default: null },
     assigneddriver: { type: mongoose.Schema.Types.ObjectId, ref: 'Driver', default: null },
     trip: { type: mongoose.Schema.Types.ObjectId, ref: 'Trip', default: null },
+    fulfillmenttype: {
+      type: String,
+      enum: ['company_fleet', 'external_ride'],
+      default: 'company_fleet'
+    },
+    rideprovider: { type: String, trim: true },
+    ridedrivername: { type: String, trim: true },
+    ridepaymentmethod: { type: String, trim: true },
+    ridepaymentaccount: { type: String, trim: true },
+    estimatedfare: { type: Number, default: 0, min: 0 },
+    actualfare: { type: Number, default: 0, min: 0 },
+    paidamount: { type: Number, default: 0, min: 0 },
+    paymentstatus: { type: String, enum: ['unpaid', 'partial', 'paid'], default: 'unpaid' },
+    paymentdate: { type: Date },
+    paidby: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
     requeststatus: {
       type: String,
-      enum: ['pending', 'approved', 'assigned', 'in_progress', 'completed', 'rejected', 'cancelled'],
+      enum: ['pending', 'approved', 'assigned', 'ride_approved', 'receipt_submitted', 'in_progress', 'completed', 'rejected', 'cancelled'],
       default: 'pending'
     },
     rejectionreason: { type: String, trim: true },

@@ -163,6 +163,8 @@ export default function FleetDashboard() {
               <thead>
                 <tr className="text-left text-slate-500 border-b border-slate-200 dark:border-slate-800">
                   <th className="py-2 pr-3">Code</th>
+                  <th className="py-2 pr-3">Date &amp; Time</th>
+                  <th className="py-2 pr-3">Person(s) Going</th>
                   <th className="py-2 pr-3">Purpose</th>
                   <th className="py-2 pr-3">Destination</th>
                   <th className="py-2 pr-3">Vehicle / Driver</th>
@@ -174,9 +176,26 @@ export default function FleetDashboard() {
                   const st = item.tripstatus || item.requeststatus;
                   const veh = item.vehicle || item.assignedvehicle;
                   const drv = item.driver || item.assigneddriver;
+                  const depTime = item.planneddeparturetime || item.departuretime || item.request?.departuretime || item.traveldate || item.request?.traveldate;
+                  const arrTime = item.plannedarrivaltime || item.expectedreturntime || item.request?.expectedreturntime;
+                  const people = item.employees?.length
+                    ? item.employees.map((e) => getEmployeeFullName(e)).join(', ')
+                    : item.employee
+                    ? getEmployeeFullName(item.employee)
+                    : item.requestedByUser?.email || '-';
                   return (
                     <tr key={item._id} className="border-b border-slate-100 dark:border-slate-800/60">
                       <td className="py-2.5 pr-3 font-bold text-[#008182] dark:text-[#00ced1]">{item.code}</td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <div>{depTime ? new Date(depTime).toLocaleDateString() : '-'}</div>
+                        {(depTime || arrTime) && (
+                          <div className="text-[10px] font-bold text-[#008182] dark:text-[#00ced1]">
+                            {depTime ? new Date(depTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '?'}
+                            {arrTime ? ` → ${new Date(arrTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium">{people}</td>
                       <td className="py-2.5 pr-3 font-medium">{item.purpose}</td>
                       <td className="py-2.5 pr-3 text-slate-500">{item.destination?.name || item.destination?.address || '-'}</td>
                       <td className="py-2.5 pr-3 text-slate-500">

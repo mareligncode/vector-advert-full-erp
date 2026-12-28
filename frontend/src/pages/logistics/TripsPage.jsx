@@ -124,6 +124,8 @@ export default function TripsPage() {
             <thead className="bg-slate-50 dark:bg-[#152238]/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr className="text-left">
                 <th className="py-3 px-4">Code</th>
+                <th className="py-3 px-3">Date &amp; Time</th>
+                <th className="py-3 px-3">Person(s) Going</th>
                 <th className="py-3 px-3">Purpose</th>
                 <th className="py-3 px-3">Route</th>
                 <th className="py-3 px-3">Vehicle</th>
@@ -136,13 +138,45 @@ export default function TripsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={8} className="py-10 text-center text-slate-500">Loading...</td></tr>
+                <tr><td colSpan={11} className="py-10 text-center text-slate-500">Loading...</td></tr>
               ) : trips.length === 0 ? (
-                <tr><td colSpan={8} className="py-10 text-center text-slate-500">No trips found.</td></tr>
+                <tr><td colSpan={11} className="py-10 text-center text-slate-500">No trips found.</td></tr>
               ) : (
-                trips.map((trip) => (
+                trips.map((trip) => {
+                  const depTime = trip.planneddeparturetime || trip.request?.departuretime || trip.request?.traveldate;
+                  const arrTime = trip.plannedarrivaltime || trip.request?.expectedreturntime;
+                  const peopleNames = (trip.employees || []).map((emp) => ({
+                    name: getEmployeeFullName(emp),
+                    phone: emp.primaryPhone
+                  }));
+                  return (
                   <tr key={trip._id} className="border-b border-slate-100 dark:border-slate-800/60">
                     <td className="py-3 px-4 font-bold text-[#008182] dark:text-[#00ced1]">{trip.code}</td>
+                    <td className="py-3 px-3 whitespace-nowrap">
+                      <div className="font-semibold">
+                        {depTime ? new Date(depTime).toLocaleDateString() : '-'}
+                      </div>
+                      {(depTime || arrTime) && (
+                        <div className="text-[10px] font-bold text-[#008182] dark:text-[#00ced1]">
+                          {depTime ? new Date(depTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '?'}
+                          {arrTime ? ` → ${new Date(arrTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}
+                        </div>
+                      )}
+                    </td>
+                    <td className="py-3 px-3">
+                      {peopleNames.length > 0 ? (
+                        <div className="space-y-0.5">
+                          {peopleNames.map((p, idx) => (
+                            <div key={idx}>
+                              <span className="font-semibold">{p.name}</span>
+                              {p.phone && <span className="text-[10px] text-slate-500 ml-1">({p.phone})</span>}
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-slate-500">{trip.requestedByUser?.email || '-'}</span>
+                      )}
+                    </td>
                     <td className="py-3 px-3">{trip.purpose}</td>
                     <td className="py-3 px-3 text-slate-500">{trip.startlocation?.name || '-'} → {trip.destination?.name || '-'}</td>
                     <td className="py-3 px-3">{trip.vehicle ? `${trip.vehicle.name} (${trip.vehicle.platnumber})` : '-'}</td>
@@ -195,7 +229,8 @@ export default function TripsPage() {
                       )}
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>
@@ -262,15 +297,29 @@ export default function TripsPage() {
               <label className="block">
                 <span className="font-bold text-slate-500">Vehicle *</span>
                 <select required value={createForm.vehicle} onChange={(e) => setCreateForm({ ...createForm, vehicle: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
-                  <option value="">Select vehicle...</option>
-                  {vehicles.map((v) => <option key={v._id} value={v._id}>{v.code} - {v.name} ({v.platnumber})</option>)}
+                  <option value="">Select available vehicle...</option>
+                  {vehicles.map((v) => {
+                    const busy = ['assigned', 'in_trip', 'maintenance', 'inactive', 'retired'].includes(v.status);
+                    return (
+                      <option key={v._id} value={v._id} disabled={busy}>
+                        {v.code} - {v.name} ({v.platnumber}) [{busy ? `BUSY: ${v.status}` : 'available'}]
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <label className="block">
                 <span className="font-bold text-slate-500">Driver *</span>
                 <select required value={createForm.driver} onChange={(e) => setCreateForm({ ...createForm, driver: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
-                  <option value="">Select driver...</option>
-                  {drivers.map((d) => <option key={d._id} value={d._id}>{d.code} - {getEmployeeFullName(d.employee)}</option>)}
+                  <option value="">Select available driver...</option>
+                  {drivers.map((d) => {
+                    const busy = d.driverstatus !== 'active' || d.availabilitystatus !== 'available';
+                    return (
+                      <option key={d._id} value={d._id} disabled={busy}>
+                        {d.code} - {getEmployeeFullName(d.employee)} [{busy ? `UNAVAILABLE: ${d.availabilitystatus}` : 'available'}]
+                      </option>
+                    );
+                  })}
                 </select>
               </label>
               <label className="block">

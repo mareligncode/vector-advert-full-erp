@@ -26,7 +26,9 @@ export const fleetService = {
     list: (params) => api.get('/fleet/requests', { params }).then((r) => r.data),
     create: (data) => api.post('/fleet/requests', data).then((r) => r.data),
     cancel: (id, data) => api.put(`/fleet/requests/${id}/cancel`, data).then((r) => r.data),
-    decide: (id, data) => api.put(`/fleet/requests/${id}/decide`, data).then((r) => r.data)
+    decide: (id, data) => api.put(`/fleet/requests/${id}/decide`, data).then((r) => r.data),
+    submitRideReceipt: (id, data) => api.put(`/fleet/requests/${id}/ride-receipt`, data).then((r) => r.data),
+    manageRidePayment: (id, data) => api.put(`/fleet/requests/${id}/ride-payment`, data).then((r) => r.data)
   },
   trips: {
     list: (params) => api.get('/fleet/trips', { params }).then((r) => r.data),

@@ -154,6 +154,9 @@ export const getFleetDashboard = asyncHandler(async (req, res) => {
       .sort({ planneddeparturetime: 1 })
       .limit(5)
       .populate('vehicle', 'name platnumber code type')
+      .populate('employees', 'name primaryPhone employeeNumber')
+      .populate('requestedByUser', 'email')
+      .populate('request', 'code traveldate departuretime expectedreturntime')
       .lean();
 
     return res.json({
@@ -561,11 +564,42 @@ export const cancelRequest = asyncHandler(async (req, res) => {
   return res.json({ success: true, data: request });
 });
 
+const ACTIVE_TRIP_STATUSES = ['scheduled', 'in_progress', 'delayed'];
+
+const checkVehicleDriverAvailability = async (vehicleId, driverId) => {
+  if (vehicleId) {
+    const vehicle = await Vehicle.findById(vehicleId).select('code name status').lean();
+    if (!vehicle) return 'Selected vehicle not found';
+    if (['in_trip', 'maintenance', 'inactive', 'retired'].includes(vehicle.status)) {
+      return `Vehicle ${vehicle.code} (${vehicle.name}) is currently unavailable (${vehicle.status})`;
+    }
+    const busyTrip = await Trip.findOne({ vehicle: vehicleId, tripstatus: { $in: ACTIVE_TRIP_STATUSES } }).select('code tripstatus').lean();
+    if (busyTrip) {
+      return `Vehicle ${vehicle.code} is already on active trip ${busyTrip.code} (${busyTrip.tripstatus}) until completed`;
+    }
+  }
+  if (driverId) {
+    const driver = await Driver.findById(driverId).select('code driverstatus availabilitystatus').lean();
+    if (!driver) return 'Selected driver not found';
+    if (driver.driverstatus !== 'active') {
+      return `Driver ${driver.code} is not active (${driver.driverstatus})`;
+    }
+    if (['unavailable', 'leave'].includes(driver.availabilitystatus)) {
+      return `Driver ${driver.code} is currently ${driver.availabilitystatus}`;
+    }
+    const busyDriverTrip = await Trip.findOne({ driver: driverId, tripstatus: { $in: ACTIVE_TRIP_STATUSES } }).select('code tripstatus').lean();
+    if (busyDriverTrip) {
+      return `Driver ${driver.code} is already on active trip ${busyDriverTrip.code} (${busyDriverTrip.tripstatus}) until completed`;
+    }
+  }
+  return null;
+};
+
 export const decideRequest = asyncHandler(async (req, res) => {
   const request = await VehicleRequest.findById(req.params.id);
   if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
 
-  const { action, rejectionreason, assignedvehicle, assigneddriver, createTrip = true, notes } = req.body;
+  const { action, rejectionreason, assignedvehicle, assigneddriver, createTrip = true, notes, rideprovider, estimatedfare } = req.body;
   if (action === 'reject') {
     request.requeststatus = 'rejected';
     request.rejectionreason = rejectionreason || 'Rejected by CAO';
@@ -583,9 +617,44 @@ export const decideRequest = asyncHandler(async (req, res) => {
     return res.json({ success: true, data: request });
   }
 
+  if (action === 'external_ride') {
+    request.fulfillmenttype = 'external_ride';
+    request.requeststatus = 'ride_approved';
+    if (rideprovider !== undefined) request.rideprovider = rideprovider;
+    if (estimatedfare !== undefined && estimatedfare !== '') request.estimatedfare = Number(estimatedfare);
+    if (notes) request.notes = notes;
+    await request.save();
+    if (request.approvalrequest) {
+      await FleetApprovalRequest.findByIdAndUpdate(request.approvalrequest, {
+        approvalstatus: 'approved',
+        finalapprover: req.user._id,
+        finalapprovaldate: new Date(),
+        finalcomment: notes || `Approved external ride (${request.rideprovider || 'Ride'})`,
+        completedat: new Date()
+      });
+    }
+    await logFleetAudit({
+      req,
+      referencemodel: 'VehicleRequest',
+      referenceid: request._id,
+      action: 'external_ride_approved',
+      newvalues: { fulfillmenttype: 'external_ride', rideprovider: request.rideprovider, estimatedfare: request.estimatedfare },
+      description: `Approved external ride for request ${request.code}`
+    });
+    return res.json({ success: true, data: request });
+  }
+
   if (action === 'approve' || action === 'assign') {
+    if (action === 'assign' && (assignedvehicle || assigneddriver)) {
+      const conflictMsg = await checkVehicleDriverAvailability(assignedvehicle, assigneddriver);
+      if (conflictMsg) {
+        return res.status(409).json({ success: false, message: conflictMsg });
+      }
+    }
+
     if (assignedvehicle) request.assignedvehicle = assignedvehicle;
     if (assigneddriver) request.assigneddriver = assigneddriver;
+    request.fulfillmenttype = 'company_fleet';
     request.requeststatus = assignedvehicle && assigneddriver ? 'assigned' : 'approved';
     if (notes) request.notes = notes;
 
@@ -611,6 +680,10 @@ export const decideRequest = asyncHandler(async (req, res) => {
         createdBy: req.user._id
       });
       request.trip = trip._id;
+      await Promise.all([
+        Vehicle.findByIdAndUpdate(request.assignedvehicle, { status: 'assigned', currentdriver: request.assigneddriver }),
+        Driver.findByIdAndUpdate(request.assigneddriver, { availabilitystatus: 'assigned' })
+      ]);
     }
 
     await request.save();
@@ -634,7 +707,82 @@ export const decideRequest = asyncHandler(async (req, res) => {
     return res.json({ success: true, data: request });
   }
 
-  return res.status(400).json({ success: false, message: 'Invalid action (use approve, assign, or reject)' });
+  return res.status(400).json({ success: false, message: 'Invalid action (use approve, assign, external_ride, or reject)' });
+});
+
+export const submitRideReceipt = asyncHandler(async (req, res) => {
+  const request = await VehicleRequest.findById(req.params.id);
+  if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
+  const isOwner = String(request.requestedByUser) === String(req.user._id);
+  if (!isOwner && !isFleetAdmin(req.user)) {
+    return res.status(403).json({ success: false, message: 'Not authorized to submit receipt for this request' });
+  }
+  if (request.fulfillmenttype !== 'external_ride') {
+    return res.status(400).json({ success: false, message: 'This request is not an external ride request' });
+  }
+  const { actualfare, rideprovider, ridedrivername, ridepaymentmethod, ridepaymentaccount, notes } = req.body;
+  if (actualfare === undefined || actualfare === '' || Number.isNaN(Number(actualfare))) {
+    return res.status(400).json({ success: false, message: 'Actual fare amount is required' });
+  }
+  request.actualfare = Number(actualfare);
+  if (rideprovider !== undefined) request.rideprovider = rideprovider;
+  if (ridedrivername !== undefined) request.ridedrivername = ridedrivername;
+  if (ridepaymentmethod !== undefined) request.ridepaymentmethod = ridepaymentmethod;
+  if (ridepaymentaccount !== undefined) request.ridepaymentaccount = ridepaymentaccount;
+  if (notes !== undefined) request.notes = notes;
+  request.requeststatus = 'receipt_submitted';
+  await request.save();
+  await logFleetAudit({
+    req,
+    referencemodel: 'VehicleRequest',
+    referenceid: request._id,
+    action: 'ride_receipt_submitted',
+    newvalues: {
+      actualfare: request.actualfare,
+      rideprovider: request.rideprovider,
+      ridedrivername: request.ridedrivername,
+      ridepaymentmethod: request.ridepaymentmethod,
+      ridepaymentaccount: request.ridepaymentaccount
+    },
+    description: `Employee submitted ride receipt (${request.actualfare} ETB, driver: ${request.ridedrivername || '-'}) for ${request.code}`
+  });
+  return res.json({ success: true, data: request });
+});
+
+export const manageRidePayment = asyncHandler(async (req, res) => {
+  const request = await VehicleRequest.findById(req.params.id);
+  if (!request) return res.status(404).json({ success: false, message: 'Request not found' });
+  const prev = { actualfare: request.actualfare, paidamount: request.paidamount, paymentstatus: request.paymentstatus };
+  const { actualfare, paymentstatus, paidamount, paymentdate, notes } = req.body;
+  if (actualfare !== undefined && actualfare !== '') request.actualfare = Number(actualfare);
+  if (notes !== undefined) request.notes = notes;
+  if (paymentstatus) {
+    request.paymentstatus = paymentstatus;
+    if (paymentstatus === 'paid') {
+      request.paidamount = paidamount !== undefined ? Number(paidamount) : request.actualfare;
+      request.paymentdate = paymentdate ? new Date(paymentdate) : new Date();
+      request.paidby = req.user._id;
+      request.requeststatus = 'completed';
+    } else if (paymentstatus === 'partial') {
+      request.paidamount = paidamount !== undefined ? Number(paidamount) : request.paidamount;
+      if (paymentdate) request.paymentdate = new Date(paymentdate);
+      request.paidby = req.user._id;
+    } else {
+      request.paidamount = 0;
+      request.paymentdate = null;
+    }
+  }
+  await request.save();
+  await logFleetAudit({
+    req,
+    referencemodel: 'VehicleRequest',
+    referenceid: request._id,
+    action: 'ride_payment_update',
+    previousvalues: prev,
+    newvalues: { actualfare: request.actualfare, paidamount: request.paidamount, paymentstatus: request.paymentstatus },
+    description: `CAO updated ride payment for ${request.code} (${request.paymentstatus}, ${request.paidamount}/${request.actualfare})`
+  });
+  return res.json({ success: true, data: request });
 });
 
 // ============================================================
@@ -654,16 +802,25 @@ export const listTrips = asyncHandler(async (req, res) => {
   const data = await Trip.find(filter)
     .populate('vehicle', 'code name platnumber type currentmileage currentfuellevel')
     .populate({ path: 'driver', populate: { path: 'employee', select: 'name primaryPhone' } })
-    .populate('request', 'code purpose')
-    .populate('employees', 'name employeeNumber')
+    .populate('request', 'code purpose traveldate departuretime expectedreturntime')
+    .populate('employees', 'name primaryPhone employeeNumber')
+    .populate('requestedByUser', 'email')
     .sort({ createdAt: -1 })
     .lean();
   return res.json({ success: true, data: await attachEvidenceCounts('Trip', data) });
 });
 
 export const createTrip = asyncHandler(async (req, res) => {
+  const conflictMsg = await checkVehicleDriverAvailability(req.body.vehicle, req.body.driver);
+  if (conflictMsg) {
+    return res.status(409).json({ success: false, message: conflictMsg });
+  }
   const code = req.body.code || (await generateFleetCode(Trip, 'TRP'));
   const trip = await Trip.create({ ...req.body, code, createdBy: req.user._id });
+  await Promise.all([
+    Vehicle.findByIdAndUpdate(trip.vehicle, { status: 'assigned', currentdriver: trip.driver }),
+    Driver.findByIdAndUpdate(trip.driver, { availabilitystatus: 'assigned' })
+  ]);
   await logFleetAudit({
     req,
     referencemodel: 'Trip',
@@ -715,6 +872,11 @@ export const updateTripStatus = asyncHandler(async (req, res) => {
     await Vehicle.findByIdAndUpdate(trip.vehicle, vehUpdate);
     await Driver.findByIdAndUpdate(trip.driver, { availabilitystatus: 'available' });
     if (trip.request) await VehicleRequest.findByIdAndUpdate(trip.request, { requeststatus: 'completed' });
+  }
+  if (tripstatus === 'cancelled') {
+    await Vehicle.findByIdAndUpdate(trip.vehicle, { status: 'available' });
+    await Driver.findByIdAndUpdate(trip.driver, { availabilitystatus: 'available' });
+    if (trip.request) await VehicleRequest.findByIdAndUpdate(trip.request, { requeststatus: 'cancelled' });
   }
 
   await trip.save();

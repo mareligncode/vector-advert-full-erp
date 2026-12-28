@@ -24,6 +24,8 @@ import {
   createRequest,
   cancelRequest,
   decideRequest,
+  submitRideReceipt,
+  manageRidePayment,
   listTrips,
   createTrip,
   updateTripStatus,
@@ -100,7 +102,9 @@ router.put('/assignments/:id/return', authorizeRoles(FLEET_ADMIN_ROLES), returnA
 router.get('/requests', listRequests);
 router.post('/requests', createRequest);
 router.put('/requests/:id/cancel', cancelRequest);
+router.put('/requests/:id/ride-receipt', submitRideReceipt);
 router.put('/requests/:id/decide', authorizeRoles(FLEET_ADMIN_ROLES), decideRequest);
+router.put('/requests/:id/ride-payment', authorizeRoles(FLEET_ADMIN_ROLES), manageRidePayment);
 
 // 6. Trips / Rides
 router.get('/trips', listTrips);
