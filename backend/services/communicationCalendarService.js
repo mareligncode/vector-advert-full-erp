@@ -209,7 +209,8 @@ export const getUnifiedCalendarItems = async ({
                 organizer: ev.organizer,
                 participants: ev.participants,
                 remindMinutesBefore: ev.remindMinutesBefore,
-                linkedEntity: ev.linkedEntity
+                linkedEntity: ev.linkedEntity,
+                attachments: ev.attachments || []
               }
             })
           )

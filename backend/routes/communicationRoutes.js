@@ -7,6 +7,7 @@ import {
   createNote,
   updateNote,
   acknowledgeNote,
+  toggleNoteChecklistItem,
   deleteNote,
   getNotifications,
   markNotificationRead,
@@ -46,6 +47,7 @@ router.get('/notes', getNotes);
 router.post('/notes', createNote);
 router.put('/notes/:id', updateNote);
 router.post('/notes/:id/acknowledge', acknowledgeNote);
+router.patch('/notes/:id/checklist/:itemId', toggleNoteChecklistItem);
 router.delete('/notes/:id', deleteNote);
 
 // Notifications Inbox

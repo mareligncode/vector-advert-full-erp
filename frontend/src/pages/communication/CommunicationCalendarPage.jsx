@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useId } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Calendar as CalendarIcon,
@@ -7,7 +7,10 @@ import {
   ChevronRight,
   MapPin,
   ExternalLink,
-  Trash2
+  Trash2,
+  Paperclip,
+  Edit2,
+  X
 } from 'lucide-react';
 import communicationService from '../../services/communicationService';
 import { useAuth } from '../../context/AuthContext';
@@ -34,7 +37,23 @@ const EMPTY_EVENT = {
   visibility: 'participants',
   location: '',
   participantIds: [],
-  remindMinutesBefore: '15'
+  remindMinutesBefore: '15',
+  attachments: []
+};
+
+const toLocalDateTimeInput = (dateVal) => {
+  const d = new Date(dateVal);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const formatFileSize = (bytes) => {
+  const size = Number(bytes);
+  if (!Number.isFinite(size) || size <= 0) return '';
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / (1024 * 1024)).toFixed(1)} MB`;
 };
 
 export default function CommunicationCalendarPage() {
@@ -56,7 +75,10 @@ export default function CommunicationCalendarPage() {
   const [editingEventId, setEditingEventId] = useState(null);
   const [form, setForm] = useState(EMPTY_EVENT);
   const [selectedItem, setSelectedItem] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const attachmentInputId = useId();
 
   const range = useMemo(() => {
     const year = cursorDate.getFullYear();
@@ -123,30 +145,82 @@ export default function CommunicationCalendarPage() {
     const base = presetDate ? new Date(presetDate) : new Date();
     base.setHours(10, 0, 0, 0);
     const end = new Date(base.getTime() + 60 * 60_000);
-    const pad = (n) => String(n).padStart(2, '0');
-    const toLocalInput = (d) =>
-      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 
     setEditingEventId(null);
     setForm({
       ...EMPTY_EVENT,
-      startAt: toLocalInput(base),
-      endAt: toLocalInput(end)
+      startAt: toLocalDateTimeInput(base),
+      endAt: toLocalDateTimeInput(end)
     });
     setErrorMsg('');
     setCreateOpen(true);
   };
 
+  const openEditModal = (item) => {
+    setEditingEventId(item.id);
+    setForm({
+      title: item.title || '',
+      description: item.description || '',
+      eventType: item.meta?.eventType || 'meeting',
+      startAt: toLocalDateTimeInput(item.startAt),
+      endAt: toLocalDateTimeInput(item.endAt || item.startAt),
+      allDay: Boolean(item.allDay),
+      visibility: item.meta?.visibility || 'participants',
+      location: item.meta?.location || '',
+      participantIds: (item.meta?.participants || [])
+        .map((p) => String(p.user?._id || p.user))
+        .filter(Boolean),
+      remindMinutesBefore:
+        item.meta?.remindMinutesBefore !== null &&
+        item.meta?.remindMinutesBefore !== undefined
+          ? String(item.meta.remindMinutesBefore)
+          : '',
+      attachments: item.meta?.attachments || []
+    });
+    setSelectedItem(null);
+    setErrorMsg('');
+    setCreateOpen(true);
+  };
+
+  const handleFileUpload = async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+    try {
+      setUploading(true);
+      setErrorMsg('');
+      const uploaded = [];
+      for (const file of files) {
+        const res = await communicationService.uploadAttachment(file);
+        if (res?.success && res.data) {
+          uploaded.push(res.data);
+        }
+      }
+      if (uploaded.length > 0) {
+        setForm((prev) => ({
+          ...prev,
+          attachments: [...prev.attachments, ...uploaded]
+        }));
+      }
+    } catch (err) {
+      setErrorMsg(err.response?.data?.message || 'Attachment upload failed');
+    } finally {
+      setUploading(false);
+      e.target.value = '';
+    }
+  };
+
   const handleSaveEvent = async (e) => {
     e.preventDefault();
     try {
+      setSaving(true);
       setErrorMsg('');
       const payload = {
         ...form,
         startAt: new Date(form.startAt).toISOString(),
         endAt: new Date(form.endAt || form.startAt).toISOString(),
         remindMinutesBefore:
-          form.remindMinutesBefore === '' ? null : Number(form.remindMinutesBefore)
+          form.remindMinutesBefore === '' ? null : Number(form.remindMinutesBefore),
+        attachments: form.attachments
       };
 
       if (editingEventId) {
@@ -158,6 +232,8 @@ export default function CommunicationCalendarPage() {
       await Promise.all([fetchCalendar(), refreshSummary()]);
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Failed to save calendar event');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -346,10 +422,13 @@ export default function CommunicationCalendarPage() {
                               e.stopPropagation();
                               setSelectedItem(it);
                             }}
-                            className="w-full text-left px-1.5 py-0.5 rounded-md text-[10px] font-bold truncate cursor-pointer text-slate-950"
+                            className="w-full text-left px-1.5 py-0.5 rounded-md text-[10px] font-bold flex items-center gap-1 cursor-pointer text-slate-950"
                             style={{ backgroundColor: it.color || '#00ced1' }}
                           >
-                            {it.title}
+                            {it.meta?.attachments?.length > 0 && (
+                              <Paperclip className="w-2.5 h-2.5 shrink-0" aria-label="Has attachments" />
+                            )}
+                            <span className="truncate">{it.title}</span>
                           </button>
                         ))}
                         {dayItems.length > 3 && (
@@ -391,9 +470,17 @@ export default function CommunicationCalendarPage() {
                     </div>
                   </div>
                 </div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800 shrink-0">
-                  {it.status}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  {it.meta?.attachments?.length > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1]">
+                      <Paperclip className="w-3 h-3" />
+                      <span>{it.meta.attachments.length}</span>
+                    </span>
+                  )}
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-slate-100 dark:bg-slate-800">
+                    {it.status}
+                  </span>
+                </div>
               </button>
             ))
           )}
@@ -521,6 +608,64 @@ export default function CommunicationCalendarPage() {
             />
           </div>
 
+          <div className="space-y-2">
+            <label htmlFor={attachmentInputId} className="block font-bold">
+              Attachments
+            </label>
+            <input
+              id={attachmentInputId}
+              type="file"
+              multiple
+              onChange={handleFileUpload}
+              disabled={uploading}
+              className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 hover:file:bg-[#00ced1]/20 file:cursor-pointer"
+            />
+            {uploading && (
+              <span className="text-[11px] text-[#00ced1]">Uploading...</span>
+            )}
+            {form.attachments.length > 0 && (
+              <ul className="space-y-1">
+                {form.attachments.map((att, idx) => {
+                  const sizeLabel = formatFileSize(att.fileSize);
+                  return (
+                    <li
+                      key={att._id || att.fileUrl || idx}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800"
+                    >
+                      <a
+                        href={att.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-[11px] text-[#00ced1] hover:underline truncate"
+                      >
+                        <Paperclip className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{att.originalName || att.fileName}</span>
+                        {sizeLabel && (
+                          <span className="text-[10px] text-slate-400 shrink-0">
+                            ({sizeLabel})
+                          </span>
+                        )}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({
+                            ...prev,
+                            attachments: prev.attachments.filter((_, i) => i !== idx)
+                          }))
+                        }
+                        aria-label={`Remove ${att.originalName || att.fileName || 'attachment'}`}
+                        className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <button
               type="button"
@@ -531,9 +676,10 @@ export default function CommunicationCalendarPage() {
             </button>
             <button
               type="submit"
-              className="px-5 py-2 rounded-xl bg-[#00ced1] text-[#020617] font-black cursor-pointer"
+              disabled={saving || uploading}
+              className="px-5 py-2 rounded-xl bg-[#00ced1] text-[#020617] font-black cursor-pointer disabled:opacity-50"
             >
-              {editingEventId ? 'Save Changes' : 'Create Event'}
+              {saving ? 'Saving...' : editingEventId ? 'Save Changes' : 'Create Event'}
             </button>
           </div>
         </form>
@@ -573,6 +719,27 @@ export default function CommunicationCalendarPage() {
               {selectedItem.description && (
                 <p className="pt-2 text-slate-500">{selectedItem.description}</p>
               )}
+              {selectedItem.meta?.attachments?.length > 0 && (
+                <div className="pt-2 space-y-1.5">
+                  <div className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Attachments
+                  </div>
+                  <div className="space-y-1">
+                    {selectedItem.meta.attachments.map((att, idx) => (
+                      <a
+                        key={att._id || idx}
+                        href={att.fileUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="flex items-center gap-1.5 text-[11px] text-[#00ced1] hover:underline truncate"
+                      >
+                        <Paperclip className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{att.originalName || att.fileName}</span>
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {selectedItem.source === 'CalendarEvent' && !selectedItem.editable && (
@@ -610,14 +777,24 @@ export default function CommunicationCalendarPage() {
               )}
 
               {selectedItem.editable && (
-                <button
-                  type="button"
-                  onClick={() => handleDeleteEvent(selectedItem.id)}
-                  className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Event</span>
-                </button>
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => openEditModal(selectedItem)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:text-[#00ced1] font-bold cursor-pointer"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                    <span>Edit Event</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteEvent(selectedItem.id)}
+                    className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete Event</span>
+                  </button>
+                </div>
               )}
             </div>
           </div>

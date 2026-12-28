@@ -170,7 +170,41 @@ async function runTests() {
       token: empToken
     });
     assert.strictEqual(forbiddenDelete.status, 403);
-    console.log('✅ 2. Notes & Announcements RBAC, visibility, and acknowledgment verified');
+
+    // Checklist-only note creation, search & item toggle
+    const checklistNoteRes = await apiFetch('/api/communication/notes', {
+      method: 'POST',
+      token: empToken,
+      body: {
+        title: 'Site Prep Checklist',
+        kind: 'personal',
+        checklist: [
+          { text: 'Pack vinyl banner', checked: false },
+          { text: 'Bring laser measure', checked: false }
+        ]
+      }
+    });
+    assert.strictEqual(checklistNoteRes.status, 201);
+    const checklistNoteId = checklistNoteRes.data.data._id;
+    const firstItemId = checklistNoteRes.data.data.checklist[0]._id;
+
+    const toggleRes = await apiFetch(
+      `/api/communication/notes/${checklistNoteId}/checklist/${firstItemId}`,
+      {
+        method: 'PATCH',
+        token: empToken,
+        body: { checked: true }
+      }
+    );
+    assert.strictEqual(toggleRes.status, 200);
+    assert.strictEqual(toggleRes.data.data.checklist[0].checked, true);
+
+    const checklistSearch = await apiFetch('/api/communication/notes?search=vinyl', {
+      token: empToken
+    });
+    assert.strictEqual(checklistSearch.status, 200);
+    assert.ok(checklistSearch.data.data.some((n) => n._id === checklistNoteId));
+    console.log('✅ 2. Notes & Announcements RBAC, visibility, checklist & acknowledgment verified');
 
     // ---------------------------------------------------------
     // 3. Conversations, Messages, @Mentions & Long-Polling Wakeup
@@ -241,10 +275,20 @@ async function runTests() {
         endAt: eventEnd.toISOString(),
         visibility: 'participants',
         participantIds: [empUser._id],
-        remindMinutesBefore: 15
+        remindMinutesBefore: 15,
+        attachments: [
+          {
+            fileName: 'brief-123.pdf',
+            originalName: 'brief.pdf',
+            fileUrl: '/uploads/communication/brief-123.pdf',
+            fileType: 'application/pdf',
+            fileSize: 4096
+          }
+        ]
       }
     });
     assert.strictEqual(createEvent.status, 201);
+    assert.strictEqual(createEvent.data.data.attachments.length, 1);
     const eventId = createEvent.data.data._id;
 
     const rsvpRes = await apiFetch(`/api/communication/calendar/events/${eventId}/rsvp`, {
@@ -261,7 +305,10 @@ async function runTests() {
       { token: empToken }
     );
     assert.strictEqual(calRes.status, 200);
-    assert.ok(calRes.data.data.some((item) => item.id === eventId));
+    const calEventItem = calRes.data.data.find((item) => item.id === eventId);
+    assert.ok(calEventItem);
+    assert.strictEqual(calEventItem.meta.attachments.length, 1);
+    assert.strictEqual(calEventItem.meta.attachments[0].originalName, 'brief.pdf');
     console.log('✅ 4. Unified calendar event creation, reminder sync & RSVP verified');
 
     // ---------------------------------------------------------

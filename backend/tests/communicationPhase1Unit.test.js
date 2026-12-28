@@ -35,6 +35,23 @@ async function runTests() {
     author: userA
   });
   await assert.rejects(() => badNote.validate(), /is not a valid enum value/);
+
+  const checklistOnlyNote = new CommunicationNote({
+    title: 'Pre-print Checklist',
+    kind: 'personal',
+    author: userA,
+    checklist: [{ text: 'Verify CMYK profile', checked: false }]
+  });
+  await checklistOnlyNote.validate();
+  assert.strictEqual(checklistOnlyNote.checklist.length, 1);
+  assert.strictEqual(checklistOnlyNote.checklist[0].checked, false);
+
+  const emptyNote = new CommunicationNote({
+    title: 'Empty Note',
+    kind: 'personal',
+    author: userA
+  });
+  await assert.rejects(() => emptyNote.validate(), /Note content or at least one checklist item is required/);
   console.log('✅ CommunicationNote schema validated');
 
   // 2. Notification validation & defaults
@@ -100,9 +117,19 @@ async function runTests() {
     endAt,
     organizer: userA,
     participants: [{ user: userB }],
-    remindMinutesBefore: 15
+    remindMinutesBefore: 15,
+    attachments: [
+      {
+        fileName: 'agenda-123.pdf',
+        originalName: 'agenda.pdf',
+        fileUrl: '/uploads/communication/agenda-123.pdf',
+        fileType: 'application/pdf',
+        fileSize: 2048
+      }
+    ]
   });
   await event.validate();
+  assert.strictEqual(event.attachments.length, 1);
 
   const invertedEvent = new CalendarEvent({
     title: 'Broken Event',

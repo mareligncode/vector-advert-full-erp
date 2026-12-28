@@ -5,10 +5,12 @@ import {
   Search,
   Pin,
   CheckCircle2,
+  CheckSquare,
   Trash2,
   AlarmClock,
   Paperclip,
-  Edit2
+  Edit2,
+  X
 } from 'lucide-react';
 import communicationService from '../../services/communicationService';
 import { useAuth } from '../../context/AuthContext';
@@ -19,6 +21,7 @@ import NativeDialog from './components/NativeDialog';
 const EMPTY_FORM = {
   title: '',
   content: '',
+  checklist: [],
   kind: 'personal',
   targetScope: 'self',
   sharedWithUsers: [],
@@ -42,6 +45,7 @@ export default function CommunicationNotesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingNote, setEditingNote] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [newChecklistItem, setNewChecklistItem] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
@@ -51,6 +55,8 @@ export default function CommunicationNotesPage() {
 
   const titleInputId = useId();
   const contentInputId = useId();
+  const checklistInputId = useId();
+  const attachmentInputId = useId();
 
   const fetchNotes = useCallback(async () => {
     try {
@@ -78,6 +84,7 @@ export default function CommunicationNotesPage() {
   const openCreate = () => {
     setEditingNote(null);
     setForm(EMPTY_FORM);
+    setNewChecklistItem('');
     setErrorMsg('');
     setModalOpen(true);
   };
@@ -87,6 +94,11 @@ export default function CommunicationNotesPage() {
     setForm({
       title: note.title || '',
       content: note.content || '',
+      checklist: (note.checklist || []).map((item) => ({
+        _id: item._id,
+        text: item.text || '',
+        checked: Boolean(item.checked)
+      })),
       kind: note.kind || 'personal',
       targetScope: note.targetScope || 'self',
       sharedWithUsers: (note.sharedWithUsers || []).map((u) => u._id || u),
@@ -94,37 +106,78 @@ export default function CommunicationNotesPage() {
       tagsText: (note.tags || []).join(', '),
       attachments: note.attachments || []
     });
+    setNewChecklistItem('');
     setErrorMsg('');
     setModalOpen(true);
   };
 
+  const handleAddChecklistItem = () => {
+    const trimmed = newChecklistItem.trim();
+    if (!trimmed) return;
+    setForm((prev) => ({
+      ...prev,
+      checklist: [...prev.checklist, { text: trimmed, checked: false }]
+    }));
+    setNewChecklistItem('');
+  };
+
+  const handleChecklistKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      if (e.nativeEvent?.isComposing || e.keyCode === 229) return;
+      handleAddChecklistItem();
+    }
+  };
+
   const handleFileUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
     try {
       setUploading(true);
-      const res = await communicationService.uploadAttachment(file);
-      if (res?.success && res.data) {
+      setErrorMsg('');
+      const uploaded = [];
+      for (const file of files) {
+        const res = await communicationService.uploadAttachment(file);
+        if (res?.success && res.data) {
+          uploaded.push(res.data);
+        }
+      }
+      if (uploaded.length > 0) {
         setForm((prev) => ({
           ...prev,
-          attachments: [...prev.attachments, res.data]
+          attachments: [...prev.attachments, ...uploaded]
         }));
       }
     } catch (err) {
       setErrorMsg(err.response?.data?.message || 'Attachment upload failed');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const cleanedChecklist = form.checklist
+      .filter((item) => item.text && item.text.trim())
+      .map((item) => ({
+        ...(item._id ? { _id: item._id } : {}),
+        text: item.text.trim(),
+        checked: Boolean(item.checked)
+      }));
+
+    if (!form.content.trim() && cleanedChecklist.length === 0) {
+      setErrorMsg('Please enter note content or add at least one checklist item.');
+      return;
+    }
+
     try {
       setSaving(true);
       setErrorMsg('');
       const payload = {
         title: form.title.trim(),
         content: form.content.trim(),
+        checklist: cleanedChecklist,
         kind: form.kind,
         targetScope:
           form.kind === 'personal'
@@ -154,6 +207,37 @@ export default function CommunicationNotesPage() {
       setErrorMsg(err.response?.data?.message || 'Failed to save note');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleToggleCardChecklist = async (note, item) => {
+    const nextChecked = !item.checked;
+    const previousNotes = notes;
+    setNotes((prev) =>
+      prev.map((n) =>
+        n._id === note._id
+          ? {
+              ...n,
+              checklist: (n.checklist || []).map((c) =>
+                c._id === item._id ? { ...c, checked: nextChecked } : c
+              )
+            }
+          : n
+      )
+    );
+    try {
+      const res = await communicationService.toggleNoteChecklistItem(
+        note._id,
+        item._id,
+        nextChecked
+      );
+      if (res?.success && res.data) {
+        setNotes((prev) =>
+          prev.map((n) => (n._id === note._id ? res.data : n))
+        );
+      }
+    } catch {
+      setNotes(previousNotes);
     }
   };
 
@@ -268,6 +352,9 @@ export default function CommunicationNotesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {notes.map((note) => {
             const isAuthor = String(note.author?._id || note.author) === String(user?._id);
+            const canToggleChecklist = note.kind !== 'announcement' || isAuthor || canBroadcast;
+            const checklist = Array.isArray(note.checklist) ? note.checklist : [];
+            const completedCount = checklist.filter((item) => item.checked).length;
             const acked = (note.acknowledgedBy || []).some(
               (a) => String(a.user) === String(user?._id)
             );
@@ -297,9 +384,63 @@ export default function CommunicationNotesPage() {
                   <h3 className="text-sm font-black text-slate-900 dark:text-white">
                     {note.title}
                   </h3>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
-                    {note.content}
-                  </p>
+                  {note.content && (
+                    <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                      {note.content}
+                    </p>
+                  )}
+
+                  {checklist.length > 0 && (
+                    <div className="pt-1 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                        <span className="inline-flex items-center gap-1">
+                          <CheckSquare className="w-3.5 h-3.5 text-[#00ced1]" />
+                          <span>Checklist</span>
+                        </span>
+                        <span>
+                          {completedCount}/{checklist.length} completed
+                        </span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className="h-full bg-[#00ced1] transition-all duration-200"
+                          style={{
+                            width: `${Math.round((completedCount / checklist.length) * 100)}%`
+                          }}
+                        />
+                      </div>
+                      <ul className="space-y-0.5">
+                        {checklist.map((item) => (
+                          <li key={item._id || item.text}>
+                            <label
+                              className={`flex items-start gap-2.5 px-1.5 py-1 rounded-lg text-xs transition-colors ${
+                                canToggleChecklist
+                                  ? 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60'
+                                  : 'cursor-not-allowed opacity-75'
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={Boolean(item.checked)}
+                                disabled={!canToggleChecklist}
+                                onChange={() => handleToggleCardChecklist(note, item)}
+                                className="mt-0.5 w-4 h-4 rounded accent-[#00ced1] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00ced1] focus-visible:outline-offset-2 disabled:cursor-not-allowed shrink-0"
+                              />
+                              <span
+                                className={
+                                  item.checked
+                                    ? 'line-through text-slate-400 dark:text-slate-500'
+                                    : 'text-slate-700 dark:text-slate-200'
+                                }
+                              >
+                                {item.text}
+                              </span>
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
 
                   {note.tags?.length > 0 && (
                     <div className="flex flex-wrap gap-1 pt-1">
@@ -477,17 +618,100 @@ export default function CommunicationNotesPage() {
 
           <div>
             <label htmlFor={contentInputId} className="block font-bold mb-1">
-              Content *
+              Content {form.checklist.length === 0 ? '*' : '(optional)'}
             </label>
             <textarea
               id={contentInputId}
-              rows={4}
-              required
+              rows={3}
+              required={form.checklist.length === 0}
               value={form.content}
               onChange={(e) => setForm({ ...form, content: e.target.value })}
               className="w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
             />
           </div>
+
+          <fieldset className="space-y-2 rounded-2xl border border-slate-200 dark:border-slate-800 p-3">
+            <legend className="px-1 font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <CheckSquare className="w-3.5 h-3.5 text-[#00ced1]" />
+              <span>Checklist</span>
+            </legend>
+
+            {form.checklist.length > 0 && (
+              <ul className="space-y-1.5">
+                {form.checklist.map((item, idx) => (
+                  <li key={item._id || idx} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(item.checked)}
+                      aria-label={`Mark "${item.text || `item ${idx + 1}`}" completed`}
+                      onChange={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          checklist: prev.checklist.map((c, i) =>
+                            i === idx ? { ...c, checked: !c.checked } : c
+                          )
+                        }))
+                      }
+                      className="w-4 h-4 rounded accent-[#00ced1] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#00ced1] focus-visible:outline-offset-2 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      value={item.text}
+                      aria-label={`Checklist item ${idx + 1}`}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          checklist: prev.checklist.map((c, i) =>
+                            i === idx ? { ...c, text: e.target.value } : c
+                          )
+                        }))
+                      }
+                      className={`flex-1 px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 ${
+                        item.checked ? 'line-through text-slate-400' : ''
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          checklist: prev.checklist.filter((_, i) => i !== idx)
+                        }))
+                      }
+                      aria-label="Remove checklist item"
+                      className="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex items-center gap-2">
+              <label htmlFor={checklistInputId} className="sr-only">
+                Add checklist item
+              </label>
+              <input
+                id={checklistInputId}
+                type="text"
+                value={newChecklistItem}
+                onChange={(e) => setNewChecklistItem(e.target.value)}
+                onKeyDown={handleChecklistKeyDown}
+                placeholder="Add a checklist item and press Enter..."
+                className="flex-1 p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
+              />
+              <button
+                type="button"
+                onClick={handleAddChecklistItem}
+                disabled={!newChecklistItem.trim()}
+                className="inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-[#00ced1]/20 font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add</span>
+              </button>
+            </div>
+          </fieldset>
 
           <div>
             <label className="block font-bold mb-1">Tags (comma separated)</label>
@@ -500,10 +724,52 @@ export default function CommunicationNotesPage() {
             />
           </div>
 
-          <div>
-            <label className="block font-bold mb-1">Attachment</label>
-            <input type="file" onChange={handleFileUpload} disabled={uploading} />
-            {uploading && <span className="text-[11px] text-[#00ced1] ml-2">Uploading...</span>}
+          <div className="space-y-2">
+            <label htmlFor={attachmentInputId} className="block font-bold">
+              Attachments
+            </label>
+            <input
+              id={attachmentInputId}
+              type="file"
+              multiple
+              onChange={handleFileUpload}
+              disabled={uploading}
+              className="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-slate-100 dark:file:bg-slate-800 file:text-slate-700 dark:file:text-slate-200 hover:file:bg-[#00ced1]/20 file:cursor-pointer"
+            />
+            {uploading && <span className="text-[11px] text-[#00ced1]">Uploading...</span>}
+            {form.attachments.length > 0 && (
+              <ul className="space-y-1">
+                {form.attachments.map((att, idx) => (
+                  <li
+                    key={att._id || att.fileUrl || idx}
+                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-800"
+                  >
+                    <a
+                      href={att.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1.5 text-[11px] text-[#00ced1] hover:underline truncate"
+                    >
+                      <Paperclip className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{att.originalName || att.fileName}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({
+                          ...prev,
+                          attachments: prev.attachments.filter((_, i) => i !== idx)
+                        }))
+                      }
+                      aria-label={`Remove ${att.originalName || att.fileName || 'attachment'}`}
+                      className="p-1 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 cursor-pointer shrink-0"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
@@ -516,7 +782,7 @@ export default function CommunicationNotesPage() {
             </button>
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || uploading}
               className="px-5 py-2 rounded-xl bg-[#00ced1] text-[#020617] font-black cursor-pointer disabled:opacity-50"
             >
               {saving ? 'Saving...' : editingNote ? 'Update Note' : 'Create Note'}

@@ -42,6 +42,11 @@ export const communicationService = {
     return res.data;
   },
 
+  toggleNoteChecklistItem: async (noteId, itemId, checked) => {
+    const res = await api.patch(`/communication/notes/${noteId}/checklist/${itemId}`, { checked });
+    return res.data;
+  },
+
   deleteNote: async (id) => {
     const res = await api.delete(`/communication/notes/${id}`);
     return res.data;
