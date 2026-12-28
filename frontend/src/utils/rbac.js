@@ -19,6 +19,7 @@ export const ROLES = {
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Customer Intake
   MARKETING_HEAD: 'marketinghead', // Marketing Department Head
   MARKETING_STAFF: 'marketingstaff', // Marketing Staff
+  DRIVER: 'driver', // Fleet & Logistics Driver
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -42,6 +43,7 @@ export const ACTIVE_ROLES = [
   ROLES.FRONTDESK,
   ROLES.MARKETING_HEAD,
   ROLES.MARKETING_STAFF,
+  ROLES.DRIVER,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -169,6 +171,18 @@ export const MARKETING_EXECUTIVE_APPROVERS = [
   'superadmin'
 ];
 
+// Fleet & Driver Management: CAO (and CEO/superadmin) holds ALL management & approval authority
+export const FLEET_ADMIN_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  'superadmin'
+];
+
+export const FLEET_DRIVER_ROLES = [
+  ROLES.DRIVER,
+  ...FLEET_ADMIN_ROLES
+];
+
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
   hr: ALL_ROLES, // All employees (including COO) access self-service; HR admin tabs restricted via HR_ADMIN_ROLES
@@ -234,14 +248,7 @@ export const MODULE_ALLOWED_ROLES = {
     'manager',
     'departmenthead'
   ],
-  logistics: [
-    ROLES.CEO,
-    ROLES.CAO,
-    ROLES.EMPLOYEE,
-    'superadmin',
-    'manager',
-    'departmenthead'
-  ],
+  logistics: ALL_ROLES, // All employees can request vehicles; Drivers get driver access; CAO/CEO manage everything
   it: [
     ROLES.CEO,
     ROLES.CAO,
@@ -315,6 +322,9 @@ export const canAccessPayroll = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, R
 export const canAccessPlans = (user) => hasAnyRole(user, MANAGEMENT_ROLES);
 export const canAccessInternships = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER]);
 export const canAccessRegistration = (user) => hasAnyRole(user, CAN_REGISTER_ROLES);
+export const canManageFleet = (user) => hasAnyRole(user, FLEET_ADMIN_ROLES);
+export const isFleetDriver = (user) => hasAnyRole(user, [ROLES.DRIVER]);
+export const canAccessDriverOps = (user) => hasAnyRole(user, FLEET_DRIVER_ROLES);
 
 /**
  * Check whether a user is authorized to access a given ERP module

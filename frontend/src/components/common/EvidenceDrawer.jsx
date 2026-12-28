@@ -77,8 +77,32 @@ export default function EvidenceDrawer({
     'CreativeProductFabrication'
   ];
 
+  const FLEET_TYPES = [
+    'Vehicle',
+    'VehicleRental',
+    'Driver',
+    'VehicleAssignment',
+    'VehicleRequest',
+    'Trip',
+    'VehicleExpense',
+    'FuelChargingLog',
+    'TrafficPenalty',
+    'ProjectDelivery',
+    'ImportPickup',
+    'VehicleInsurance',
+    'VehicleMaintenance',
+    'VehicleInspection',
+    'VehicleIncident',
+    'FleetApprovalRequest',
+    'FleetReminder',
+    'FleetAuditLog'
+  ];
+
   // Authorized roles for reviewing and verifying attachments (scoped by module)
   const canVerify = user?.roles?.some((r) => {
+    if (FLEET_TYPES.includes(entityType)) {
+      return ['superadmin', 'ceo', 'cao'].includes(r);
+    }
     if (['superadmin', 'ceo', 'hrmanager', 'hrofficer', 'departmenthead', 'manager', 'storekeeper', 'purchasing', 'finance'].includes(r)) {
       return true;
     }

@@ -11,6 +11,7 @@ export const ROLES = {
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Client Intake
   MARKETING_HEAD: 'marketinghead', // Marketing Department Head
   MARKETING_STAFF: 'marketingstaff', // Marketing Staff
+  DRIVER: 'driver', // Fleet & Logistics Driver
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -34,6 +35,7 @@ export const ACTIVE_ROLES = [
   ROLES.FRONTDESK,
   ROLES.MARKETING_HEAD,
   ROLES.MARKETING_STAFF,
+  ROLES.DRIVER,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -81,6 +83,18 @@ export const STORE_MARKETING_ROLES = [
   'superadmin'
 ];
 
+// Fleet & Driver Management Authority: ALL management handled by CAO (and CEO/superadmin)
+export const FLEET_ADMIN_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  'superadmin'
+];
+
+export const FLEET_DRIVER_ROLES = [
+  ROLES.DRIVER,
+  ...FLEET_ADMIN_ROLES
+];
+
 export const ACCOUNT_STATUS = {
   ACTIVE: 'active',
   INACTIVE: 'inactive',
@@ -102,7 +116,8 @@ export const ROLE_REGISTRATION_PERMISSIONS = {
     ROLES.HR_MANAGER,
     ROLES.FINANCE,
     ROLES.PURCHASING,
-    ROLES.STOREKEEPER
+    ROLES.STOREKEEPER,
+    ROLES.DRIVER
   ],
   [ROLES.COO]: [
     ROLES.DESIGNER,
@@ -118,7 +133,8 @@ export const ROLE_REGISTRATION_PERMISSIONS = {
     ROLES.DESIGNER,
     ROLES.FRONTDESK,
     ROLES.MARKETING_HEAD,
-    ROLES.MARKETING_STAFF
+    ROLES.MARKETING_STAFF,
+    ROLES.DRIVER
   ],
   'hrofficer': [
     ROLES.EMPLOYEE,

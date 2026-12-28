@@ -35,6 +35,7 @@ const ROLE_LABELS = {
   marketinghead: 'Marketing Head',
   marketingstaff: 'Marketing Staff',
   designer: 'Creative Designer',
+  driver: 'Driver',
   employee: 'General Employee',
   intern: 'Intern'
 };

@@ -13,6 +13,8 @@ import {
   HR_ADMIN_ROLES,
   STORE_ADMIN_ROLES,
   STORE_MARKETING_ROLES,
+  FLEET_ADMIN_ROLES,
+  FLEET_DRIVER_ROLES,
   ROLES,
   MODULE_ALLOWED_ROLES,
   hasAnyRole
@@ -144,6 +146,13 @@ import CommunicationNotificationsPage from './pages/communication/CommunicationN
 import CommunicationMessagesPage from './pages/communication/CommunicationMessagesPage';
 import CommunicationCalendarPage from './pages/communication/CommunicationCalendarPage';
 import CommunicationRemindersPage from './pages/communication/CommunicationRemindersPage';
+
+// Fleet & Driver Management Subsystem Pages (Module 09 - Logistics)
+import FleetLayout from './pages/logistics/FleetLayout';
+import FleetDashboard from './pages/logistics/FleetDashboard';
+import VehicleRequestsPage from './pages/logistics/VehicleRequestsPage';
+import TripsPage from './pages/logistics/TripsPage';
+import FleetCrudPage from './pages/logistics/FleetCrudPage';
 
 function StoreIndexRoute() {
   const { user } = useAuth();
@@ -653,6 +662,36 @@ export default function App() {
                       <Route path="reminders" element={<CommunicationRemindersPage />} />
                     </Route>
 
+                    {/* Protected Fleet & Driver Management Subsystem Routes (Module 09) */}
+                    <Route
+                      path="/logistics"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.logistics}>
+                          <FleetLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<FleetDashboard />} />
+                      <Route path="requests" element={<VehicleRequestsPage />} />
+                      <Route path="trips" element={<TripsPage />} />
+                      <Route path="reminders" element={<FleetCrudPage resourceKey="reminders" />} />
+                      <Route path="vehicles" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="vehicles" /></ProtectedRoute>} />
+                      <Route path="assignments" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="assignments" /></ProtectedRoute>} />
+                      <Route path="expenses" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="expenses" /></ProtectedRoute>} />
+                      <Route path="fuel" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="fuel" /></ProtectedRoute>} />
+                      <Route path="deliveries" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="deliveries" /></ProtectedRoute>} />
+                      <Route path="import-pickups" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="importPickups" /></ProtectedRoute>} />
+                      <Route path="inspections" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="inspections" /></ProtectedRoute>} />
+                      <Route path="maintenance" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="maintenance" /></ProtectedRoute>} />
+                      <Route path="incidents" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="incidents" /></ProtectedRoute>} />
+                      <Route path="penalties" element={<ProtectedRoute allowedRoles={FLEET_DRIVER_ROLES}><FleetCrudPage resourceKey="penalties" /></ProtectedRoute>} />
+                      <Route path="drivers" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="drivers" /></ProtectedRoute>} />
+                      <Route path="rentals" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="rentals" /></ProtectedRoute>} />
+                      <Route path="insurance" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="insurance" /></ProtectedRoute>} />
+                      <Route path="approvals" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="approvals" /></ProtectedRoute>} />
+                      <Route path="audit-logs" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="auditLogs" /></ProtectedRoute>} />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -674,6 +713,7 @@ export default function App() {
                         m.path !== '/creative' &&
                         m.path !== '/marketing' &&
                         m.path !== '/communication' &&
+                        m.path !== '/logistics' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>
