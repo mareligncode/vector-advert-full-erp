@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useCommunication } from '../../hooks/useCommunication';
 import { MANAGEMENT_ROLES, EXECUTIVE_ROLES, hasAnyRole } from '../../utils/rbac';
 import NativeDialog from './components/NativeDialog';
+import UserChecklistPicker from './components/UserChecklistPicker';
 
 const EMPTY_FORM = {
   title: '',
@@ -592,28 +593,14 @@ export default function CommunicationNotesPage() {
           </div>
 
           {form.kind === 'shared' && (
-            <div>
-              <label className="block font-bold mb-1">Share With Users</label>
-              <select
-                multiple
-                value={form.sharedWithUsers}
-                onChange={(e) =>
-                  setForm({
-                    ...form,
-                    sharedWithUsers: Array.from(e.target.selectedOptions).map((o) => o.value)
-                  })
-                }
-                className="w-full h-28 p-2 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700"
-              >
-                {users
-                  .filter((u) => String(u._id) !== String(user?._id))
-                  .map((u) => (
-                    <option key={u._id} value={u._id}>
-                      {u.fullName} ({u.email})
-                    </option>
-                  ))}
-              </select>
-            </div>
+            <UserChecklistPicker
+              legend="Share With Users"
+              users={users}
+              currentUserId={user?._id}
+              selectedIds={form.sharedWithUsers}
+              onChange={(nextIds) => setForm({ ...form, sharedWithUsers: nextIds })}
+              maxHeightClass="max-h-36"
+            />
           )}
 
           <div>
