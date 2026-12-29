@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -148,14 +148,15 @@ import CommunicationMessagesPage from './pages/communication/CommunicationMessag
 import CommunicationCalendarPage from './pages/communication/CommunicationCalendarPage';
 import CommunicationRemindersPage from './pages/communication/CommunicationRemindersPage';
 
-// IT Department Subsystem Pages (Module 11)
-import ITLayout from './pages/it/ITLayout';
-import ITMyRequestsPage from './pages/it/ITMyRequestsPage';
-import ITServiceQueuePage from './pages/it/ITServiceQueuePage';
-import ITApprovalsPage from './pages/it/ITApprovalsPage';
-import ITAssetsPage from './pages/it/ITAssetsPage';
-import ITMaintenancePage from './pages/it/ITMaintenancePage';
-import ITSectionPlaceholder from './pages/it/ITSectionPlaceholder';
+// IT Department Subsystem Pages (Module 11 - Lazy Loaded)
+const ITLayout = lazy(() => import('./pages/it/ITLayout'));
+const ITMyRequestsPage = lazy(() => import('./pages/it/ITMyRequestsPage'));
+const ITServiceQueuePage = lazy(() => import('./pages/it/ITServiceQueuePage'));
+const ITApprovalsPage = lazy(() => import('./pages/it/ITApprovalsPage'));
+const ITAssetsPage = lazy(() => import('./pages/it/ITAssetsPage'));
+const ITMaintenancePage = lazy(() => import('./pages/it/ITMaintenancePage'));
+const ITDashboardPage = lazy(() => import('./pages/it/ITDashboardPage'));
+const ITAuditLogPage = lazy(() => import('./pages/it/ITAuditLogPage'));
 
 function StoreIndexRoute() {
   const { user } = useAuth();
@@ -670,7 +671,15 @@ export default function App() {
                       path="/it"
                       element={
                         <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.it}>
-                          <ITLayout />
+                          <Suspense
+                            fallback={
+                              <div className="p-8 text-center text-xs text-slate-500">
+                                Loading IT workspace...
+                              </div>
+                            }
+                          >
+                            <ITLayout />
+                          </Suspense>
                         </ProtectedRoute>
                       }
                     >
@@ -711,7 +720,7 @@ export default function App() {
                         path="dashboard"
                         element={
                           <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
-                            <ITSectionPlaceholder title="IT Management Dashboard & Reports" phase="Phase 6" />
+                            <ITDashboardPage />
                           </ProtectedRoute>
                         }
                       />
@@ -719,7 +728,7 @@ export default function App() {
                         path="audit-logs"
                         element={
                           <ProtectedRoute allowedRoles={[...IT_APPROVER_ROLES, ...IT_SECURITY_ROLES]}>
-                            <ITSectionPlaceholder title="IT Activity & Security Audit Logs" phase="Phase 6" />
+                            <ITAuditLogPage />
                           </ProtectedRoute>
                         }
                       />
