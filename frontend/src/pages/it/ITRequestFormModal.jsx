@@ -6,7 +6,6 @@ import {
   IT_CATEGORIES,
   IT_SUBCATEGORIES_BY_CATEGORY,
   IT_PRIORITIES,
-  IT_APPROVAL_REQUIRED_SUBCATEGORIES,
   IT_CONFIDENTIAL_SUBCATEGORIES
 } from './itConstants';
 
@@ -45,7 +44,6 @@ export default function ITRequestFormModal({
   const fileId = useId();
 
   const subcategories = IT_SUBCATEGORIES_BY_CATEGORY[form.category] || [];
-  const requiresApproval = IT_APPROVAL_REQUIRED_SUBCATEGORIES.has(form.subcategory);
   const autoConfidential = IT_CONFIDENTIAL_SUBCATEGORIES.has(form.subcategory);
 
   const handleClose = () => {
@@ -191,22 +189,18 @@ export default function ITRequestFormModal({
           </div>
         </div>
 
-        {(requiresApproval || autoConfidential) && (
-          <div className="flex flex-wrap gap-2">
-            {requiresApproval && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Requires management / IT Lead approval before execution</span>
-              </span>
-            )}
-            {autoConfidential && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-500 text-[11px] font-bold">
-                <ShieldAlert className="w-3.5 h-3.5" />
-                <span>Confidential security ticket (restricted access)</span>
-              </span>
-            )}
-          </div>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-bold">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>Requires IT Lead / Management approval before execution</span>
+          </span>
+          {autoConfidential && (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-500 text-[11px] font-bold">
+              <ShieldAlert className="w-3.5 h-3.5" />
+              <span>Confidential security ticket (restricted access)</span>
+            </span>
+          )}
+        </div>
 
         <div>
           <label htmlFor={titleId} className="block font-bold mb-1">
@@ -262,7 +256,7 @@ export default function ITRequestFormModal({
 
           <div>
             <label htmlFor={deptId} className="block font-bold mb-1">
-              Department Override (optional)
+              Department Override *
             </label>
             <input
               id={deptId}

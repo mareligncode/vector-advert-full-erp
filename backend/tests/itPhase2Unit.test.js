@@ -42,7 +42,8 @@ async function runTests() {
     priority: 'critical',
     now
   });
-  assert.strictEqual(secIncident.approvalRequired, false);
+  assert.strictEqual(secIncident.approvalRequired, true);
+  assert.strictEqual(secIncident.approvalStatus, 'pending');
   assert.strictEqual(secIncident.isConfidential, true);
   assert.strictEqual(secIncident.securityClassification, 'critical_incident');
   assert.strictEqual(secIncident.slaDueAt.toISOString(), '2026-12-29T10:00:00.000Z');
@@ -53,8 +54,8 @@ async function runTests() {
     priority: 'medium',
     now
   });
-  assert.strictEqual(bugFix.approvalRequired, false);
-  assert.strictEqual(bugFix.approvalStatus, 'not_required');
+  assert.strictEqual(bugFix.approvalRequired, true);
+  assert.strictEqual(bugFix.approvalStatus, 'pending');
   assert.strictEqual(bugFix.isConfidential, false);
 
   assert.throws(

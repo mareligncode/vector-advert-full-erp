@@ -243,9 +243,16 @@ async function runTests() {
     const caoReadSec = await apiFetch(`/api/it/requests/${secReq._id}`, { token: caoToken });
     assert.strictEqual(caoReadSec.status, 403);
 
-    // Security Officer CAN access and assign
+    // Security Officer CAN access, approve, and assign
     const secRead = await apiFetch(`/api/it/requests/${secReq._id}`, { token: secToken });
     assert.strictEqual(secRead.status, 200);
+
+    const secApprove = await apiFetch(`/api/it/requests/${secReq._id}/approval`, {
+      method: 'PATCH',
+      token: secToken,
+      body: { action: 'approved', comment: 'Approved for security investigation' }
+    });
+    assert.strictEqual(secApprove.status, 200);
 
     const secAssign = await apiFetch(`/api/it/requests/${secReq._id}/assign`, {
       method: 'PATCH',

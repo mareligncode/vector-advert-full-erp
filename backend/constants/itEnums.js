@@ -81,21 +81,8 @@ export const IT_WAITING_REASON_ENUM = [
 
 export const IT_SECURITY_CLASSIFICATION_ENUM = ['standard', 'restricted', 'critical_incident'];
 
-export const IT_APPROVAL_REQUIRED_SUBCATEGORIES = new Set([
-  'new_device',
-  'disposal',
-  'transfer',
-  'network_wiring',
-  'new_system',
-  'improvement',
-  'integration',
-  'installation',
-  'firewall',
-  'access_control',
-  'vpn',
-  'account_security',
-  'visitor_access'
-]);
+// Per PRD Approval & Responsibility policy, all IT service requests require approval before execution
+export const IT_APPROVAL_REQUIRED_SUBCATEGORIES = new Set(IT_SUBCATEGORY_ENUM);
 
 export const IT_CONFIDENTIAL_SUBCATEGORIES = new Set([
   'firewall',

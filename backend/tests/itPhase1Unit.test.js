@@ -84,7 +84,7 @@ async function runTests() {
   await assert.rejects(() => badStatusReq.validate(), /is not a valid enum value/);
 
   assert.ok(IT_APPROVAL_REQUIRED_SUBCATEGORIES.has('new_device'));
-  assert.ok(!IT_APPROVAL_REQUIRED_SUBCATEGORIES.has('bug_fixing'));
+  assert.ok(IT_APPROVAL_REQUIRED_SUBCATEGORIES.has('bug_fixing'));
   assert.ok(IT_CONFIDENTIAL_SUBCATEGORIES.has('security_incident'));
   assert.ok(!IT_CONFIDENTIAL_SUBCATEGORIES.has('maintenance'));
   console.log('✅ ITServiceRequest schema & all 30 category/subcategory pairs validated');

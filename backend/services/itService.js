@@ -13,7 +13,6 @@ import {
 import {
   IT_SLA_HOURS_BY_PRIORITY,
   IT_PRIORITY_ENUM,
-  IT_APPROVAL_REQUIRED_SUBCATEGORIES,
   IT_CONFIDENTIAL_SUBCATEGORIES,
   IT_ALLOWED_TRANSITIONS,
   IT_WAITING_REASON_ENUM,
@@ -120,8 +119,8 @@ export const resolveRequestDefaults = ({
   const slaHours = IT_SLA_HOURS_BY_PRIORITY[normalizedPriority] || 24;
   const slaDueAt = new Date(new Date(now).getTime() + slaHours * 3600_000);
 
-  const approvalRequired = IT_APPROVAL_REQUIRED_SUBCATEGORIES.has(subcategory);
-  const approvalStatus = approvalRequired ? 'pending' : 'not_required';
+  const approvalRequired = true;
+  const approvalStatus = 'pending';
 
   const confidential =
     Boolean(isConfidential) || IT_CONFIDENTIAL_SUBCATEGORIES.has(subcategory);

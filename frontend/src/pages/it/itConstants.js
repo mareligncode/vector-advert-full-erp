@@ -43,22 +43,6 @@ export const IT_SUBCATEGORIES_BY_CATEGORY = {
   ]
 };
 
-export const IT_APPROVAL_REQUIRED_SUBCATEGORIES = new Set([
-  'new_device',
-  'disposal',
-  'transfer',
-  'network_wiring',
-  'new_system',
-  'improvement',
-  'integration',
-  'installation',
-  'firewall',
-  'access_control',
-  'vpn',
-  'account_security',
-  'visitor_access'
-]);
-
 export const IT_CONFIDENTIAL_SUBCATEGORIES = new Set([
   'firewall',
   'access_control',
