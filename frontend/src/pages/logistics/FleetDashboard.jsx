@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Car,
   Users,
@@ -46,6 +47,7 @@ function StatCard({ label, value, icon: Icon, accent = 'text-[#00ced1]', to }) {
 }
 
 export default function FleetDashboard() {
+  const { t } = useTranslation();
   const [data, setData] = useState(null);
   const [scope, setScope] = useState('employee');
   const [loading, setLoading] = useState(true);
@@ -58,12 +60,12 @@ export default function FleetDashboard() {
         setScope(res.roleScope || 'employee');
         setData(res.data);
       })
-      .catch((err) => setError(err.response?.data?.message || 'Failed to load fleet dashboard'))
+      .catch((err) => setError(err.response?.data?.message || t('fleet.dashboard.loadError')))
       .finally(() => setLoading(false));
-  }, []);
+  }, [t]);
 
   if (loading) {
-    return <div className="py-16 text-center text-sm text-slate-500">Loading Fleet & Logistics dashboard...</div>;
+    return <div className="py-16 text-center text-sm text-slate-500">{t('fleet.dashboard.loading')}</div>;
   }
 
   if (error) {
@@ -83,17 +85,17 @@ export default function FleetDashboard() {
           <h1 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
             <Truck className="w-6 h-6 text-[#00ced1]" />
             {scope === 'admin'
-              ? 'Fleet & Driver Management (CAO)'
+              ? t('fleet.dashboard.adminTitle')
               : scope === 'driver'
-              ? 'Driver Operations Portal'
-              : 'Vehicle Request Portal'}
+              ? t('fleet.dashboard.driverTitle')
+              : t('fleet.dashboard.employeeTitle')}
           </h1>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {scope === 'admin'
-              ? 'Full management authority over vehicles, drivers, requests, trips, expenses, maintenance, and approvals.'
+              ? t('fleet.dashboard.adminSub')
               : scope === 'driver'
-              ? 'View your assigned vehicle, active trips, deliveries, fuel logs, expenses, and inspections.'
-              : 'Request a company vehicle and track your trip approvals and assigned driver.'}
+              ? t('fleet.dashboard.driverSub')
+              : t('fleet.dashboard.employeeSub')}
           </p>
         </div>
         <Link
@@ -101,40 +103,40 @@ export default function FleetDashboard() {
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] text-xs font-black transition-all"
         >
           <Plus className="w-4 h-4" />
-          Request Vehicle
+          {t('fleet.dashboard.requestVehicle')}
         </Link>
       </div>
 
       {scope === 'admin' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard label="Total Vehicles" value={stats.totalVehicles} icon={Car} to="/logistics/vehicles" />
-          <StatCard label="Available Vehicles" value={stats.availableVehicles} icon={Car} accent="text-emerald-500" to="/logistics/vehicles" />
-          <StatCard label="Active Drivers" value={stats.totalDrivers} icon={Users} to="/logistics/drivers" />
-          <StatCard label="Pending Requests" value={stats.pendingRequests} icon={ClipboardList} accent="text-amber-500" to="/logistics/requests" />
-          <StatCard label="Active Trips" value={stats.activeTrips} icon={Route} accent="text-blue-500" to="/logistics/trips" />
-          <StatCard label="Pending Approvals" value={stats.pendingApprovals} icon={CheckCircle2} accent="text-amber-500" to="/logistics/approvals" />
-          <StatCard label="Open Incidents" value={stats.openIncidents} icon={AlertTriangle} accent="text-rose-500" to="/logistics/incidents" />
-          <StatCard label="Expiring Insurance" value={stats.expiringInsurances} icon={ShieldCheck} accent="text-orange-500" to="/logistics/insurance" />
+          <StatCard label={t('fleet.dashboard.totalVehicles')} value={stats.totalVehicles} icon={Car} to="/logistics/vehicles" />
+          <StatCard label={t('fleet.dashboard.availableVehicles')} value={stats.availableVehicles} icon={Car} accent="text-emerald-500" to="/logistics/vehicles" />
+          <StatCard label={t('fleet.dashboard.activeDrivers')} value={stats.totalDrivers} icon={Users} to="/logistics/drivers" />
+          <StatCard label={t('fleet.dashboard.pendingRequests')} value={stats.pendingRequests} icon={ClipboardList} accent="text-amber-500" to="/logistics/requests" />
+          <StatCard label={t('fleet.dashboard.activeTrips')} value={stats.activeTrips} icon={Route} accent="text-blue-500" to="/logistics/trips" />
+          <StatCard label={t('fleet.dashboard.pendingApprovals')} value={stats.pendingApprovals} icon={CheckCircle2} accent="text-amber-500" to="/logistics/approvals" />
+          <StatCard label={t('fleet.dashboard.openIncidents')} value={stats.openIncidents} icon={AlertTriangle} accent="text-rose-500" to="/logistics/incidents" />
+          <StatCard label={t('fleet.dashboard.expiringInsurance')} value={stats.expiringInsurances} icon={ShieldCheck} accent="text-orange-500" to="/logistics/insurance" />
         </div>
       )}
 
       {scope === 'driver' && (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <StatCard label="Active Trips" value={stats.activeTrips} icon={Route} to="/logistics/trips" />
-            <StatCard label="Completed Trips" value={stats.completedTrips} icon={CheckCircle2} accent="text-emerald-500" to="/logistics/trips" />
-            <StatCard label="Pending Expenses" value={stats.myExpensesPending} icon={Receipt} accent="text-amber-500" to="/logistics/expenses" />
-            <StatCard label="Fuel Logs" value={stats.myFuelLogs} icon={Fuel} to="/logistics/fuel" />
+            <StatCard label={t('fleet.dashboard.activeTrips')} value={stats.activeTrips} icon={Route} to="/logistics/trips" />
+            <StatCard label={t('fleet.dashboard.completedTrips')} value={stats.completedTrips} icon={CheckCircle2} accent="text-emerald-500" to="/logistics/trips" />
+            <StatCard label={t('fleet.dashboard.pendingExpenses')} value={stats.myExpensesPending} icon={Receipt} accent="text-amber-500" to="/logistics/expenses" />
+            <StatCard label={t('fleet.dashboard.fuelLogs')} value={stats.myFuelLogs} icon={Fuel} to="/logistics/fuel" />
           </div>
           {data?.assignedVehicles?.length > 0 && (
             <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800">
-              <h2 className="text-sm font-black mb-3">My Assigned Vehicle(s)</h2>
+              <h2 className="text-sm font-black mb-3">{t('fleet.dashboard.assignedVehicles')}</h2>
               <div className="grid sm:grid-cols-2 gap-3">
                 {data.assignedVehicles.map((v) => (
                   <div key={v._id} className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200/60 dark:border-slate-700/60">
                     <div className="font-bold text-sm">{v.name} ({v.platnumber})</div>
                     <div className="text-xs text-slate-500 mt-0.5">
-                      {v.code} • {v.type} • {v.currentmileage ?? 0} km • Fuel: {v.currentfuellevel ?? 0}%
+                      {v.code} • {v.type} • {v.currentmileage ?? 0} km • {t('fleet.dashboard.fuel')}: {v.currentfuellevel ?? 0}%
                     </div>
                   </div>
                 ))}
@@ -146,29 +148,29 @@ export default function FleetDashboard() {
 
       {scope === 'employee' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatCard label="Total Requests" value={stats.totalRequests} icon={ClipboardList} to="/logistics/requests" />
-          <StatCard label="Pending" value={stats.pendingRequests} icon={Bell} accent="text-amber-500" to="/logistics/requests" />
-          <StatCard label="Approved / Active" value={stats.approvedRequests} icon={CheckCircle2} accent="text-emerald-500" to="/logistics/requests" />
-          <StatCard label="My Trips" value={stats.myTrips} icon={Route} accent="text-blue-500" to="/logistics/trips" />
+          <StatCard label={t('fleet.dashboard.totalRequests')} value={stats.totalRequests} icon={ClipboardList} to="/logistics/requests" />
+          <StatCard label={t('fleet.dashboard.pending')} value={stats.pendingRequests} icon={Bell} accent="text-amber-500" to="/logistics/requests" />
+          <StatCard label={t('fleet.dashboard.approvedActive')} value={stats.approvedRequests} icon={CheckCircle2} accent="text-emerald-500" to="/logistics/requests" />
+          <StatCard label={t('fleet.dashboard.myTrips')} value={stats.myTrips} icon={Route} accent="text-blue-500" to="/logistics/trips" />
         </div>
       )}
 
       {(data?.recentRequests?.length > 0 || data?.upcomingTrips?.length > 0) && (
         <div className="p-4 rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200/80 dark:border-slate-800">
           <h2 className="text-sm font-black mb-3">
-            {scope === 'driver' ? 'Upcoming Assigned Trips' : 'Recent Vehicle Requests'}
+            {scope === 'driver' ? t('fleet.dashboard.upcomingTrips') : t('fleet.dashboard.recentRequests')}
           </h2>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
                 <tr className="text-left text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                  <th className="py-2 pr-3">Code</th>
-                  <th className="py-2 pr-3">Date &amp; Time</th>
-                  <th className="py-2 pr-3">Person(s) Going</th>
-                  <th className="py-2 pr-3">Purpose</th>
-                  <th className="py-2 pr-3">Destination</th>
-                  <th className="py-2 pr-3">Vehicle / Driver</th>
-                  <th className="py-2">Status</th>
+                  <th className="py-2 pr-3">{t('fleet.common.code')}</th>
+                  <th className="py-2 pr-3">{t('fleet.common.dateTime')}</th>
+                  <th className="py-2 pr-3">{t('fleet.common.peopleGoing')}</th>
+                  <th className="py-2 pr-3">{t('fleet.common.purpose')}</th>
+                  <th className="py-2 pr-3">{t('fleet.common.destination')}</th>
+                  <th className="py-2 pr-3">{t('fleet.common.vehicleDriver')}</th>
+                  <th className="py-2">{t('fleet.common.status')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -199,12 +201,12 @@ export default function FleetDashboard() {
                       <td className="py-2.5 pr-3 font-medium">{item.purpose}</td>
                       <td className="py-2.5 pr-3 text-slate-500">{item.destination?.name || item.destination?.address || '-'}</td>
                       <td className="py-2.5 pr-3 text-slate-500">
-                        {veh ? `${veh.name} (${veh.platnumber})` : 'Unassigned'}
+                        {veh ? `${veh.name} (${veh.platnumber})` : t('fleet.dashboard.unassigned')}
                         {drv?.employee ? ` • ${getEmployeeFullName(drv.employee)}` : ''}
                       </td>
                       <td className="py-2.5">
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_COLORS[st] || 'bg-slate-500/15 text-slate-500'}`}>
-                          {st?.replace('_', ' ')}
+                          {t(`fleet.status.${st}`, st?.replace('_', ' '))}
                         </span>
                       </td>
                     </tr>

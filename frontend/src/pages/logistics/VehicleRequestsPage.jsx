@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, X, Check, Ban, Car, Paperclip, Banknote, UploadCloud } from 'lucide-react';
 import { fleetService } from '../../services/fleetService';
 import { evidenceService } from '../../services/hrService';
@@ -33,6 +34,7 @@ const EMPTY_FORM = {
 };
 
 export default function VehicleRequestsPage() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isAdmin = canManageFleet(user);
 
@@ -216,11 +218,11 @@ export default function VehicleRequestsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-black text-slate-900 dark:text-white">Employee Vehicle Requests</h1>
+          <h1 className="text-lg font-black text-slate-900 dark:text-white">{t('fleet.requests.title')}</h1>
           <p className="text-xs text-slate-500">
             {isAdmin
-              ? 'Review all employee requests, approve/reject, and assign a vehicle & driver (auto-creates a trip).'
-              : 'Submit a vehicle request and track approval & driver assignment status.'}
+              ? t('fleet.requests.adminSub')
+              : t('fleet.requests.employeeSub')}
           </p>
         </div>
         <button
@@ -229,7 +231,7 @@ export default function VehicleRequestsPage() {
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] text-xs font-black cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          New Vehicle Request
+          {t('fleet.requests.newBtn')}
         </button>
       </div>
 
@@ -245,23 +247,23 @@ export default function VehicleRequestsPage() {
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238]/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr className="text-left">
-                <th className="py-3 px-4">Code</th>
-                {isAdmin && <th className="py-3 px-3">Requester</th>}
-                <th className="py-3 px-3">Type / Priority</th>
-                <th className="py-3 px-3">Purpose</th>
-                <th className="py-3 px-3">Route</th>
-                <th className="py-3 px-3">Travel Date</th>
-                <th className="py-3 px-3">Assigned</th>
-                <th className="py-3 px-3">Evidence</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('fleet.common.code')}</th>
+                {isAdmin && <th className="py-3 px-3">{t('fleet.requests.requester')}</th>}
+                <th className="py-3 px-3">{t('fleet.requests.typePriority')}</th>
+                <th className="py-3 px-3">{t('fleet.common.purpose')}</th>
+                <th className="py-3 px-3">{t('fleet.common.route')}</th>
+                <th className="py-3 px-3">{t('fleet.requests.travelDate')}</th>
+                <th className="py-3 px-3">{t('fleet.requests.assigned')}</th>
+                <th className="py-3 px-3">{t('fleet.common.evidence')}</th>
+                <th className="py-3 px-3">{t('fleet.common.status')}</th>
+                <th className="py-3 px-4 text-right">{t('fleet.common.actions')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={9} className="py-10 text-center text-slate-500">Loading...</td></tr>
+                <tr><td colSpan={10} className="py-10 text-center text-slate-500">{t('fleet.common.loading')}</td></tr>
               ) : requests.length === 0 ? (
-                <tr><td colSpan={9} className="py-10 text-center text-slate-500">No vehicle requests found.</td></tr>
+                <tr><td colSpan={10} className="py-10 text-center text-slate-500">{t('fleet.requests.empty')}</td></tr>
               ) : (
                 requests.map((req) => (
                   <tr key={req._id} className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/60 dark:hover:bg-[#152238]/40">
@@ -316,7 +318,7 @@ export default function VehicleRequestsPage() {
                         type="button"
                         onClick={() => setEvidenceTarget(req)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 dark:bg-[#152238] hover:bg-[#00ced1]/15 text-slate-600 dark:text-slate-300 hover:text-[#008182] dark:hover:text-[#00ced1] text-[11px] font-bold transition-colors cursor-pointer"
-                        title="Manage attachments (Evidence)"
+                        title={t('fleet.common.manageAttachments')}
                       >
                         <Paperclip className="w-3.5 h-3.5" />
                         <span>{req.evidenceCount ?? 0}</span>
@@ -329,7 +331,7 @@ export default function VehicleRequestsPage() {
                     </td>
                     <td className="py-3 px-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_BADGE[req.requeststatus] || ''}`}>
-                        {req.requeststatus?.replace('_', ' ')}
+                        {t(`fleet.status.${req.requeststatus}`, req.requeststatus?.replace('_', ' '))}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
@@ -342,7 +344,7 @@ export default function VehicleRequestsPage() {
                           }}
                           className="px-2.5 py-1 rounded-lg bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] font-bold hover:bg-[#00ced1]/25 cursor-pointer"
                         >
-                          <Car className="w-3.5 h-3.5 inline mr-1" />Review
+                          <Car className="w-3.5 h-3.5 inline mr-1" />{t('fleet.common.review')}
                         </button>
                       )}
                       {req.fulfillmenttype === 'external_ride' && ['ride_approved', 'receipt_submitted'].includes(req.requeststatus) && (
@@ -369,7 +371,7 @@ export default function VehicleRequestsPage() {
                           }}
                           className="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-600 dark:text-violet-400 font-bold hover:bg-violet-500/25 cursor-pointer"
                         >
-                          <UploadCloud className="w-3.5 h-3.5 inline mr-1" />Receipt
+                          <UploadCloud className="w-3.5 h-3.5 inline mr-1" />{t('fleet.requests.receiptBtn')}
                         </button>
                       )}
                       {isAdmin && req.fulfillmenttype === 'external_ride' && req.paymentstatus !== 'paid' && (
@@ -388,7 +390,7 @@ export default function VehicleRequestsPage() {
                           }}
                           className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/25 cursor-pointer"
                         >
-                          <Banknote className="w-3.5 h-3.5 inline mr-1" />Pay Ride
+                          <Banknote className="w-3.5 h-3.5 inline mr-1" />{t('fleet.requests.payRideBtn')}
                         </button>
                       )}
                       {['pending', 'approved'].includes(req.requeststatus) && (
@@ -414,13 +416,13 @@ export default function VehicleRequestsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-black">Request a Vehicle</h2>
+              <h2 className="text-base font-black">{t('fleet.requests.modalTitle')}</h2>
               <button type="button" onClick={() => setShowModal(false)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSubmit} className="space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Request Type</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.requestType')}</span>
                   <select value={form.requesttype} onChange={(e) => setForm({ ...form, requesttype: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
                     <option value="official_trip">Official Trip</option>
                     <option value="field_visit">Field Visit</option>
@@ -432,7 +434,7 @@ export default function VehicleRequestsPage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">Priority</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.priority')}</span>
                   <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
@@ -442,47 +444,47 @@ export default function VehicleRequestsPage() {
                 </label>
               </div>
               <label className="block">
-                <span className="font-bold text-slate-500">Purpose *</span>
+                <span className="font-bold text-slate-500">{t('fleet.common.purpose')} *</span>
                 <input required value={form.purpose} onChange={(e) => setForm({ ...form, purpose: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" placeholder="Client meeting at Bole" />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Start Location</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.startLocation')}</span>
                   <input value={form.startLocationName} onChange={(e) => setForm({ ...form, startLocationName: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" placeholder="HQ Office" />
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">Destination *</span>
+                  <span className="font-bold text-slate-500">{t('fleet.common.destination')} *</span>
                   <input required value={form.destinationName} onChange={(e) => setForm({ ...form, destinationName: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" placeholder="Bole Medhanialem" />
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Travel Date *</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.travelDate')} *</span>
                   <input type="date" required value={form.traveldate} onChange={(e) => setForm({ ...form, traveldate: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">Passengers</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.passengers')}</span>
                   <input type="number" min={1} value={form.passengercount} onChange={(e) => setForm({ ...form, passengercount: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Departure Time *</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.departureTime')} *</span>
                   <input type="time" required value={form.departuretime} onChange={(e) => setForm({ ...form, departuretime: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">Expected Return Time</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.expectedReturnTime')}</span>
                   <input type="time" value={form.expectedreturntime} onChange={(e) => setForm({ ...form, expectedreturntime: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
               </div>
               <label className="block">
-                <span className="font-bold text-slate-500">Special Instructions</span>
+                <span className="font-bold text-slate-500">{t('fleet.requests.specialInstructions')}</span>
                 <textarea rows={2} value={form.specialinstructions} onChange={(e) => setForm({ ...form, specialinstructions: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">{t('fleet.common.cancel')}</button>
                 <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] font-black cursor-pointer">
-                  {saving ? 'Submitting...' : 'Submit Request'}
+                  {saving ? t('fleet.requests.submitting') : t('fleet.requests.submitBtn')}
                 </button>
               </div>
             </form>
@@ -495,17 +497,17 @@ export default function VehicleRequestsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-black">Review {decisionTarget.code}</h2>
+              <h2 className="text-base font-black">{t('fleet.requests.reviewTitle')} {decisionTarget.code}</h2>
               <button type="button" onClick={() => setDecisionTarget(null)} className="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleDecision} className="space-y-3 text-xs">
               <label className="block">
-                <span className="font-bold text-slate-500">Decision</span>
+                <span className="font-bold text-slate-500">{t('fleet.requests.decision')}</span>
                 <select value={decisionForm.action} onChange={(e) => setDecisionForm({ ...decisionForm, action: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
-                  <option value="assign">Approve &amp; Assign Vehicle/Driver (+ Create Trip)</option>
-                  <option value="external_ride">Approve External Ride (Company-Paid)</option>
-                  <option value="approve">Approve Only</option>
-                  <option value="reject">Reject Request</option>
+                  <option value="assign">{t('fleet.requests.decisionAssign')}</option>
+                  <option value="external_ride">{t('fleet.requests.decisionExternalRide')}</option>
+                  <option value="approve">{t('fleet.requests.decisionApprove')}</option>
+                  <option value="reject">{t('fleet.requests.decisionReject')}</option>
                 </select>
               </label>
               {decisionForm.action === 'external_ride' && (
@@ -576,7 +578,7 @@ export default function VehicleRequestsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-black">Submit Ride Receipt — {receiptTarget.code}</h2>
+              <h2 className="text-base font-black">{t('fleet.requests.receiptTitle')} — {receiptTarget.code}</h2>
               <button type="button" onClick={() => setReceiptTarget(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSubmitReceipt} className="space-y-3 text-xs">
@@ -591,12 +593,12 @@ export default function VehicleRequestsPage() {
                 </label>
               </div>
               <label className="block">
-                <span className="font-bold text-slate-500">Ride Driver Full Name *</span>
+                <span className="font-bold text-slate-500">{t('fleet.requests.rideDriverName')} *</span>
                 <input required placeholder="e.g. Abebe Kebede" value={receiptForm.ridedrivername} onChange={(e) => setReceiptForm({ ...receiptForm, ridedrivername: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Payment Method *</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.paymentMethod')} *</span>
                   <select required value={receiptForm.ridepaymentmethod} onChange={(e) => setReceiptForm({ ...receiptForm, ridepaymentmethod: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
                     <option value="Telebirr">Telebirr</option>
                     <option value="CBE">CBE</option>
@@ -608,7 +610,7 @@ export default function VehicleRequestsPage() {
                   </select>
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">Account / Phone # *</span>
+                  <span className="font-bold text-slate-500">{t('fleet.requests.accountPhone')} *</span>
                   <input required placeholder="09... or account #" value={receiptForm.ridepaymentaccount} onChange={(e) => setReceiptForm({ ...receiptForm, ridepaymentaccount: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
               </div>
@@ -620,7 +622,7 @@ export default function VehicleRequestsPage() {
               )}
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]/70 border border-dashed border-[#00ced1]/50 space-y-2">
                 <div className="font-bold text-[#008182] dark:text-[#00ced1] flex items-center gap-1.5">
-                  <UploadCloud className="w-4 h-4" />Upload Receipt Screenshot / File (saved to Evidence)
+                  <UploadCloud className="w-4 h-4" />{t('fleet.requests.uploadReceipt')}
                 </div>
                 <input
                   type="file"
@@ -655,20 +657,20 @@ export default function VehicleRequestsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
             <div className="flex items-center justify-between mb-4">
-              <h2 className="text-base font-black flex items-center gap-2"><Banknote className="w-5 h-5 text-emerald-500" />Pay Ride — {ridePayTarget.code}</h2>
+              <h2 className="text-base font-black flex items-center gap-2"><Banknote className="w-5 h-5 text-emerald-500" />{t('fleet.requests.payRideTitle')} — {ridePayTarget.code}</h2>
               <button type="button" onClick={() => setRidePayTarget(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSaveRidePayment} className="space-y-3 text-xs">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 space-y-1">
-                <div><span className="font-bold text-slate-500">Ride Driver:</span> <span className="font-bold">{ridePayTarget.ridedrivername || '-'}</span></div>
-                <div><span className="font-bold text-slate-500">Payment Method:</span> {ridePayTarget.ridepaymentmethod || '-'}</div>
-                <div><span className="font-bold text-slate-500">Account / Phone:</span> <span className="font-mono font-bold">{ridePayTarget.ridepaymentaccount || '-'}</span></div>
+                <div><span className="font-bold text-slate-500">{t('fleet.requests.rideDriverLabel')}:</span> <span className="font-bold">{ridePayTarget.ridedrivername || '-'}</span></div>
+                <div><span className="font-bold text-slate-500">{t('fleet.requests.paymentMethod')}:</span> {ridePayTarget.ridepaymentmethod || '-'}</div>
+                <div><span className="font-bold text-slate-500">{t('fleet.requests.accountPhone')}:</span> <span className="font-mono font-bold">{ridePayTarget.ridepaymentaccount || '-'}</span></div>
                 <button
                   type="button"
                   onClick={() => setEvidenceTarget(ridePayTarget)}
                   className="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] font-bold hover:bg-[#00ced1]/25 cursor-pointer"
                 >
-                  <Paperclip className="w-3.5 h-3.5" />View Receipt ({ridePayTarget.evidenceCount ?? 0})
+                  <Paperclip className="w-3.5 h-3.5" />{t('fleet.requests.viewReceipt')} ({ridePayTarget.evidenceCount ?? 0})
                 </button>
               </div>
               <label className="block">
@@ -702,7 +704,7 @@ export default function VehicleRequestsPage() {
               </label>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#152238]/70 border border-dashed border-emerald-500/50 space-y-2">
                 <div className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
-                  <UploadCloud className="w-4 h-4" />Upload Payment Confirmation (saved to Evidence)
+                  <UploadCloud className="w-4 h-4" />{t('fleet.requests.uploadPaymentConfirm')}
                 </div>
                 <input
                   type="file"

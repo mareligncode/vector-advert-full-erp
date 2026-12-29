@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Plus, Pencil, Trash2, X, Check, Ban, RotateCcw, Paperclip, UploadCloud, Banknote } from 'lucide-react';
 import { fleetService } from '../../services/fleetService';
 import { evidenceService } from '../../services/hrService';
@@ -52,6 +53,7 @@ const BADGE_STYLE = {
 };
 
 export default function FleetCrudPage({ resourceKey }) {
+  const { t } = useTranslation();
   const config = FLEET_RESOURCES[resourceKey];
   const { user } = useAuth();
   const isAdmin = canManageFleet(user);
@@ -272,19 +274,19 @@ export default function FleetCrudPage({ resourceKey }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-black text-slate-900 dark:text-white">{config.title}</h1>
-          <p className="text-xs text-slate-500">{config.subtitle}</p>
+          <h1 className="text-lg font-black text-slate-900 dark:text-white">{t(`fleet.resources.${config.key}.title`, config.title)}</h1>
+          <p className="text-xs text-slate-500">{t(`fleet.resources.${config.key}.subtitle`, config.subtitle)}</p>
         </div>
         <div className="flex items-center gap-2">
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search..."
+            placeholder={t('fleet.common.search')}
             className="px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700"
           />
           {canCreate && (
             <button type="button" onClick={openCreate} className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] text-xs font-black cursor-pointer">
-              <Plus className="w-4 h-4" />Add
+              <Plus className="w-4 h-4" />{t('fleet.common.add')}
             </button>
           )}
         </div>
@@ -305,15 +307,15 @@ export default function FleetCrudPage({ resourceKey }) {
                 {config.columns.map((col) => (
                   <th key={col.key} className="py-3 px-3">{col.label}</th>
                 ))}
-                {config.entityType && <th className="py-3 px-3">Evidence</th>}
-                {showActions && <th className="py-3 px-3 text-right">Actions</th>}
+                {config.entityType && <th className="py-3 px-3">{t('fleet.common.evidence')}</th>}
+                {showActions && <th className="py-3 px-3 text-right">{t('fleet.common.actions')}</th>}
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={config.columns.length + 1} className="py-10 text-center text-slate-500">Loading...</td></tr>
+                <tr><td colSpan={config.columns.length + 2} className="py-10 text-center text-slate-500">{t('fleet.common.loading')}</td></tr>
               ) : filtered.length === 0 ? (
-                <tr><td colSpan={config.columns.length + 1} className="py-10 text-center text-slate-500">No records found.</td></tr>
+                <tr><td colSpan={config.columns.length + 2} className="py-10 text-center text-slate-500">{t('fleet.common.noRecords')}</td></tr>
               ) : (
                 filtered.map((row) => (
                   <tr key={row._id} className="border-b border-slate-100 dark:border-slate-800/60 hover:bg-slate-50/50 dark:hover:bg-[#152238]/30">
@@ -327,7 +329,7 @@ export default function FleetCrudPage({ resourceKey }) {
                         return (
                           <td key={col.key} className="py-3 px-3">
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${BADGE_STYLE[st] || 'bg-slate-500/15 text-slate-500'}`}>
-                              {String(raw || '-').replace('_', ' ')}
+                              {t(`fleet.status.${st}`, String(raw || '-').replace('_', ' '))}
                             </span>
                           </td>
                         );
@@ -371,12 +373,12 @@ export default function FleetCrudPage({ resourceKey }) {
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500/25 cursor-pointer"
                             title="Manage Payment"
                           >
-                            <Banknote className="w-3.5 h-3.5" />Pay
+                            <Banknote className="w-3.5 h-3.5" />{t('fleet.common.pay')}
                           </button>
                         )}
                         {isAdmin && config.returnAction && row.assignmentstatus === 'active' && (
                           <button type="button" onClick={() => handleReturn(row._id)} className="px-2 py-1 rounded-lg bg-amber-500/15 text-amber-500 font-bold cursor-pointer">
-                            <RotateCcw className="w-3 h-3 inline mr-1" />Return
+                            <RotateCcw className="w-3 h-3 inline mr-1" />{t('fleet.common.return')}
                           </button>
                         )}
                         {canEdit && (
@@ -403,7 +405,7 @@ export default function FleetCrudPage({ resourceKey }) {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-base font-black">{editing ? `Edit ${config.title}` : `New ${config.title}`}</h2>
+              <h2 className="text-base font-black">{editing ? `${t('fleet.common.edit')} ${t(`fleet.resources.${config.key}.title`, config.title)}` : `${t('fleet.common.new')} ${t(`fleet.resources.${config.key}.title`, config.title)}`}</h2>
               <button type="button" onClick={() => setModalOpen(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleSave} className="space-y-3 text-xs">
@@ -506,9 +508,9 @@ export default function FleetCrudPage({ resourceKey }) {
                 </div>
               )}
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setModalOpen(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">{t('fleet.common.cancel')}</button>
                 <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] font-black cursor-pointer">
-                  {saving ? 'Saving...' : 'Save'}
+                  {saving ? t('fleet.common.saving') : t('fleet.common.save')}
                 </button>
               </div>
             </form>
@@ -521,7 +523,7 @@ export default function FleetCrudPage({ resourceKey }) {
             <div className="flex justify-between items-center mb-4">
               <h2 className="text-base font-black flex items-center gap-2">
                 <Banknote className="w-5 h-5 text-emerald-500" />
-                Manage Payment — {paymentTarget.code}
+                {t('fleet.common.managePayment')} — {paymentTarget.code}
               </h2>
               <button type="button" onClick={() => setPaymentTarget(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
@@ -592,9 +594,9 @@ export default function FleetCrudPage({ resourceKey }) {
                 />
               </label>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setPaymentTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">Cancel</button>
+                <button type="button" onClick={() => setPaymentTarget(null)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">{t('fleet.common.cancel')}</button>
                 <button type="submit" disabled={saving} className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-black cursor-pointer">
-                  {saving ? 'Saving...' : 'Save Payment'}
+                  {saving ? t('fleet.common.saving') : t('fleet.common.savePayment')}
                 </button>
               </div>
             </form>

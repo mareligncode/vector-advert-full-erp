@@ -1,5 +1,6 @@
 import { useRef, useState, useEffect, useCallback } from 'react';
 import { Outlet, NavLink, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   LayoutDashboard,
   Car,
@@ -27,28 +28,29 @@ import { useAuth } from '../../context/AuthContext';
 import { canManageFleet, canAccessDriverOps } from '../../utils/rbac';
 
 const ALL_TABS = [
-  { to: '/logistics', end: true, label: 'Overview', icon: LayoutDashboard, scope: 'all' },
-  { to: '/logistics/requests', label: 'Vehicle Requests', icon: ClipboardList, scope: 'all' },
-  { to: '/logistics/trips', label: 'Trips', icon: Route, scope: 'all' },
-  { to: '/logistics/vehicles', label: 'Vehicles', icon: Car, scope: 'driver' },
-  { to: '/logistics/drivers', label: 'Drivers', icon: Users, scope: 'admin' },
-  { to: '/logistics/assignments', label: 'Assignments', icon: KeyRound, scope: 'driver' },
-  { to: '/logistics/rentals', label: 'Rentals', icon: FileSignature, scope: 'admin' },
-  { to: '/logistics/expenses', label: 'Expenses', icon: Receipt, scope: 'driver' },
-  { to: '/logistics/fuel', label: 'Fuel & Charging', icon: Fuel, scope: 'driver' },
-  { to: '/logistics/deliveries', label: 'Deliveries', icon: PackageCheck, scope: 'driver' },
-  { to: '/logistics/import-pickups', label: 'Import Pickups', icon: PlaneLanding, scope: 'driver' },
-  { to: '/logistics/inspections', label: 'Inspections', icon: ClipboardCheck, scope: 'driver' },
-  { to: '/logistics/maintenance', label: 'Maintenance', icon: Wrench, scope: 'driver' },
-  { to: '/logistics/incidents', label: 'Incidents', icon: AlertTriangle, scope: 'driver' },
-  { to: '/logistics/penalties', label: 'Penalties', icon: AlertOctagon, scope: 'driver' },
-  { to: '/logistics/insurance', label: 'Insurance', icon: ShieldCheck, scope: 'admin' },
-  { to: '/logistics/approvals', label: 'Approvals', icon: CheckCircle2, scope: 'admin' },
-  { to: '/logistics/reminders', label: 'Reminders', icon: Bell, scope: 'all' },
-  { to: '/logistics/audit-logs', label: 'Audit Logs', icon: History, scope: 'admin' }
+  { to: '/logistics', end: true, key: 'overview', label: 'Overview', icon: LayoutDashboard, scope: 'all' },
+  { to: '/logistics/requests', key: 'requests', label: 'Vehicle Requests', icon: ClipboardList, scope: 'all' },
+  { to: '/logistics/trips', key: 'trips', label: 'Trips', icon: Route, scope: 'all' },
+  { to: '/logistics/vehicles', key: 'vehicles', label: 'Vehicles', icon: Car, scope: 'driver' },
+  { to: '/logistics/drivers', key: 'drivers', label: 'Drivers', icon: Users, scope: 'admin' },
+  { to: '/logistics/assignments', key: 'assignments', label: 'Assignments', icon: KeyRound, scope: 'driver' },
+  { to: '/logistics/rentals', key: 'rentals', label: 'Rentals', icon: FileSignature, scope: 'admin' },
+  { to: '/logistics/expenses', key: 'expenses', label: 'Expenses', icon: Receipt, scope: 'driver' },
+  { to: '/logistics/fuel', key: 'fuel', label: 'Fuel & Charging', icon: Fuel, scope: 'driver' },
+  { to: '/logistics/deliveries', key: 'deliveries', label: 'Deliveries', icon: PackageCheck, scope: 'driver' },
+  { to: '/logistics/import-pickups', key: 'importPickups', label: 'Import Pickups', icon: PlaneLanding, scope: 'driver' },
+  { to: '/logistics/inspections', key: 'inspections', label: 'Inspections', icon: ClipboardCheck, scope: 'driver' },
+  { to: '/logistics/maintenance', key: 'maintenance', label: 'Maintenance', icon: Wrench, scope: 'driver' },
+  { to: '/logistics/incidents', key: 'incidents', label: 'Incidents', icon: AlertTriangle, scope: 'driver' },
+  { to: '/logistics/penalties', key: 'penalties', label: 'Penalties', icon: AlertOctagon, scope: 'driver' },
+  { to: '/logistics/insurance', key: 'insurance', label: 'Insurance', icon: ShieldCheck, scope: 'admin' },
+  { to: '/logistics/approvals', key: 'approvals', label: 'Approvals', icon: CheckCircle2, scope: 'admin' },
+  { to: '/logistics/reminders', key: 'reminders', label: 'Reminders', icon: Bell, scope: 'all' },
+  { to: '/logistics/audit-logs', key: 'auditLogs', label: 'Audit Logs', icon: History, scope: 'admin' }
 ];
 
 export default function FleetLayout() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const location = useLocation();
   const scrollContainerRef = useRef(null);
@@ -135,7 +137,7 @@ export default function FleetLayout() {
                     }
                   >
                     <Icon className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.label}</span>
+                    <span>{t(`fleet.nav.${item.key}`, item.label)}</span>
                   </NavLink>
                 );
               })}

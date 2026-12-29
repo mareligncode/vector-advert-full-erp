@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Play, CheckCircle2, X, Plus, Paperclip } from 'lucide-react';
 import { fleetService } from '../../services/fleetService';
 import { useAuth } from '../../context/AuthContext';
@@ -14,6 +15,7 @@ const STATUS_BADGE = {
 };
 
 export default function TripsPage() {
+  const { t } = useTranslation();
   const { user } = useAuth();
   const isAdmin = canManageFleet(user);
   const canDrive = canAccessDriverOps(user);
@@ -99,14 +101,14 @@ export default function TripsPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-lg font-black text-slate-900 dark:text-white">Trips & Rides</h1>
+          <h1 className="text-lg font-black text-slate-900 dark:text-white">{t('fleet.trips.title')}</h1>
           <p className="text-xs text-slate-500">
-            {isAdmin ? 'Manage all dispatched trips.' : canDrive ? 'Start, update, and complete your assigned trips.' : 'Track your trips and confirm ride completion.'}
+            {isAdmin ? t('fleet.trips.adminSub') : canDrive ? t('fleet.trips.driverSub') : t('fleet.trips.employeeSub')}
           </p>
         </div>
         {isAdmin && (
           <button type="button" onClick={() => setShowCreate(true)} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#00ced1] hover:bg-[#00b5b8] text-[#020617] text-xs font-black cursor-pointer">
-            <Plus className="w-4 h-4" />New Trip
+            <Plus className="w-4 h-4" />{t('fleet.trips.newBtn')}
           </button>
         )}
       </div>
@@ -123,24 +125,24 @@ export default function TripsPage() {
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-[#152238]/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr className="text-left">
-                <th className="py-3 px-4">Code</th>
-                <th className="py-3 px-3">Date &amp; Time</th>
-                <th className="py-3 px-3">Person(s) Going</th>
-                <th className="py-3 px-3">Purpose</th>
-                <th className="py-3 px-3">Route</th>
-                <th className="py-3 px-3">Vehicle</th>
-                <th className="py-3 px-3">Driver</th>
-                <th className="py-3 px-3">Distance</th>
-                <th className="py-3 px-3">Evidence</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Actions</th>
+                <th className="py-3 px-4">{t('fleet.common.code')}</th>
+                <th className="py-3 px-3">{t('fleet.common.dateTime')}</th>
+                <th className="py-3 px-3">{t('fleet.common.peopleGoing')}</th>
+                <th className="py-3 px-3">{t('fleet.common.purpose')}</th>
+                <th className="py-3 px-3">{t('fleet.common.route')}</th>
+                <th className="py-3 px-3">{t('fleet.common.vehicle')}</th>
+                <th className="py-3 px-3">{t('fleet.common.driver')}</th>
+                <th className="py-3 px-3">{t('fleet.common.distance')}</th>
+                <th className="py-3 px-3">{t('fleet.common.evidence')}</th>
+                <th className="py-3 px-3">{t('fleet.common.status')}</th>
+                <th className="py-3 px-4 text-right">{t('fleet.common.actions')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={11} className="py-10 text-center text-slate-500">Loading...</td></tr>
+                <tr><td colSpan={11} className="py-10 text-center text-slate-500">{t('fleet.common.loading')}</td></tr>
               ) : trips.length === 0 ? (
-                <tr><td colSpan={11} className="py-10 text-center text-slate-500">No trips found.</td></tr>
+                <tr><td colSpan={11} className="py-10 text-center text-slate-500">{t('fleet.trips.empty')}</td></tr>
               ) : (
                 trips.map((trip) => {
                   const depTime = trip.planneddeparturetime || trip.request?.departuretime || trip.request?.traveldate;
@@ -200,7 +202,7 @@ export default function TripsPage() {
                     </td>
                     <td className="py-3 px-3">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_BADGE[trip.tripstatus] || ''}`}>
-                        {trip.tripstatus?.replace('_', ' ')}
+                        {t(`fleet.status.${trip.tripstatus}`, trip.tripstatus?.replace('_', ' '))}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
@@ -219,12 +221,12 @@ export default function TripsPage() {
                           }}
                           className="px-2.5 py-1 rounded-lg bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1] font-bold cursor-pointer"
                         >
-                          <Play className="w-3 h-3 inline mr-1" />Update
+                          <Play className="w-3 h-3 inline mr-1" />{t('fleet.common.update')}
                         </button>
                       )}
                       {trip.tripstatus === 'completed' && !canDrive && (
                         <button type="button" onClick={() => handleConfirm(trip._id)} className="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-500 font-bold cursor-pointer">
-                          <CheckCircle2 className="w-3 h-3 inline mr-1" />Confirm
+                          <CheckCircle2 className="w-3 h-3 inline mr-1" />{t('fleet.common.confirm')}
                         </button>
                       )}
                     </td>
@@ -241,40 +243,40 @@ export default function TripsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-base font-black">Update Trip {activeTrip.code}</h2>
+              <h2 className="text-base font-black">{t('fleet.trips.updateTitle')} {activeTrip.code}</h2>
               <button type="button" onClick={() => setActiveTrip(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleUpdateStatus} className="space-y-3 text-xs">
               <label className="block">
-                <span className="font-bold text-slate-500">Status</span>
+                <span className="font-bold text-slate-500">{t('fleet.common.status')}</span>
                 <select value={statusForm.tripstatus} onChange={(e) => setStatusForm({ ...statusForm, tripstatus: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700">
-                  <option value="in_progress">Start / In Progress</option>
-                  <option value="delayed">Delayed</option>
-                  <option value="completed">Complete Trip</option>
-                  {isAdmin && <option value="cancelled">Cancel Trip</option>}
+                  <option value="in_progress">{t('fleet.trips.startInProgress')}</option>
+                  <option value="delayed">{t('fleet.trips.delayed')}</option>
+                  <option value="completed">{t('fleet.trips.completeTrip')}</option>
+                  {isAdmin && <option value="cancelled">{t('fleet.trips.cancelTrip')}</option>}
                 </select>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
-                  <span className="font-bold text-slate-500">Start Mileage (km)</span>
+                  <span className="font-bold text-slate-500">{t('fleet.trips.startMileage')}</span>
                   <input type="number" value={statusForm.startmileage} onChange={(e) => setStatusForm({ ...statusForm, startmileage: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
                 <label className="block">
-                  <span className="font-bold text-slate-500">End Mileage (km)</span>
+                  <span className="font-bold text-slate-500">{t('fleet.trips.endMileage')}</span>
                   <input type="number" value={statusForm.endmileage} onChange={(e) => setStatusForm({ ...statusForm, endmileage: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
                 </label>
               </div>
               {statusForm.startmileage !== '' && statusForm.endmileage !== '' && Number(statusForm.endmileage) >= Number(statusForm.startmileage) && (
                 <div className="px-3 py-2 rounded-xl bg-[#00ced1]/10 border border-[#00ced1]/30 text-[#008182] dark:text-[#00ced1] font-bold">
-                  Auto-calculated Distance: {(Number(statusForm.endmileage) - Number(statusForm.startmileage)).toFixed(2)} km
+                  {t('fleet.common.autoDistance')}: {(Number(statusForm.endmileage) - Number(statusForm.startmileage)).toFixed(2)} km
                 </div>
               )}
               <label className="block">
-                <span className="font-bold text-slate-500">End Fuel Level (%)</span>
+                <span className="font-bold text-slate-500">{t('fleet.trips.endFuelLevel')}</span>
                 <input type="number" min={0} max={100} value={statusForm.endfuellevel} onChange={(e) => setStatusForm({ ...statusForm, endfuellevel: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
               </label>
               <label className="block">
-                <span className="font-bold text-slate-500">Notes</span>
+                <span className="font-bold text-slate-500">{t('fleet.common.notes')}</span>
                 <textarea rows={2} value={statusForm.completionnotes} onChange={(e) => setStatusForm({ ...statusForm, completionnotes: e.target.value })} className="mt-1 w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
               </label>
               <div className="flex justify-end gap-2 pt-2">
@@ -290,7 +292,7 @@ export default function TripsPage() {
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="w-full max-w-md rounded-2xl bg-white dark:bg-[#0e1626] border border-slate-200 dark:border-slate-700 p-5 shadow-2xl">
             <div className="flex justify-between items-center mb-4">
-              <h2 className="text-base font-black">Dispatch New Trip</h2>
+              <h2 className="text-base font-black">{t('fleet.trips.dispatchTitle')}</h2>
               <button type="button" onClick={() => setShowCreate(false)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleCreateTrip} className="space-y-3 text-xs">
@@ -331,8 +333,8 @@ export default function TripsPage() {
                 <input placeholder="Destination" value={createForm.destName} onChange={(e) => setCreateForm({ ...createForm, destName: e.target.value })} className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">Cancel</button>
-                <button type="submit" className="px-4 py-2 rounded-xl bg-[#00ced1] text-[#020617] font-black cursor-pointer">Create Trip</button>
+                <button type="button" onClick={() => setShowCreate(false)} className="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 font-bold cursor-pointer">{t('fleet.common.cancel')}</button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-[#00ced1] text-[#020617] font-black cursor-pointer">{t('fleet.trips.createBtn')}</button>
               </div>
             </form>
           </div>
