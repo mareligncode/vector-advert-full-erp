@@ -153,6 +153,8 @@ import ITLayout from './pages/it/ITLayout';
 import ITMyRequestsPage from './pages/it/ITMyRequestsPage';
 import ITServiceQueuePage from './pages/it/ITServiceQueuePage';
 import ITApprovalsPage from './pages/it/ITApprovalsPage';
+import ITAssetsPage from './pages/it/ITAssetsPage';
+import ITMaintenancePage from './pages/it/ITMaintenancePage';
 import ITSectionPlaceholder from './pages/it/ITSectionPlaceholder';
 
 function StoreIndexRoute() {
@@ -693,7 +695,7 @@ export default function App() {
                         path="assets"
                         element={
                           <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
-                            <ITSectionPlaceholder title="IT Asset Registry" phase="Phase 5" />
+                            <ITAssetsPage />
                           </ProtectedRoute>
                         }
                       />
@@ -701,7 +703,7 @@ export default function App() {
                         path="maintenance"
                         element={
                           <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
-                            <ITSectionPlaceholder title="IT Asset Maintenance & Checkups" phase="Phase 5" />
+                            <ITMaintenancePage />
                           </ProtectedRoute>
                         }
                       />

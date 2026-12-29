@@ -126,6 +126,84 @@ export const IT_APPROVAL_STYLES = {
   rejected: 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
 };
 
+export const IT_ASSET_TYPES = [
+  'desktop',
+  'laptop',
+  'monitor',
+  'printer',
+  'scanner',
+  'router',
+  'switch',
+  'firewall',
+  'access_point',
+  'server',
+  'ups',
+  'cctv_camera',
+  'nvr_dvr',
+  'biometric_access',
+  'software_license',
+  'peripheral',
+  'other'
+];
+
+export const IT_ASSET_STATUSES = [
+  'in_stock',
+  'in_use',
+  'maintenance',
+  'reserved',
+  'returned',
+  'disposed'
+];
+
+export const IT_ASSET_CONDITIONS = [
+  'new',
+  'good',
+  'fair',
+  'needs_repair',
+  'damaged',
+  'obsolete'
+];
+
+export const IT_DISPOSAL_METHODS = [
+  'recycled',
+  'scrapped',
+  'sold',
+  'donated',
+  'written_off'
+];
+
+export const IT_MAINTENANCE_TYPES = [
+  'preventive',
+  'corrective',
+  'regular_checkup',
+  'warranty_claim',
+  'network_wiring',
+  'inspection'
+];
+
+export const IT_MAINTENANCE_STATUSES = [
+  'scheduled',
+  'in_progress',
+  'completed',
+  'cancelled'
+];
+
+export const IT_ASSET_STATUS_STYLES = {
+  in_stock: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  in_use: 'bg-[#00ced1]/15 text-[#008182] dark:text-[#00ced1]',
+  maintenance: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  reserved: 'bg-indigo-500/15 text-indigo-600 dark:text-indigo-400',
+  returned: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+  disposed: 'bg-rose-500/15 text-rose-500'
+};
+
+export const IT_MAINTENANCE_STATUS_STYLES = {
+  scheduled: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
+  in_progress: 'bg-amber-500/15 text-amber-600 dark:text-amber-400',
+  completed: 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400',
+  cancelled: 'bg-rose-500/10 text-rose-500'
+};
+
 export const formatITLabel = (value) =>
   String(value || '')
     .replace(/_/g, ' ')

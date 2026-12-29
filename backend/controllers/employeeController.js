@@ -1,7 +1,14 @@
 import mongoose from 'mongoose';
 import Employee from '../models/Employee.js';
 import User from '../models/User.js';
-import { ALL_ROLES, ROLES, HR_ADMIN_ROLES, MANAGEMENT_ROLES, ACCOUNT_STATUS } from '../constants/roles.js';
+import {
+  ALL_ROLES,
+  ROLES,
+  HR_ADMIN_ROLES,
+  MANAGEMENT_ROLES,
+  IT_TEAM_ROLES,
+  ACCOUNT_STATUS
+} from '../constants/roles.js';
 import { deleteLocalFile, formatFileUrl } from '../utils/fileUtils.js';
 import { generateRandomTemporaryPassword } from './authController.js';
 
@@ -252,7 +259,9 @@ export const getEmployees = async (req, res) => {
     const canBrowseDirectory =
       req.user &&
       Array.isArray(req.user.roles) &&
-      req.user.roles.some((r) => [...MANAGEMENT_ROLES, ROLES.STOREKEEPER].includes(r));
+      req.user.roles.some((r) =>
+        [...MANAGEMENT_ROLES, ROLES.STOREKEEPER, ...IT_TEAM_ROLES].includes(r)
+      );
     if (!canBrowseDirectory) {
       query.user = req.user._id;
     }
