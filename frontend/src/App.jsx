@@ -151,6 +151,8 @@ import CommunicationRemindersPage from './pages/communication/CommunicationRemin
 // IT Department Subsystem Pages (Module 11)
 import ITLayout from './pages/it/ITLayout';
 import ITMyRequestsPage from './pages/it/ITMyRequestsPage';
+import ITServiceQueuePage from './pages/it/ITServiceQueuePage';
+import ITApprovalsPage from './pages/it/ITApprovalsPage';
 import ITSectionPlaceholder from './pages/it/ITSectionPlaceholder';
 
 function StoreIndexRoute() {
@@ -675,7 +677,7 @@ export default function App() {
                         path="queue"
                         element={
                           <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
-                            <ITSectionPlaceholder title="IT Service Queue" phase="Phase 4" />
+                            <ITServiceQueuePage />
                           </ProtectedRoute>
                         }
                       />
@@ -683,7 +685,7 @@ export default function App() {
                         path="approvals"
                         element={
                           <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
-                            <ITSectionPlaceholder title="IT Request Approvals" phase="Phase 4" />
+                            <ITApprovalsPage />
                           </ProtectedRoute>
                         }
                       />

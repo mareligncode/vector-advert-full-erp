@@ -76,6 +76,28 @@ export const IT_PRIORITIES = [
   { value: 'critical', label: 'Critical (2h SLA)' }
 ];
 
+export const IT_WAITING_REASONS = [
+  { value: 'waiting_on_requester', label: 'Waiting on Requester' },
+  { value: 'waiting_on_approval', label: 'Waiting on Approval' },
+  { value: 'waiting_on_vendor', label: 'Waiting on Vendor' },
+  { value: 'waiting_on_parts', label: 'Waiting on Parts' },
+  { value: 'scheduled_window', label: 'Scheduled Maintenance Window' }
+];
+
+export const IT_ALLOWED_TRANSITIONS = {
+  submitted: ['under_review', 'approved', 'rejected', 'assigned', 'cancelled'],
+  under_review: ['approved', 'rejected', 'assigned', 'waiting', 'cancelled'],
+  approved: ['assigned', 'in_progress', 'waiting', 'cancelled'],
+  rejected: [],
+  assigned: ['in_progress', 'waiting', 'completed', 'cancelled'],
+  in_progress: ['waiting', 'completed'],
+  waiting: ['assigned', 'in_progress', 'completed', 'cancelled'],
+  completed: ['verified', 'in_progress'],
+  verified: ['closed', 'in_progress'],
+  closed: [],
+  cancelled: []
+};
+
 export const IT_STATUS_STYLES = {
   submitted: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
   under_review: 'bg-sky-500/15 text-sky-600 dark:text-sky-400',
