@@ -166,6 +166,14 @@ function StoreIndexRoute() {
   return <Navigate to="/store/requests" replace />;
 }
 
+function ITIndexRoute() {
+  const { user } = useAuth();
+  if (hasAnyRole(user, [...IT_TEAM_ROLES, ...IT_APPROVER_ROLES])) {
+    return <ITDashboardPage />;
+  }
+  return <Navigate to="/it/requests" replace />;
+}
+
 function TelegramStartAppHandler() {
   const navigate = useNavigate();
   const handledRef = useRef(false);
@@ -683,7 +691,8 @@ export default function App() {
                         </ProtectedRoute>
                       }
                     >
-                      <Route index element={<ITMyRequestsPage />} />
+                      <Route index element={<ITIndexRoute />} />
+                      <Route path="requests" element={<ITMyRequestsPage />} />
                       <Route
                         path="queue"
                         element={
@@ -716,14 +725,7 @@ export default function App() {
                           </ProtectedRoute>
                         }
                       />
-                      <Route
-                        path="dashboard"
-                        element={
-                          <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
-                            <ITDashboardPage />
-                          </ProtectedRoute>
-                        }
-                      />
+                      <Route path="dashboard" element={<Navigate to="/it" replace />} />
                       <Route
                         path="audit-logs"
                         element={

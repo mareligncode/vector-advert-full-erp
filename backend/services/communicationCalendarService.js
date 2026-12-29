@@ -505,7 +505,7 @@ export const getUnifiedCalendarItems = async ({
               title: `IT SLA: ${itReq.requestNo} — ${itReq.title}`,
               startAt: itReq.slaDueAt,
               status: itReq.status,
-              targetPath: '/it'
+              targetPath: '/it/requests'
             })
           )
         )

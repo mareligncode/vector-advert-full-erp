@@ -1683,12 +1683,12 @@
   },
   "it": {
     "nav": {
+      "overview": "አጠቃላይ እይታ",
       "myRequests": "የእኔ ጥያቄዎች",
       "queue": "የአገልግሎት ወረፋ",
       "approvals": "ማጽደቂያዎች",
       "assets": "የአይቲ ንብረቶች",
       "maintenance": "ጥገና እና ምርመራ",
-      "dashboard": "ዳሽቦርድ እና ሪፖርቶች",
       "audit": "የክትትል መዝገብ"
     }
   }

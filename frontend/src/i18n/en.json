@@ -1683,12 +1683,12 @@
   },
   "it": {
     "nav": {
+      "overview": "Overview",
       "myRequests": "My Requests",
       "queue": "Service Queue",
       "approvals": "Approvals",
       "assets": "IT Assets",
       "maintenance": "Maintenance",
-      "dashboard": "Dashboard & Reports",
       "audit": "Audit Logs"
     }
   }

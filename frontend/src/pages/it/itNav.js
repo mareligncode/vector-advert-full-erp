@@ -16,9 +16,16 @@ import {
 
 export const IT_NAV_ITEMS = [
   {
-    key: 'myRequests',
+    key: 'overview',
     to: '/it',
     end: true,
+    label: 'Overview',
+    icon: BarChart3,
+    allowedRoles: [...IT_TEAM_ROLES, ...IT_APPROVER_ROLES]
+  },
+  {
+    key: 'myRequests',
+    to: '/it/requests',
     label: 'My Requests',
     icon: ClipboardList,
     allowedRoles: ALL_ROLES
@@ -50,13 +57,6 @@ export const IT_NAV_ITEMS = [
     label: 'Maintenance',
     icon: Wrench,
     allowedRoles: IT_TEAM_ROLES
-  },
-  {
-    key: 'dashboard',
-    to: '/it/dashboard',
-    label: 'Dashboard & Reports',
-    icon: BarChart3,
-    allowedRoles: IT_APPROVER_ROLES
   },
   {
     key: 'audit',

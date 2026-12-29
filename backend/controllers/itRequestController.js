@@ -404,7 +404,7 @@ export const reviewITRequestApproval = async (req, res) => {
           : `Your IT request "${doc.title}" was rejected: ${doc.rejectionReason}`,
       channels: ['in_app', 'telegram'],
       category: 'it',
-      targetPath: '/it',
+      targetPath: '/it/requests',
       buttonText: 'View Request',
       linkedEntity: { entityType: 'ITServiceRequest', entityId: doc._id },
       actorId: req.user._id
@@ -538,7 +538,7 @@ export const assignITRequest = async (req, res) => {
         message: `Your IT request "${doc.title}" has been assigned to ${assigneeUser.email}.`,
         channels: ['in_app', 'telegram'],
         category: 'it',
-        targetPath: '/it',
+        targetPath: '/it/requests',
         buttonText: 'Track Request',
         linkedEntity: { entityType: 'ITServiceRequest', entityId: doc._id },
         actorId: req.user._id
@@ -659,7 +659,7 @@ export const updateITRequestStatus = async (req, res) => {
         message: msgMap[nextStatus],
         channels: ['in_app', 'telegram'],
         category: 'it',
-        targetPath: '/it',
+        targetPath: '/it/requests',
         buttonText: nextStatus === 'completed' ? 'Verify & Close' : 'View Request',
         linkedEntity: { entityType: 'ITServiceRequest', entityId: doc._id },
         actorId: req.user._id
@@ -842,7 +842,7 @@ export const addITRequestComment = async (req, res) => {
           message: `${req.user.email}: ${String(body).trim().slice(0, 180)}`,
           channels: ['in_app', 'telegram'],
           category: 'it',
-          targetPath: String(targetRecipient) === String(doc.requestedByUserId) ? '/it' : '/it/queue',
+          targetPath: String(targetRecipient) === String(doc.requestedByUserId) ? '/it/requests' : '/it/queue',
           buttonText: 'Open Request',
           linkedEntity: { entityType: 'ITServiceRequest', entityId: doc._id },
           actorId: req.user._id
