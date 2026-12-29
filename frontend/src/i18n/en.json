@@ -84,7 +84,7 @@
       },
       "it": {
         "name": "IT",
-        "func": "Systems, users & access control"
+        "func": "IT requests, assets & security"
       },
       "reports": {
         "name": "Reports",
@@ -1679,6 +1679,17 @@
     },
     "reminders": {
       "newBtn": "New Reminder"
+    }
+  },
+  "it": {
+    "nav": {
+      "myRequests": "My Requests",
+      "queue": "Service Queue",
+      "approvals": "Approvals",
+      "assets": "IT Assets",
+      "maintenance": "Maintenance",
+      "dashboard": "Dashboard & Reports",
+      "audit": "Audit Logs"
     }
   }
 }

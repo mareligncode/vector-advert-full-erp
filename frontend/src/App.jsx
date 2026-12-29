@@ -13,6 +13,9 @@ import {
   HR_ADMIN_ROLES,
   STORE_ADMIN_ROLES,
   STORE_MARKETING_ROLES,
+  IT_TEAM_ROLES,
+  IT_APPROVER_ROLES,
+  IT_SECURITY_ROLES,
   ROLES,
   MODULE_ALLOWED_ROLES,
   hasAnyRole
@@ -144,6 +147,11 @@ import CommunicationNotificationsPage from './pages/communication/CommunicationN
 import CommunicationMessagesPage from './pages/communication/CommunicationMessagesPage';
 import CommunicationCalendarPage from './pages/communication/CommunicationCalendarPage';
 import CommunicationRemindersPage from './pages/communication/CommunicationRemindersPage';
+
+// IT Department Subsystem Pages (Module 11)
+import ITLayout from './pages/it/ITLayout';
+import ITMyRequestsPage from './pages/it/ITMyRequestsPage';
+import ITSectionPlaceholder from './pages/it/ITSectionPlaceholder';
 
 function StoreIndexRoute() {
   const { user } = useAuth();
@@ -653,6 +661,66 @@ export default function App() {
                       <Route path="reminders" element={<CommunicationRemindersPage />} />
                     </Route>
 
+                    {/* Protected IT Department Subsystem Routes (Module 11) */}
+                    <Route
+                      path="/it"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.it}>
+                          <ITLayout />
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<ITMyRequestsPage />} />
+                      <Route
+                        path="queue"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITSectionPlaceholder title="IT Service Queue" phase="Phase 4" />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="approvals"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
+                            <ITSectionPlaceholder title="IT Request Approvals" phase="Phase 4" />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="assets"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITSectionPlaceholder title="IT Asset Registry" phase="Phase 5" />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="maintenance"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITSectionPlaceholder title="IT Asset Maintenance & Checkups" phase="Phase 5" />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="dashboard"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
+                            <ITSectionPlaceholder title="IT Management Dashboard & Reports" phase="Phase 6" />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="audit-logs"
+                        element={
+                          <ProtectedRoute allowedRoles={[...IT_APPROVER_ROLES, ...IT_SECURITY_ROLES]}>
+                            <ITSectionPlaceholder title="IT Activity & Security Audit Logs" phase="Phase 6" />
+                          </ProtectedRoute>
+                        }
+                      />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -674,6 +742,7 @@ export default function App() {
                         m.path !== '/creative' &&
                         m.path !== '/marketing' &&
                         m.path !== '/communication' &&
+                        m.path !== '/it' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>
