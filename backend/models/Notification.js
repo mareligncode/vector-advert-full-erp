@@ -10,6 +10,7 @@ export const NOTIFICATION_CATEGORIES = [
   'creative',
   'production',
   'marketing',
+  'it',
   'message',
   'reminder',
   'calendar',

@@ -11,6 +11,9 @@ export const ROLES = {
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Client Intake
   MARKETING_HEAD: 'marketinghead', // Marketing Department Head
   MARKETING_STAFF: 'marketingstaff', // Marketing Staff
+  IT_MANAGER: 'itmanager', // IT Department & Service Desk Manager
+  IT_STAFF: 'itstaff', // IT Support & Infrastructure Technician
+  SECURITY_OFFICER: 'securityofficer', // IT Security & Access Control Officer
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -34,6 +37,9 @@ export const ACTIVE_ROLES = [
   ROLES.FRONTDESK,
   ROLES.MARKETING_HEAD,
   ROLES.MARKETING_STAFF,
+  ROLES.IT_MANAGER,
+  ROLES.IT_STAFF,
+  ROLES.SECURITY_OFFICER,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -81,6 +87,30 @@ export const STORE_MARKETING_ROLES = [
   'superadmin'
 ];
 
+export const IT_TEAM_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.IT_MANAGER,
+  ROLES.IT_STAFF,
+  ROLES.SECURITY_OFFICER,
+  'superadmin'
+];
+
+export const IT_APPROVER_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.IT_MANAGER,
+  'superadmin'
+];
+
+export const IT_SECURITY_ROLES = [
+  ROLES.CEO,
+  ROLES.IT_MANAGER,
+  ROLES.SECURITY_OFFICER,
+  'superadmin'
+];
+
 export const ACCOUNT_STATUS = {
   ACTIVE: 'active',
   INACTIVE: 'inactive',
@@ -102,7 +132,10 @@ export const ROLE_REGISTRATION_PERMISSIONS = {
     ROLES.HR_MANAGER,
     ROLES.FINANCE,
     ROLES.PURCHASING,
-    ROLES.STOREKEEPER
+    ROLES.STOREKEEPER,
+    ROLES.IT_MANAGER,
+    ROLES.IT_STAFF,
+    ROLES.SECURITY_OFFICER
   ],
   [ROLES.COO]: [
     ROLES.DESIGNER,

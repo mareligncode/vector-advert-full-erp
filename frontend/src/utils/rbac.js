@@ -19,6 +19,9 @@ export const ROLES = {
   FRONTDESK: 'frontdesk', // Front Desk, Leads & Customer Intake
   MARKETING_HEAD: 'marketinghead', // Marketing Department Head
   MARKETING_STAFF: 'marketingstaff', // Marketing Staff
+  IT_MANAGER: 'itmanager', // IT Department & Service Desk Manager
+  IT_STAFF: 'itstaff', // IT Support & Infrastructure Technician
+  SECURITY_OFFICER: 'securityofficer', // IT Security & Access Control Officer
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -42,6 +45,9 @@ export const ACTIVE_ROLES = [
   ROLES.FRONTDESK,
   ROLES.MARKETING_HEAD,
   ROLES.MARKETING_STAFF,
+  ROLES.IT_MANAGER,
+  ROLES.IT_STAFF,
+  ROLES.SECURITY_OFFICER,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -169,6 +175,30 @@ export const MARKETING_EXECUTIVE_APPROVERS = [
   'superadmin'
 ];
 
+export const IT_TEAM_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.IT_MANAGER,
+  ROLES.IT_STAFF,
+  ROLES.SECURITY_OFFICER,
+  'superadmin'
+];
+
+export const IT_APPROVER_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  ROLES.COO,
+  ROLES.IT_MANAGER,
+  'superadmin'
+];
+
+export const IT_SECURITY_ROLES = [
+  ROLES.CEO,
+  ROLES.IT_MANAGER,
+  ROLES.SECURITY_OFFICER,
+  'superadmin'
+];
+
 // Enterprise Module RBAC Role Matrix (matching backend authorization routes)
 export const MODULE_ALLOWED_ROLES = {
   hr: ALL_ROLES, // All employees (including COO) access self-service; HR admin tabs restricted via HR_ADMIN_ROLES
@@ -242,11 +272,7 @@ export const MODULE_ALLOWED_ROLES = {
     'manager',
     'departmenthead'
   ],
-  it: [
-    ROLES.CEO,
-    ROLES.CAO,
-    'superadmin'
-  ],
+  it: ALL_ROLES, // All staff submit & track own IT requests; queue, assets & security restricted via IT_*_ROLES
   reports: [
     ROLES.CEO,
     ROLES.CAO,
@@ -315,6 +341,10 @@ export const canAccessPayroll = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, R
 export const canAccessPlans = (user) => hasAnyRole(user, MANAGEMENT_ROLES);
 export const canAccessInternships = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER]);
 export const canAccessRegistration = (user) => hasAnyRole(user, CAN_REGISTER_ROLES);
+export const canManageITQueue = (user) => hasAnyRole(user, IT_TEAM_ROLES);
+export const canApproveITRequests = (user) => hasAnyRole(user, IT_APPROVER_ROLES);
+export const canViewConfidentialIT = (user) => hasAnyRole(user, IT_SECURITY_ROLES);
+export const canManageITAssets = (user) => hasAnyRole(user, IT_TEAM_ROLES);
 
 /**
  * Check whether a user is authorized to access a given ERP module
