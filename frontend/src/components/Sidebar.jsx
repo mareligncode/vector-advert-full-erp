@@ -15,6 +15,7 @@ import {
   Lightbulb,
   Truck,
   ShieldCheck,
+  Computer,
   BarChart3,
   MessageSquare,
   Settings,
@@ -136,7 +137,7 @@ export const ERP_MODULES = [
     name: 'IT',
     func: 'IT requests, assets & security',
     path: '/it',
-    icon: ShieldCheck,
+    icon: Computer,
     status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.it
   },
