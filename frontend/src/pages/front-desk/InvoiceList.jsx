@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Receipt, Plus, Eye, X, Search, Truck, Banknote } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TablePagination from '../../components/common/TablePagination';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { invoiceService, paymentCollectionService } from '../../services/billingCreditService';
 import { clientOrderService } from '../../services/frontDeskService';
@@ -306,6 +307,7 @@ export default function InvoiceList() {
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
+                    <EvidenceButton entityType="Invoice" entityId={inv._id} entityTitle={`Invoice — ${inv.invoiceNumber || inv._id}`} />
                     {Number(inv.outstandingBalance ?? inv.balanceDue ?? inv.pricingBreakdown?.grossTotalAmount ?? inv.totalAmount ?? 0) > 0 &&
                       inv.status !== 'cancelled' && (
                         <button

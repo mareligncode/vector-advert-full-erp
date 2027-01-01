@@ -10,10 +10,12 @@ import {
   Clock,
   User,
   FileCheck2,
-  Eye
+  Eye,
+  Paperclip
 } from 'lucide-react';
 import procurementService from '../../services/procurementService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import SearchInput from '../../components/common/SearchInput';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
@@ -30,6 +32,7 @@ export default function ProcurementAssignmentList() {
 
   const [assignments, setAssignments] = useState([]);
   const [viewAssignment, setViewAssignment] = useState(null);
+  const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [approvedPRs, setApprovedPRs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -261,6 +264,14 @@ export default function ProcurementAssignmentList() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setEvidenceTarget(asn)}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ማስረጃዎች / ፋይሎች' : 'Attachments (Evidence)'}
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
+                        </button>
                         {canUpdateProgress && (
                           <select
                             value={asn.status}
@@ -429,6 +440,15 @@ export default function ProcurementAssignmentList() {
             : []
         }
       />
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType="ProcurementAssignment"
+          entityId={evidenceTarget._id}
+          entityTitle={`Assignment — ${evidenceTarget.assignmentCode || evidenceTarget._id}`}
+        />
+      )}
     </div>
   );
 }

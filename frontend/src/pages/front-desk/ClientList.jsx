@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import {
@@ -570,6 +571,7 @@ export default function ClientList() {
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <EvidenceButton entityType="Client" entityId={c._id} entityTitle={`Client — ${c.displayName || c.legalName || c._id}`} />
                         <button
                           type="button"
                           onClick={() => openEdit(c)}

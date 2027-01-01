@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Trash2, Edit2, X, Lock } from 'lucide-react';
+import { Plus, Trash2, Edit2, X, Lock, Paperclip } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import { UNIT_TYPES } from '../../services/inventoryService';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
@@ -34,6 +35,7 @@ export default function MarketingProductList({ mode = 'marketing' }) {
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const fetchItems = useCallback(async () => {
@@ -279,6 +281,14 @@ export default function MarketingProductList({ mode = 'marketing' }) {
                             </button>
                             <button
                               type="button"
+                              onClick={() => setEvidenceTarget(item)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                              title="Attachments (Evidence)"
+                            >
+                              <Paperclip className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
                               onClick={async () => {
                                 if (window.confirm('Delete snapshot?')) {
                                   await marketingService.productSnapshots.remove(item._id);
@@ -480,6 +490,15 @@ export default function MarketingProductList({ mode = 'marketing' }) {
             </form>
           </div>
         </div>
+      )}
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType="MarketingProductSnapshot"
+          entityId={evidenceTarget._id}
+          entityTitle={`Marketing Product — ${evidenceTarget.productName || evidenceTarget.productCode || evidenceTarget._id}`}
+        />
       )}
     </div>
   );

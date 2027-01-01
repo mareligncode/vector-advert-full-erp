@@ -10,6 +10,7 @@ import {
   DollarSign
 } from 'lucide-react';
 import machineService, { JOB_ORDER_STATUSES } from '../../services/machineService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 
 const STATUS_BADGE = {
   pending: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -207,13 +208,16 @@ export default function JobOrderList() {
                       </select>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => handleViewDetails(job)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        {isAmharic ? 'ዝርዝር' : 'Details'}
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <EvidenceButton entityType="JobOrder" entityId={job._id || job.id} entityTitle={`Job Order — ${job.jobOrderNumber || job.code || job._id}`} />
+                        <button
+                          onClick={() => handleViewDetails(job)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          {isAmharic ? 'ዝርዝር' : 'Details'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   );

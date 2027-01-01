@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Trash2, Edit2, X } from 'lucide-react';
+import { Plus, Search, Trash2, Edit2, X, Paperclip } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
 import { formatDate, formatBirr } from './components/MarketingBadges';
@@ -30,6 +31,7 @@ export default function MarketingCPOList() {
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
   const fetchItems = useCallback(async () => {
@@ -173,6 +175,14 @@ export default function MarketingCPOList() {
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setEvidenceTarget(item)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                          title="Attachments (Evidence)"
+                        >
+                          <Paperclip className="w-4 h-4" />
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -400,6 +410,15 @@ export default function MarketingCPOList() {
             </form>
           </div>
         </div>
+      )}
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType="TenderCPORecord"
+          entityId={evidenceTarget._id}
+          entityTitle={`Tender CPO — ${evidenceTarget.cpoNumber || evidenceTarget.recordNumber || evidenceTarget._id}`}
+        />
       )}
     </div>
   );

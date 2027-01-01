@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Banknote, Plus, CheckCircle2, X, Search, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import TablePagination from '../../components/common/TablePagination';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { paymentCollectionService, invoiceService } from '../../services/billingCreditService';
 import StatusBadge from '../../components/hr/StatusBadge';
@@ -215,6 +216,7 @@ export default function PaymentCollectionList() {
                     >
                       <Eye className="w-3.5 h-3.5" />
                     </button>
+                    <EvidenceButton entityType="PaymentCollection" entityId={c._id} entityTitle={`Payment — ${c.collectionNumber || c.receiptNumber || c._id}`} />
                     {!c.verifiedByFinance && c.status !== 'verified' && (
                       <button
                         type="button"

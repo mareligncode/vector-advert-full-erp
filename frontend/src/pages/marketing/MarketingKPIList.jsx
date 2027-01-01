@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Plus, Search, Trash2, Edit2, Eye, X, TrendingUp } from 'lucide-react';
+import { Plus, Search, Trash2, Edit2, Eye, X, TrendingUp, Paperclip } from 'lucide-react';
 import { marketingService } from '../../services/marketingService';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, MARKETING_LEAD_ROLES } from '../../utils/rbac';
 import {
@@ -38,6 +39,7 @@ export default function MarketingKPIList() {
   const [items, setItems] = useState([]);
   const [plans, setPlans] = useState([]);
   const [planSummaries, setPlanSummaries] = useState([]);
+  const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [planFilter, setPlanFilter] = useState('');
@@ -471,6 +473,14 @@ export default function MarketingKPIList() {
                             className="p-1.5 rounded-lg text-slate-500 hover:text-slate-900 dark:hover:text-white cursor-pointer"
                           >
                             <Eye className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEvidenceTarget(item)}
+                            title="Attachments (Evidence)"
+                            className="p-1.5 rounded-lg text-slate-500 hover:text-[#00ced1] cursor-pointer"
+                          >
+                            <Paperclip className="w-4 h-4" />
                           </button>
                           {isLead && (
                             <>
@@ -909,6 +919,15 @@ export default function MarketingKPIList() {
           </div>
         )}
       </DetailModal>
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType="MarketingKPITracker"
+          entityId={evidenceTarget._id}
+          entityTitle={`Marketing KPI — ${evidenceTarget.kpiName || evidenceTarget._id}`}
+        />
+      )}
     </div>
   );
 }

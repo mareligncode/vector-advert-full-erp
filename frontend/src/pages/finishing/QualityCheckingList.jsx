@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import finishingService from '../../services/finishingService';
 import machineService from '../../services/machineService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 
 export default function QualityCheckingList() {
   const { i18n } = useTranslation();
@@ -275,6 +276,7 @@ export default function QualityCheckingList() {
                         </td>
                         <td className="py-3.5 px-4 text-right">
                           <div className="inline-flex items-center gap-2">
+                            <EvidenceButton entityType="ProductionRequest" entityId={req._id || req.id} entityTitle={`QC Production — ${req.requestNumber || req.code || req._id}`} />
                             <button
                               type="button"
                               onClick={() => setFinishingModal(req)}
@@ -366,13 +368,16 @@ export default function QualityCheckingList() {
                       )}
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        onClick={() => setChecklistModal(inst)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors"
-                      >
-                        <ShieldCheck className="w-3.5 h-3.5" />
-                        {isAmharic ? 'የጥራት ፍተሻ' : 'QC Checklist'}
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <EvidenceButton entityType="SiteInstallation" entityId={inst._id || inst.id} entityTitle={`QC Installation — ${inst.installationNumber || inst._id}`} />
+                        <button
+                          onClick={() => setChecklistModal(inst)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          {isAmharic ? 'የጥራት ፍተሻ' : 'QC Checklist'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

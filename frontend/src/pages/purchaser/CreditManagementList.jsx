@@ -14,10 +14,12 @@ import {
   AlertCircle,
   RefreshCw,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Paperclip
 } from 'lucide-react';
 import purchaserExtrasService from '../../services/purchaserExtrasService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import { useAuth } from '../../context/AuthContext';
 import { hasAnyRole, ROLES } from '../../utils/rbac';
 
@@ -45,6 +47,7 @@ export default function CreditManagementList() {
   const [payModalEntry, setPayModalEntry] = useState(null);
   const [payAmount, setPayAmount] = useState('');
   const [viewEntry, setViewEntry] = useState(null);
+  const [evidenceTarget, setEvidenceTarget] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -342,6 +345,14 @@ export default function CreditManagementList() {
                             title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                           >
                             <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEvidenceTarget(entry)}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ማስረጃዎች / ፋይሎች' : 'Attachments (Evidence)'}
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
                           </button>
 
                           {canFullControl && !isPaid && (
@@ -730,6 +741,15 @@ export default function CreditManagementList() {
             : []
         }
       />
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType="PurchaserCreditEntry"
+          entityId={evidenceTarget._id}
+          entityTitle={`Credit Entry — ${evidenceTarget.creditorName || ''} ${evidenceTarget.productName || ''}`.trim()}
+        />
+      )}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import { employeeService } from '../../services/hrService';
 import { getEmployeeFullName } from '../../utils/rbac';
 import ITAssetFormModal from './ITAssetFormModal';
 import ITAssetDetailModal from './ITAssetDetailModal';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import {
   IT_ASSET_TYPES,
   IT_ASSET_STATUSES,
@@ -274,6 +275,7 @@ export default function ITAssetsPage() {
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-1.5">
+                        <EvidenceButton entityType="AssetRegister" entityId={asset._id} entityTitle={`IT Asset — ${asset.assetName || asset.assetCode || asset._id}`} />
                         <button
                           type="button"
                           onClick={() => setSelectedAssetId(asset._id)}

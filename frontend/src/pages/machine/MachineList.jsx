@@ -10,6 +10,7 @@ import {
   Gauge
 } from 'lucide-react';
 import machineService, { MACHINE_STATUSES, MACHINE_TYPES } from '../../services/machineService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 
 const STATUS_BADGE = {
   operational: 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
@@ -250,7 +251,8 @@ export default function MachineList() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-1.5">
+                <EvidenceButton entityType="ProductionMachine" entityId={m._id || m.id} entityTitle={`Machine — ${m.name || m.machineCode || m._id}`} />
                 <button
                   onClick={() => handleViewMetrics(m)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors"

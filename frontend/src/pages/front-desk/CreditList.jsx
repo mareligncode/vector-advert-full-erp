@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { CreditCard, RefreshCw, Eye, X, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { customerCreditService } from '../../services/billingCreditService';
@@ -195,6 +196,7 @@ export default function CreditList() {
                           <Eye className="w-3.5 h-3.5" />
                           <span>Ledger</span>
                         </button>
+                        <EvidenceButton entityType="Client" entityId={c._id} entityTitle={`Client Credit — ${c.displayName || c.legalName || c._id}`} />
                       </td>
                     </tr>
                   );
@@ -229,14 +231,17 @@ export default function CreditList() {
                     </td>
                     <td className="py-3.5 px-4 text-right">
                       {cId && (
-                        <button
-                          type="button"
-                          onClick={() => openLedger(cId, cName)}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          <span>Ledger</span>
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openLedger(cId, cName)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>Ledger</span>
+                          </button>
+                          <EvidenceButton entityType="Client" entityId={cId} entityTitle={`Client Credit — ${cName}`} />
+                        </div>
                       )}
                     </td>
                   </tr>

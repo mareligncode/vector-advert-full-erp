@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import {
@@ -557,6 +558,7 @@ export default function LeadList() {
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1">
+                        <EvidenceButton entityType="Lead" entityId={lead._id} entityTitle={`Lead — ${lead.companyName || lead.contactName || lead._id}`} />
                         {lead.status !== 'won_converted' && (
                           <button
                             type="button"

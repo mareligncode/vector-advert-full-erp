@@ -13,6 +13,7 @@ import {
   X
 } from 'lucide-react';
 import machineService, { MAINTENANCE_TYPES, REPAIR_PRIORITIES } from '../../services/machineService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 
 export default function MachineMaintenance() {
   const { i18n } = useTranslation();
@@ -402,7 +403,8 @@ export default function MachineMaintenance() {
                           {statusLabel}
                         </span>
                       </td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right space-x-1.5">
+                        <EvidenceButton entityType="MachineMaintenanceLog" entityId={l._id || l.id} entityTitle={`Maintenance Log — ${l.logNumber || l._id}`} />
                         {!isCertified && (
                           <button
                             onClick={() => handleCertifyLog(l._id || l.id)}
@@ -459,7 +461,8 @@ export default function MachineMaintenance() {
                         {r.breakdownSymptoms || r.issueDescription || r.description || '—'}
                       </td>
                       <td className="py-3.5 px-4 capitalize">{(r.status || 'open').replace(/_/g, ' ')}</td>
-                      <td className="py-3.5 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right space-x-1.5">
+                        <EvidenceButton entityType="MachineRepairOrder" entityId={r._id || r.id} entityTitle={`Repair Order — ${r.repairOrderNumber || r._id}`} />
                         {r.status !== 'completed_certified' && r.status !== 'completed' && r.status !== 'closed' && (
                           <button
                             onClick={() => handleCertifyReturn(r._id || r.id)}

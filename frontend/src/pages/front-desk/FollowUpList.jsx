@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import {
   PhoneCall,
   Plus,
@@ -306,6 +307,7 @@ export default function FollowUpList() {
                     )}
                   </td>
                   <td className="py-3.5 px-4 text-right">
+                    <EvidenceButton entityType="FollowUp" entityId={f._id} entityTitle={`Follow-Up — ${f.subject || f._id}`} className="inline-flex items-center p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 mr-1 cursor-pointer" />
                     {f.hasScheduledTask && f.task?.status !== 'completed' && (
                       <button
                         type="button"
