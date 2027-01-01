@@ -69,6 +69,10 @@ const trainingSchema = new mongoose.Schema(
       default: 'internal',
       trim: true
     },
+    otherTrainingType: {
+      type: String,
+      trim: true
+    },
     trainerName: {
       type: String,
       trim: true

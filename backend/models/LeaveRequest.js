@@ -46,6 +46,10 @@ const leaveRequestSchema = new mongoose.Schema(
       enum: ['annual', 'sick', 'casual', 'maternity', 'paternity', 'unpaid', 'other'],
       required: true
     },
+    otherLeaveType: {
+      type: String,
+      trim: true
+    },
     startDate: {
       type: Date,
       required: true

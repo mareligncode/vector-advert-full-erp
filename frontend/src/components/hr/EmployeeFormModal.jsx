@@ -23,6 +23,7 @@ import {
   Users
 } from 'lucide-react';
 import { employeeService } from '../../services/hrService';
+import SelectWithOther from '../common/SelectWithOther';
 import { useAuth } from '../../context/AuthContext';
 import {
   canViewFinancials,
@@ -36,7 +37,8 @@ import {
   EDUCATION_LEVELS,
   WORK_LOCATIONS,
   BRANCHES,
-  GUARANTOR_RELATIONSHIPS
+  GUARANTOR_RELATIONSHIPS,
+  EMERGENCY_RELATIONSHIPS
 } from '../../utils/rbac';
 
 export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess }) {
@@ -68,6 +70,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     maritalStatus: 'single',
     homeAddress: '',
     religion: '',
+    religionOther: '',
     bloodGroup: '',
     // Contact
     primaryPhone: '',
@@ -96,18 +99,21 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     // Warranty / Guarantor
     guarantorName: '',
     guarantorPhone: '',
-    guarantorRelationship: 'Parent',
+    guarantorRelationship: 'Father',
+    guarantorRelationshipOther: '',
     guarantorFan: '',
     guarantorFin: '',
     // Current Education Level
     educationLevel: '',
+    educationLevelOther: '',
     fieldOfStudy: '',
     institution: '',
     graduationYear: '',
     // Emergency Contact
     emergencyName: '',
     emergencyPhone: '',
-    emergencyRelation: 'Spouse',
+    emergencyRelation: 'Mother',
+    emergencyRelationOther: '',
     // User Account Provisioning
     createUserAccount: false,
     userRole: 'employee',
@@ -143,7 +149,22 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
 
   // Populate form if in edit mode
   useEffect(() => {
+    const religionPresets = RELIGIONS.map((r) => r.value);
+    const educationPresets = EDUCATION_LEVELS.map((ed) => ed.value);
+    const relationshipPresets = GUARANTOR_RELATIONSHIPS.map((rel) => rel.value);
+
+    const resolveSelectAndOther = (rawVal, presets, fallback = '') => {
+      if (!rawVal) return { selected: fallback, other: '' };
+      if (presets.includes(rawVal)) return { selected: rawVal, other: '' };
+      return { selected: 'Other', other: rawVal };
+    };
+
     if (employee) {
+      const relInfo = resolveSelectAndOther(employee.religion, religionPresets, '');
+      const eduInfo = resolveSelectAndOther(employee.education?.level, educationPresets, '');
+      const gRelInfo = resolveSelectAndOther(employee.guarantors?.[0]?.relationship, relationshipPresets, 'Father');
+      const eRelInfo = resolveSelectAndOther(employee.emergencyContacts?.[0]?.relationship, relationshipPresets, 'Mother');
+
       setFormData({
         firstName: employee.name?.first || '',
         middleName: employee.name?.middle || '',
@@ -153,7 +174,8 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         nationality: employee.nationality || 'Ethiopian',
         maritalStatus: employee.maritalStatus || 'single',
         homeAddress: employee.homeAddress || '',
-        religion: employee.religion || '',
+        religion: relInfo.selected,
+        religionOther: relInfo.other,
         bloodGroup: employee.bloodGroup || '',
         primaryPhone: employee.primaryPhone || '',
         alternativePhone: employee.alternativePhone || '',
@@ -178,18 +200,21 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         // Warranty / Guarantor
         guarantorName: employee.guarantors?.[0]?.name || '',
         guarantorPhone: employee.guarantors?.[0]?.phone || '',
-        guarantorRelationship: employee.guarantors?.[0]?.relationship || 'Parent',
+        guarantorRelationship: gRelInfo.selected,
+        guarantorRelationshipOther: gRelInfo.other,
         guarantorFan: employee.guarantors?.[0]?.nationalId?.fanNumber || '',
         guarantorFin: employee.guarantors?.[0]?.nationalId?.finNumber || '',
         // Education
-        educationLevel: employee.education?.level || '',
+        educationLevel: eduInfo.selected,
+        educationLevelOther: eduInfo.other,
         fieldOfStudy: employee.education?.fieldOfStudy || '',
         institution: employee.education?.institution || '',
         graduationYear: employee.education?.graduationYear || '',
         // Emergency
         emergencyName: employee.emergencyContacts?.[0]?.name || '',
         emergencyPhone: employee.emergencyContacts?.[0]?.phone || '',
-        emergencyRelation: employee.emergencyContacts?.[0]?.relationship || 'Spouse',
+        emergencyRelation: eRelInfo.selected,
+        emergencyRelationOther: eRelInfo.other,
         createUserAccount: false,
         userRole: employee.user?.roles?.[0] || 'employee',
         userAccountStatus: employee.user?.accountStatus || 'active',
@@ -207,6 +232,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         maritalStatus: 'single',
         homeAddress: '',
         religion: '',
+        religionOther: '',
         bloodGroup: '',
         primaryPhone: '',
         alternativePhone: '',
@@ -230,16 +256,19 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         finNumber: '',
         guarantorName: '',
         guarantorPhone: '',
-        guarantorRelationship: 'Parent',
+        guarantorRelationship: 'Father',
+        guarantorRelationshipOther: '',
         guarantorFan: '',
         guarantorFin: '',
         educationLevel: '',
+        educationLevelOther: '',
         fieldOfStudy: '',
         institution: '',
         graduationYear: '',
         emergencyName: '',
         emergencyPhone: '',
-        emergencyRelation: 'Spouse',
+        emergencyRelation: 'Mother',
+        emergencyRelationOther: '',
         createUserAccount: false,
         userRole: 'employee',
         userAccountStatus: 'active',
@@ -285,6 +314,54 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       return;
     }
 
+    if (formData.religion === 'Other' && !formData.religionOther.trim()) {
+      setError(isAmharic ? 'እባክዎ ሌላ ሃይማኖት ይግለጹ' : 'Please specify the religion');
+      setActiveTab('personal');
+      return;
+    }
+
+    if (formData.educationLevel === 'Other' && !formData.educationLevelOther.trim()) {
+      setError(isAmharic ? 'እባክዎ ሌላ የትምህርት ደረጃ ይግለጹ' : 'Please specify the education level');
+      setActiveTab('warranty');
+      return;
+    }
+
+    const hasGuarantorCheck = !!(
+      formData.guarantorName.trim() ||
+      formData.guarantorPhone.trim() ||
+      formData.guarantorFan.trim() ||
+      formData.guarantorFin.trim()
+    );
+    if (hasGuarantorCheck && formData.guarantorRelationship === 'Other' && !formData.guarantorRelationshipOther.trim()) {
+      setError(isAmharic ? 'እባክዎ የዋሱን ዝምድና ይግለጹ' : 'Please specify the guarantor relationship');
+      setActiveTab('warranty');
+      return;
+    }
+
+    if (
+      formData.emergencyName.trim() &&
+      formData.emergencyPhone.trim() &&
+      formData.emergencyRelation === 'Other' &&
+      !formData.emergencyRelationOther.trim()
+    ) {
+      setError(isAmharic ? 'እባክዎ የአደጋ ጊዜ ተጠሪውን ዝምድና ይግለጹ' : 'Please specify the emergency contact relationship');
+      setActiveTab('emergency');
+      return;
+    }
+
+    const resolvedReligion =
+      formData.religion === 'Other' ? formData.religionOther.trim() : formData.religion;
+    const resolvedEducationLevel =
+      formData.educationLevel === 'Other' ? formData.educationLevelOther.trim() : formData.educationLevel;
+    const resolvedGuarantorRelationship =
+      formData.guarantorRelationship === 'Other'
+        ? formData.guarantorRelationshipOther.trim()
+        : formData.guarantorRelationship;
+    const resolvedEmergencyRelation =
+      formData.emergencyRelation === 'Other'
+        ? formData.emergencyRelationOther.trim()
+        : formData.emergencyRelation;
+
     try {
       setLoading(true);
 
@@ -295,10 +372,10 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           last: formData.lastName.trim()
         },
         gender: formData.gender, // strictly 'male' or 'female'
-        religion: formData.religion || undefined,
+        religion: resolvedReligion || undefined,
         bloodGroup: formData.bloodGroup || undefined,
         education: {
-          level: formData.educationLevel || undefined,
+          level: resolvedEducationLevel || undefined,
           fieldOfStudy: formData.fieldOfStudy.trim() || undefined,
           institution: formData.institution.trim() || undefined,
           graduationYear: formData.graduationYear.trim() || undefined
@@ -351,7 +428,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           {
             name: formData.guarantorName.trim() || 'Guarantor',
             phone: formData.guarantorPhone.trim() || '',
-            relationship: formData.guarantorRelationship || 'Parent',
+            relationship: resolvedGuarantorRelationship || 'Father',
             nationalId: {
               ...(existingGuarantor.nationalId || {}),
               fanNumber: formData.guarantorFan.trim() || undefined,
@@ -392,7 +469,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
           {
             name: formData.emergencyName.trim(),
             phone: formData.emergencyPhone.trim(),
-            relationship: formData.emergencyRelation
+            relationship: resolvedEmergencyRelation
           }
         ];
       }
@@ -748,14 +825,19 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                       <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                         {t('employee.religion', 'Religion')}
                       </label>
-                      <select name="religion" value={formData.religion} onChange={handleChange} className="brand-input">
-                        <option value="">{t('employee.selectReligion', '-- Select Religion --')}</option>
-                        {RELIGIONS.map((rel) => (
-                          <option key={rel.value} value={rel.value}>
-                            {isAmharic ? rel.amLabel : rel.label}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectWithOther
+                        name="religion"
+                        value={formData.religion}
+                        otherValue={formData.religionOther}
+                        otherOptionValue="Other"
+                        onChangeValue={(val) => setFormData((prev) => ({ ...prev, religion: val }))}
+                        onChangeOther={(val) => setFormData((prev) => ({ ...prev, religionOther: val }))}
+                        options={RELIGIONS.map((rel) => ({ value: rel.value, label: isAmharic ? rel.amLabel : rel.label }))}
+                        placeholderOption={t('employee.selectReligion', '-- Select Religion --')}
+                        otherPlaceholder={isAmharic ? 'እባክዎ ሃይማኖት ይግለጹ *' : 'Please specify religion *'}
+                        backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                        otherRequired
+                      />
                     </div>
 
                     <div>
@@ -1149,18 +1231,23 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {t('employee.guarantorRelationship', 'Guarantor Relationship')}
                         </label>
-                        <select
+                        <SelectWithOther
                           name="guarantorRelationship"
                           value={formData.guarantorRelationship}
-                          onChange={handleChange}
-                          className="brand-input"
-                        >
-                          {GUARANTOR_RELATIONSHIPS.map((rel) => (
-                            <option key={rel.value} value={rel.value}>
-                              {isAmharic ? rel.amLabel : rel.label}
-                            </option>
-                          ))}
-                        </select>
+                          otherValue={formData.guarantorRelationshipOther}
+                          otherOptionValue="Other"
+                          onChangeValue={(val) => setFormData((prev) => ({ ...prev, guarantorRelationship: val }))}
+                          onChangeOther={(val) => setFormData((prev) => ({ ...prev, guarantorRelationshipOther: val }))}
+                          options={GUARANTOR_RELATIONSHIPS.map((rel) => ({ value: rel.value, label: isAmharic ? rel.amLabel : rel.label }))}
+                          otherPlaceholder={isAmharic ? 'እባክዎ ዝምድናውን ይግለጹ *' : 'Please specify relationship *'}
+                          backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                          otherRequired={Boolean(
+                            formData.guarantorName.trim() ||
+                            formData.guarantorPhone.trim() ||
+                            formData.guarantorFan.trim() ||
+                            formData.guarantorFin.trim()
+                          )}
+                        />
                       </div>
                     </div>
 
@@ -1209,19 +1296,19 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {t('employee.educationLevel', 'Education Level')}
                         </label>
-                        <select
+                        <SelectWithOther
                           name="educationLevel"
                           value={formData.educationLevel}
-                          onChange={handleChange}
-                          className="brand-input"
-                        >
-                          <option value="">{t('employee.selectEducationLevel')}</option>
-                          {EDUCATION_LEVELS.map((ed) => (
-                            <option key={ed.value} value={ed.value}>
-                              {isAmharic ? ed.amLabel : ed.label}
-                            </option>
-                          ))}
-                        </select>
+                          otherValue={formData.educationLevelOther}
+                          otherOptionValue="Other"
+                          onChangeValue={(val) => setFormData((prev) => ({ ...prev, educationLevel: val }))}
+                          onChangeOther={(val) => setFormData((prev) => ({ ...prev, educationLevelOther: val }))}
+                          options={EDUCATION_LEVELS.map((ed) => ({ value: ed.value, label: isAmharic ? ed.amLabel : ed.label }))}
+                          placeholderOption={t('employee.selectEducationLevel')}
+                          otherPlaceholder={isAmharic ? 'እባክዎ የትምህርት ደረጃ ይግለጹ *' : 'Please specify education level *'}
+                          backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                          otherRequired
+                        />
                       </div>
 
                       <div>
@@ -1311,13 +1398,18 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {t('employee.emergencyRelation', 'Relationship')}
                         </label>
-                        <select name="emergencyRelation" value={formData.emergencyRelation} onChange={handleChange} className="brand-input">
-                          <option value="Spouse">{t('employee.emergencyRelations.Spouse')}</option>
-                          <option value="Parent">{t('employee.emergencyRelations.Parent')}</option>
-                          <option value="Sibling">{t('employee.emergencyRelations.Sibling')}</option>
-                          <option value="Child">{t('employee.emergencyRelations.Child')}</option>
-                          <option value="Friend">{t('employee.emergencyRelations.Friend')}</option>
-                        </select>
+                        <SelectWithOther
+                          name="emergencyRelation"
+                          value={formData.emergencyRelation}
+                          otherValue={formData.emergencyRelationOther}
+                          otherOptionValue="Other"
+                          onChangeValue={(val) => setFormData((prev) => ({ ...prev, emergencyRelation: val }))}
+                          onChangeOther={(val) => setFormData((prev) => ({ ...prev, emergencyRelationOther: val }))}
+                          options={EMERGENCY_RELATIONSHIPS.map((rel) => ({ value: rel.value, label: isAmharic ? rel.amLabel : rel.label }))}
+                          otherPlaceholder={isAmharic ? 'እባክዎ ዝምድናውን ይግለጹ *' : 'Please specify relationship *'}
+                          backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                          otherRequired={Boolean(formData.emergencyName.trim() && formData.emergencyPhone.trim())}
+                        />
                       </div>
                     </div>
                   </div>

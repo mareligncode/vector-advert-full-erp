@@ -16,6 +16,7 @@ import {
   Building
 } from 'lucide-react';
 import { recruitmentService } from '../../../services/hrService';
+import SelectWithOther from '../../common/SelectWithOther';
 
 export default function CreateCandidateModal({ isOpen, onClose, vacancies = [], onSuccess }) {
   const { t, i18n } = useTranslation();
@@ -31,6 +32,7 @@ export default function CreateCandidateModal({ isOpen, onClose, vacancies = [], 
   const [yearsOfExperience, setYearsOfExperience] = useState(1);
   const [highestEducationLevel, setHighestEducationLevel] = useState("Bachelor's Degree");
   const [source, setSource] = useState('walk_in');
+  const [sourceOther, setSourceOther] = useState('');
   const [portfolioLink, setPortfolioLink] = useState('');
   const [linkedInLink, setLinkedInLink] = useState('');
   const [resumeUrl, setResumeUrl] = useState('');
@@ -55,6 +57,10 @@ export default function CreateCandidateModal({ isOpen, onClose, vacancies = [], 
       setError(isAmharic ? 'የስልክ ቁጥር ማስገባት ግዴታ ነው' : 'Phone number is required');
       return;
     }
+    if (source === 'other' && !sourceOther.trim()) {
+      setError(isAmharic ? 'እባክዎ የማመልከቻ ምንጩን ይግለጹ' : 'Please specify the application source');
+      return;
+    }
 
     try {
       setSubmitting(true);
@@ -74,7 +80,7 @@ export default function CreateCandidateModal({ isOpen, onClose, vacancies = [], 
         },
         yearsOfExperience: Number(yearsOfExperience) || 0,
         highestEducationLevel,
-        source,
+        source: source === 'other' ? sourceOther.trim() : source,
         portfolioLink: portfolioLink.trim() || undefined,
         linkedInLink: linkedInLink.trim() || undefined,
         resume: resumeUrl.trim() || undefined,
@@ -289,19 +295,26 @@ export default function CreateCandidateModal({ isOpen, onClose, vacancies = [], 
               <label className="block font-bold mb-1 text-slate-700 dark:text-slate-300">
                 {isAmharic ? 'የማመልከቻ ምንጭ' : 'Application Source'}
               </label>
-              <select
+              <SelectWithOther
                 value={source}
-                onChange={(e) => setSource(e.target.value)}
+                otherValue={sourceOther}
+                otherOptionValue="other"
+                onChangeValue={setSource}
+                onChangeOther={setSourceOther}
+                options={[
+                  { value: 'walk_in', label: 'Walk-In (በአካል የቀረበ)' },
+                  { value: 'telegram', label: 'Telegram (ቴሌግራም)' },
+                  { value: 'direct_email', label: 'Direct Email (ቀጥታ ኢሜይል)' },
+                  { value: 'referral', label: 'Internal Referral (ጥቆማ)' },
+                  { value: 'linkedin', label: 'LinkedIn' },
+                  { value: 'careers_portal', label: 'Careers Portal' },
+                  { value: 'other', label: 'Other (ሌላ)' }
+                ]}
+                otherPlaceholder={isAmharic ? 'እባክዎ የማመልከቻ ምንጭ ይግለጹ *' : 'Please specify source *'}
+                backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                otherRequired
                 className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] font-bold outline-hidden"
-              >
-                <option value="walk_in">Walk-In (በአካል የቀረበ)</option>
-                <option value="telegram">Telegram (ቴሌግራም)</option>
-                <option value="direct_email">Direct Email (ቀጥታ ኢሜይል)</option>
-                <option value="referral">Internal Referral (ጥቆማ)</option>
-                <option value="linkedin">LinkedIn</option>
-                <option value="careers_portal">Careers Portal</option>
-                <option value="other">Other (ሌላ)</option>
-              </select>
+              />
             </div>
           </div>
 

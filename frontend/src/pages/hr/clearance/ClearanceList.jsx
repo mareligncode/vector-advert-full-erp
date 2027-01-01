@@ -41,7 +41,10 @@ export default function ClearanceList() {
     ...MANAGEMENT_ROLES,
     ROLES.FINANCE,
     ROLES.STOREKEEPER,
-    ROLES.PURCHASING
+    ROLES.PURCHASING,
+    ROLES.IT_MANAGER,
+    ROLES.IT_STAFF,
+    ROLES.SECURITY_OFFICER
   ]);
   const isHRAdmin = hasAnyRole(user, HR_ADMIN_ROLES);
 
@@ -55,11 +58,21 @@ export default function ClearanceList() {
     if (hasAnyRole(user, [ROLES.SUPER_ADMIN, ROLES.CEO])) return true;
 
     const normalized = String(deptKey || '').toLowerCase().replace('-', '_');
+    const managerId = clearance.employee?.manager?._id || clearance.employee?.manager;
+    if (
+      normalized === 'department_head' &&
+      managerId &&
+      user.employeeId &&
+      String(user.employeeId) === String(managerId)
+    ) {
+      return true;
+    }
+
     const deptRoleMap = {
-      department_head: [ROLES.DEPARTMENT_HEAD, ROLES.MANAGER, ROLES.COO, ROLES.CAO, ROLES.HR_MANAGER],
-      store: [ROLES.STOREKEEPER, ROLES.PURCHASING, ROLES.HR_MANAGER],
-      it: [ROLES.COO, ROLES.CAO, ROLES.HR_MANAGER],
-      finance: [ROLES.FINANCE, ROLES.HR_MANAGER],
+      department_head: [ROLES.DEPARTMENT_HEAD, ROLES.MANAGER],
+      store: [ROLES.STOREKEEPER, ROLES.PURCHASING],
+      it: [ROLES.IT_MANAGER, ROLES.IT_STAFF, ROLES.SECURITY_OFFICER],
+      finance: [ROLES.FINANCE],
       hr: [ROLES.HR_MANAGER, ROLES.HR_OFFICER]
     };
 
@@ -512,7 +525,7 @@ export default function ClearanceList() {
                         <StatusBadge status={dept.status} />
                       </div>
 
-                      {dept.status !== 'approved' && canDeptSignOff && (
+                      {dept.status !== 'approved' && canDeptSignOff ? (
                         <div className="flex gap-1.5">
                           <button
                             type="button"
@@ -533,7 +546,11 @@ export default function ClearanceList() {
                             {isAmharic ? 'ውድቅ' : 'Reject'}
                           </button>
                         </div>
-                      )}
+                      ) : !canDeptSignOff ? (
+                        <span className="px-2.5 py-1 rounded-xl bg-slate-200/70 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-bold">
+                          {isAmharic ? 'ለንባብ ብቻ' : 'Read-Only'}
+                        </span>
+                      ) : null}
                     </div>
 
                     <div className="space-y-2">

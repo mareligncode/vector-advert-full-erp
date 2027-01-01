@@ -21,6 +21,7 @@ import { trainingService, employeeService } from '../../../services/hrService';
 import StatusBadge from '../../../components/hr/StatusBadge';
 import EvidenceDrawer from '../../../components/hr/EvidenceDrawer';
 import SearchInput from '../../../components/common/SearchInput';
+import SelectWithOther from '../../../components/common/SelectWithOther';
 import TablePagination from '../../../components/common/TablePagination';
 import useSearchPagination from '../../../hooks/useSearchPagination';
 import { useAuth } from '../../../context/AuthContext';
@@ -46,6 +47,7 @@ export default function TrainingList() {
   // Create form — ALL Schema Fields
   const [title, setTitle] = useState('');
   const [trainingType, setTrainingType] = useState('internal');
+  const [otherTrainingType, setOtherTrainingType] = useState('');
   const [trainerName, setTrainerName] = useState('');
   const [provider, setProvider] = useState('');
   const [selectedDepartments, setSelectedDepartments] = useState([]);
@@ -116,12 +118,18 @@ export default function TrainingList() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (trainingType === 'other' && !otherTrainingType.trim()) {
+      setError(isAmharic ? 'እባክዎ ሌላ የስልጠና ዓይነት ይግለጹ' : 'Please specify the training type');
+      return;
+    }
+
     try {
       setSubmitting(true);
       setError('');
       const res = await trainingService.createTraining({
         title: title.trim(),
         trainingType,
+        ...(trainingType === 'other' ? { otherTrainingType: otherTrainingType.trim() } : {}),
         trainerName: trainerName.trim(),
         provider: provider.trim(),
         department: selectedDepartments,
@@ -138,6 +146,7 @@ export default function TrainingList() {
       if (res.success) {
         setIsCreateOpen(false);
         setTitle('');
+        setOtherTrainingType('');
         setDescription('');
         setNote('');
         setSelectedDepartments([]);
@@ -403,19 +412,26 @@ export default function TrainingList() {
                 </div>
                 <div>
                   <label className="block font-bold mb-1">{isAmharic ? 'የስልጠና ዓይነት' : 'Training Type'}</label>
-                  <select
+                  <SelectWithOther
                     value={trainingType}
-                    onChange={(e) => setTrainingType(e.target.value)}
+                    otherValue={otherTrainingType}
+                    otherOptionValue="other"
+                    onChangeValue={setTrainingType}
+                    onChangeOther={setOtherTrainingType}
+                    options={[
+                      { value: 'internal', label: 'Internal' },
+                      { value: 'external', label: 'External' },
+                      { value: 'online', label: 'Online' },
+                      { value: 'workshop', label: 'Workshop' },
+                      { value: 'on_the_job', label: 'On The Job' },
+                      { value: 'certification', label: 'Certification' },
+                      { value: 'other', label: 'Other' }
+                    ]}
+                    otherPlaceholder={isAmharic ? 'እባክዎ የስልጠና ዓይነት ይግለጹ *' : 'Please specify training type *'}
+                    backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                    otherRequired
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238]"
-                  >
-                    <option value="internal">Internal</option>
-                    <option value="external">External</option>
-                    <option value="online">Online</option>
-                    <option value="workshop">Workshop</option>
-                    <option value="on_the_job">On The Job</option>
-                    <option value="certification">Certification</option>
-                    <option value="other">Other</option>
-                  </select>
+                  />
                 </div>
                 <div>
                   <label className="block font-bold mb-1">{isAmharic ? 'ሁኔታ' : 'Status'}</label>

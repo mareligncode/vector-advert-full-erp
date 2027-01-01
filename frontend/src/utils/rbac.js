@@ -22,6 +22,7 @@ export const ROLES = {
   IT_MANAGER: 'itmanager', // IT Department & Service Desk Manager
   IT_STAFF: 'itstaff', // IT Support & Infrastructure Technician
   SECURITY_OFFICER: 'securityofficer', // IT Security & Access Control Officer
+  DRIVER: 'driver', // Fleet & Logistics Driver
   EMPLOYEE: 'employee', // Operational & Technical Staff
   INTERN: 'intern', // Interns & Trainees
 
@@ -48,6 +49,7 @@ export const ACTIVE_ROLES = [
   ROLES.IT_MANAGER,
   ROLES.IT_STAFF,
   ROLES.SECURITY_OFFICER,
+  ROLES.DRIVER,
   ROLES.EMPLOYEE,
   ROLES.INTERN
 ];
@@ -175,6 +177,18 @@ export const MARKETING_EXECUTIVE_APPROVERS = [
   'superadmin'
 ];
 
+// Fleet & Driver Management: CAO (and CEO/superadmin) holds ALL management & approval authority
+export const FLEET_ADMIN_ROLES = [
+  ROLES.CEO,
+  ROLES.CAO,
+  'superadmin'
+];
+
+export const FLEET_DRIVER_ROLES = [
+  ROLES.DRIVER,
+  ...FLEET_ADMIN_ROLES
+];
+
 export const IT_TEAM_ROLES = [
   ROLES.CEO,
   ROLES.CAO,
@@ -264,14 +278,7 @@ export const MODULE_ALLOWED_ROLES = {
     'manager',
     'departmenthead'
   ],
-  logistics: [
-    ROLES.CEO,
-    ROLES.CAO,
-    ROLES.EMPLOYEE,
-    'superadmin',
-    'manager',
-    'departmenthead'
-  ],
+  logistics: ALL_ROLES, // All employees can request vehicles; Drivers get driver access; CAO/CEO manage everything
   it: ALL_ROLES, // All staff submit & track own IT requests; queue, assets & security restricted via IT_*_ROLES
   reports: [
     ROLES.CEO,
@@ -296,8 +303,8 @@ export const hasAnyRole = (user, allowedRoles) => {
     Array.isArray(user.roles)
       ? user.roles
       : user.role
-      ? [user.role]
-      : []
+        ? [user.role]
+        : []
   ).map((r) => String(r).toLowerCase().trim());
 
   const normalizedAllowed = (Array.isArray(allowedRoles) ? allowedRoles : [allowedRoles])
@@ -341,6 +348,9 @@ export const canAccessPayroll = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, R
 export const canAccessPlans = (user) => hasAnyRole(user, MANAGEMENT_ROLES);
 export const canAccessInternships = (user) => hasAnyRole(user, [...HR_ADMIN_ROLES, ROLES.DEPARTMENT_HEAD, ROLES.MANAGER]);
 export const canAccessRegistration = (user) => hasAnyRole(user, CAN_REGISTER_ROLES);
+export const canManageFleet = (user) => hasAnyRole(user, FLEET_ADMIN_ROLES);
+export const isFleetDriver = (user) => hasAnyRole(user, [ROLES.DRIVER]);
+export const canAccessDriverOps = (user) => hasAnyRole(user, FLEET_DRIVER_ROLES);
 export const canManageITQueue = (user) => hasAnyRole(user, IT_TEAM_ROLES);
 export const canApproveITRequests = (user) => hasAnyRole(user, IT_APPROVER_ROLES);
 export const canViewConfidentialIT = (user) => hasAnyRole(user, IT_SECURITY_ROLES);
@@ -422,15 +432,29 @@ export const BRANCHES = [
   { value: 'megenagna', label: 'Megenagna', amLabel: 'መገናኛ (Megenagna)' }
 ];
 
-export const GUARANTOR_RELATIONSHIPS = [
-  { value: 'Parent', label: 'Parent (Father/Mother)', amLabel: 'ወላጅ (አባት/እናት)' },
-  { value: 'Spouse', label: 'Spouse (Husband/Wife)', amLabel: 'የትዳር አጋር' },
-  { value: 'Sibling', label: 'Sibling (Brother/Sister)', amLabel: 'ወንድም / እህት' },
-  { value: 'Relative', label: 'Relative / Family Member', amLabel: 'የቅርብ ዘመድ' },
+export const RELATIONSHIP_OPTIONS = [
+  { value: 'Father', label: 'Father', amLabel: 'አባት' },
+  { value: 'Mother', label: 'Mother', amLabel: 'እናት' },
+  { value: 'Brother', label: 'Brother', amLabel: 'ወንድም' },
+  { value: 'Sister', label: 'Sister', amLabel: 'እህት' },
+  { value: 'Husband', label: 'Husband', amLabel: 'ባል' },
+  { value: 'Wife', label: 'Wife', amLabel: 'ሚስት' },
+  { value: 'Son', label: 'Son', amLabel: 'ወንድ ልጅ' },
+  { value: 'Daughter', label: 'Daughter', amLabel: 'ሴት ልጅ' },
+  { value: 'Uncle', label: 'Uncle', amLabel: 'አጎት' },
+  { value: 'Aunt', label: 'Aunt', amLabel: 'አክስት' },
+  { value: 'Grandfather', label: 'Grandfather', amLabel: 'አያት (ወንድ)' },
+  { value: 'Grandmother', label: 'Grandmother', amLabel: 'አያት (ሴት)' },
+  { value: 'Cousin', label: 'Cousin', amLabel: 'የአጎት/የአክስት ልጅ' },
+  { value: 'Nephew', label: 'Nephew', amLabel: 'የወንድም/የእህት ወንድ ልጅ' },
+  { value: 'Niece', label: 'Niece', amLabel: 'የወንድም/የእህት ሴት ልጅ' },
   { value: 'Colleague', label: 'Colleague / Business Associate', amLabel: 'የስራ ባልደረባ' },
-  { value: 'Friend', label: 'Friend / Guarantor', amLabel: 'ጓደኛ / ዋስ' },
+  { value: 'Friend', label: 'Friend', amLabel: 'ጓደኛ' },
   { value: 'Other', label: 'Other', amLabel: 'ሌላ' }
 ];
+
+export const GUARANTOR_RELATIONSHIPS = RELATIONSHIP_OPTIONS;
+export const EMERGENCY_RELATIONSHIPS = RELATIONSHIP_OPTIONS;
 
 /**
  * Universal helper to safely format employee name from string or object { first, middle, last }
