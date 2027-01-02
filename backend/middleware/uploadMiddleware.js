@@ -26,6 +26,7 @@ export const ALLOWED_UPLOAD_CATEGORIES = new Set([
   'interviews',
   'it',
   'leave',
+  'meetings',
   'national-ids',
   'recruitment',
   'resumes',

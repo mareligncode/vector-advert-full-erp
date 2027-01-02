@@ -15,6 +15,7 @@ import {
   Award,
   BookOpen,
   FileSpreadsheet,
+  ClipboardList,
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
@@ -34,6 +35,7 @@ export const HR_NAV_ITEMS = [
   { key: 'clearance', to: '/hr/clearance', label: 'Clearance', icon: LogOut },
   { key: 'training', to: '/hr/training', label: 'Training', icon: Award },
   { key: 'upgrades', to: '/hr/upgrades', label: 'Upgrades', icon: BookOpen },
+  { key: 'meetings', to: '/hr/meetings', label: 'Meetings', icon: ClipboardList },
   { key: 'plans', to: '/hr/plans', label: 'Plans', icon: FileSpreadsheet, allowedRoles: MANAGEMENT_ROLES }
 ];
 

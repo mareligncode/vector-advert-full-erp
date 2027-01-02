@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
+import Employee from '../models/Employee.js';
 import { generateToken } from '../middleware/authMiddleware.js';
 import { ALL_ROLES, ROLES, ACCOUNT_STATUS, getAllowedRegistrationRoles } from '../constants/roles.js';
 import { sendPasswordResetEmail } from '../utils/emailService.js';
@@ -702,23 +703,165 @@ export const updateUserRoles = async (req, res) => {
       });
     }
 
-    const user = await User.findByIdAndUpdate(
-      req.params.id,
-      { roles },
-      { new: true, runValidators: true }
-    );
+    const callerRoles = req.user?.roles || [];
+    const callerIsCeo = callerRoles.includes(ROLES.CEO) || callerRoles.includes(ROLES.SUPER_ADMIN);
 
-    if (!user) {
+    const targetUser = await User.findById(req.params.id);
+    if (!targetUser) {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
+
+    const targetIsCeo = (targetUser.roles || []).includes(ROLES.CEO);
+    if ((targetIsCeo || roles.includes(ROLES.CEO)) && !callerIsCeo) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO role and account are independent and cannot be modified by HR or non-CEO roles.'
+      });
+    }
+
+    targetUser.roles = roles;
+    await targetUser.save();
 
     return res.status(200).json({
       success: true,
       message: 'User roles updated successfully',
-      data: user
+      data: targetUser
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+/**
+ * @desc    Check whether a CEO account already exists in the system
+ * @route   GET /api/auth/ceo-setup/status
+ * @access  Public
+ */
+export const getCeoSetupStatus = async (req, res) => {
+  try {
+    const ceoExists = await User.exists({ roles: ROLES.CEO });
+    return res.status(200).json({
+      success: true,
+      data: {
+        exists: Boolean(ceoExists)
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
+  }
+};
+
+/**
+ * @desc    One-time initial CEO registration (only allowed if no CEO exists yet)
+ * @route   POST /api/auth/ceo-setup
+ * @access  Public (locked once a CEO exists)
+ */
+export const setupCeo = async (req, res) => {
+  try {
+    const ceoExists = await User.exists({ roles: ROLES.CEO });
+    if (ceoExists) {
+      return res.status(409).json({
+        success: false,
+        exists: true,
+        message: 'A CEO account already exists. CEO registration is locked.'
+      });
+    }
+
+    const { email, password, confirmPassword, firstName, lastName, primaryPhone } = req.body || {};
+
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        message: 'Email and password are required to register the CEO account.'
+      });
+    }
+
+    const trimmedEmail = String(email).trim().toLowerCase();
+    if (!/^\S+@\S+\.\S+$/.test(trimmedEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.'
+      });
+    }
+
+    if (String(password).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters long.'
+      });
+    }
+
+    if (confirmPassword !== undefined && password !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password and confirm password do not match.'
+      });
+    }
+
+    const existingUser = await User.findOne({ email: trimmedEmail });
+    if (existingUser) {
+      return res.status(400).json({
+        success: false,
+        message: 'A user account with this email already exists.'
+      });
+    }
+
+    const ceoUser = await User.create({
+      email: trimmedEmail,
+      password,
+      roles: [ROLES.CEO],
+      accountStatus: ACCOUNT_STATUS.ACTIVE,
+      mustChangePassword: false,
+      isTemporaryPassword: false,
+      createdBy: null
+    });
+
+    // Create linked executive employee profile so CEO works smoothly across dashboard/HR self-service
+    let employee = await Employee.findOne({ email: trimmedEmail });
+    if (!employee) {
+      const count = await Employee.countDocuments();
+      let empNum = `EMP-${String(count + 1).padStart(4, '0')}`;
+      while (await Employee.exists({ employeeNumber: empNum })) {
+        empNum = `EMP-${String(Math.floor(1000 + Math.random() * 9000))}`;
+      }
+      employee = await Employee.create({
+        employeeNumber: empNum,
+        user: ceoUser._id,
+        name: {
+          first: (firstName && String(firstName).trim()) || 'CEO',
+          last: (lastName && String(lastName).trim()) || 'Executive'
+        },
+        email: trimmedEmail,
+        primaryPhone: (primaryPhone && String(primaryPhone).trim()) || '+251900000000',
+        jobTitle: 'Chief Executive Officer',
+        department: 'Executive Management',
+        employmentType: 'full-time',
+        employmentStatus: 'active'
+      });
+    } else if (!employee.user) {
+      employee.user = ceoUser._id;
+      await employee.save();
+    }
+
+    return res.status(201).json({
+      success: true,
+      message: 'CEO account created successfully. You can now sign in with your credentials.',
+      data: {
+        _id: ceoUser._id,
+        email: ceoUser.email,
+        roles: ceoUser.roles,
+        accountStatus: ceoUser.accountStatus,
+        employeeNumber: employee.employeeNumber
+      }
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: error.message
+    });
   }
 };
 

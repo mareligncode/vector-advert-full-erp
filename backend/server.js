@@ -59,6 +59,7 @@ import creativeRoutes from './routes/creativeRoutes.js';
 import communicationRoutes from './routes/communicationRoutes.js';
 import fleetRoutes from './routes/fleetRoutes.js';
 import itRoutes from './routes/itRoutes.js';
+import meetingRoutes from './routes/meetingRoutes.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swagger.js';
 import swaggerUiOptions from './docs/swaggerUiOptions.js';
@@ -149,6 +150,7 @@ app.use('/api/creative', creativeRoutes);
 app.use('/api/communication', communicationRoutes);
 app.use('/api/fleet', fleetRoutes);
 app.use('/api/it', itRoutes);
+app.use('/api/meetings', meetingRoutes);
 
 // OpenAPI JSON spec and interactive Swagger UI
 app.get('/api-docs.json', (req, res) => {

@@ -73,6 +73,18 @@ export const authService = {
   loginWithTelegramWebApp: async (initData) => {
     const res = await api.post('/auth/telegram/webapp-auth', { initData });
     return res.data;
+  },
+
+  // Check if a CEO account already exists in the system
+  getCeoSetupStatus: async () => {
+    const res = await api.get('/auth/ceo-setup/status');
+    return res.data;
+  },
+
+  // One-time initial CEO registration (only allowed when no CEO exists)
+  setupCeo: async (payload) => {
+    const res = await api.post('/auth/ceo-setup', payload);
+    return res.data;
   }
 };
 

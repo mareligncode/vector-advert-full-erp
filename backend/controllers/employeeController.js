@@ -43,9 +43,26 @@ const isHrOrAdmin = (user) => {
 };
 
 /**
+ * Helper: Check if caller is CEO / Super Admin
+ */
+const callerIsCeo = (user) => {
+  if (!user || !Array.isArray(user.roles)) return false;
+  return user.roles.includes(ROLES.CEO) || user.roles.includes(ROLES.SUPER_ADMIN);
+};
+
+/**
+ * Helper: Check if an employee record belongs to a CEO account
+ */
+const isEmployeeCeo = async (employee) => {
+  if (!employee?.user) return false;
+  const linkedUser = await User.findById(employee.user).select('roles');
+  return Boolean(linkedUser && Array.isArray(linkedUser.roles) && linkedUser.roles.includes(ROLES.CEO));
+};
+
+/**
  * Helper: Provision a new User login account for an employee
  */
-const provisionEmployeeUser = async (createUserInput, fallbackEmail, creatorId) => {
+const provisionEmployeeUser = async (createUserInput, fallbackEmail, creatorId, callerUser = null) => {
   const createUserPayload = typeof createUserInput === 'object' ? createUserInput : {};
   const { roles } = createUserPayload;
   const userEmail = createUserPayload.email || fallbackEmail;
@@ -78,6 +95,12 @@ const provisionEmployeeUser = async (createUserInput, fallbackEmail, creatorId) 
       return {
         errorStatus: 400,
         errorMessage: `Invalid role(s): ${invalidRoles.join(', ')}`
+      };
+    }
+    if (roles.includes(ROLES.CEO) && !callerIsCeo(callerUser)) {
+      return {
+        errorStatus: 403,
+        errorMessage: 'CEO role cannot be assigned through HR employee provisioning.'
       };
     }
     userRoles = roles;
@@ -158,7 +181,8 @@ export const createEmployee = async (req, res) => {
       const result = await provisionEmployeeUser(
         req.body.createUser,
         employeeData.email,
-        req.user?._id
+        req.user?._id,
+        req.user
       );
       if (result.errorStatus) {
         return res.status(result.errorStatus).json({
@@ -434,6 +458,13 @@ export const updateEmployee = async (req, res) => {
       });
     }
 
+    if ((await isEmployeeCeo(employee)) && !callerIsCeo(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO profile is independent and cannot be modified by HR.'
+      });
+    }
+
     // Prevent changing employeeNumber to an already occupied number
     if (req.body.employeeNumber && req.body.employeeNumber !== employee.employeeNumber) {
       const existing = await Employee.findOne({ employeeNumber: req.body.employeeNumber });
@@ -470,7 +501,8 @@ export const updateEmployee = async (req, res) => {
       const result = await provisionEmployeeUser(
         req.body.createUser,
         updatePayload.email || employee.email,
-        req.user?._id
+        req.user?._id,
+        req.user
       );
       if (result.errorStatus) {
         return res.status(result.errorStatus).json({
@@ -485,12 +517,24 @@ export const updateEmployee = async (req, res) => {
       const { roles, accountStatus, password } = req.body.updateUser;
       const linkedUser = await User.findById(employee.user).select('+password');
       if (linkedUser) {
+        if ((linkedUser.roles || []).includes(ROLES.CEO) && !callerIsCeo(req.user)) {
+          return res.status(403).json({
+            success: false,
+            message: 'CEO account is independent and cannot be modified by HR.'
+          });
+        }
         if (Array.isArray(roles) && roles.length > 0) {
           const invalidRoles = roles.filter((r) => !ALL_ROLES.includes(r));
           if (invalidRoles.length > 0) {
             return res.status(400).json({
               success: false,
               message: `Invalid role(s): ${invalidRoles.join(', ')}`
+            });
+          }
+          if (roles.includes(ROLES.CEO) && !callerIsCeo(req.user)) {
+            return res.status(403).json({
+              success: false,
+              message: 'CEO role cannot be assigned through HR control.'
             });
           }
           linkedUser.roles = roles;
@@ -640,6 +684,13 @@ export const updateEmploymentStatus = async (req, res) => {
       });
     }
 
+    if ((await isEmployeeCeo(employee)) && !callerIsCeo(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO status is independent and cannot be changed by HR.'
+      });
+    }
+
     employee.employmentStatus = status;
     if (contractEndDate) employee.contractEndDate = contractEndDate;
     if (probationEndDate) employee.probationEndDate = probationEndDate;
@@ -675,6 +726,13 @@ export const deleteEmployee = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'Employee not found'
+      });
+    }
+
+    if ((await isEmployeeCeo(employee)) && !callerIsCeo(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO profile is independent and cannot be deleted by HR.'
       });
     }
 
@@ -725,6 +783,13 @@ export const linkUserAccount = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: 'User account not found'
+      });
+    }
+
+    if ((targetUser.roles || []).includes(ROLES.CEO) && !callerIsCeo(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO account is independent and cannot be linked via HR.'
       });
     }
 
@@ -810,6 +875,12 @@ export const createAndLinkUserAccount = async (req, res) => {
           message: `Invalid role(s): ${invalidRoles.join(', ')}`
         });
       }
+      if (roles.includes(ROLES.CEO) && !callerIsCeo(req.user)) {
+        return res.status(403).json({
+          success: false,
+          message: 'CEO role cannot be assigned through HR control.'
+        });
+      }
       userRoles = roles;
     }
 
@@ -865,6 +936,13 @@ export const unlinkUserAccount = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'This employee does not have any linked user account'
+      });
+    }
+
+    if ((await isEmployeeCeo(employee)) && !callerIsCeo(req.user)) {
+      return res.status(403).json({
+        success: false,
+        message: 'CEO account is independent and cannot be unlinked by HR.'
       });
     }
 

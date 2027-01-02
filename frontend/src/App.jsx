@@ -25,6 +25,7 @@ import {
 
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
+import CeoSetup from './pages/auth/CeoSetup';
 import ForgotPassword from './pages/auth/ForgotPassword';
 import ResetPassword from './pages/auth/ResetPassword';
 import ChangePassword from './pages/auth/ChangePassword';
@@ -48,6 +49,7 @@ import ClearanceList from './pages/hr/clearance/ClearanceList';
 import TrainingList from './pages/hr/training/TrainingList';
 import ProfessionalUpgradeList from './pages/hr/professional-upgrades/ProfessionalUpgradeList';
 import PlanList from './pages/hr/plans/PlanList';
+import MeetingList from './pages/hr/meetings/MeetingList';
 
 // Public Career & Talent Application Page
 import PublicCareersPage from './pages/public/PublicCareersPage';
@@ -310,6 +312,14 @@ export default function App() {
                       }
                     />
                     <Route
+                      path="/ceo-setup"
+                      element={
+                        <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
+                          <CeoSetup />
+                        </div>
+                      }
+                    />
+                    <Route
                       path="/forgot-password"
                       element={
                         <div className="flex-1 w-full h-full min-h-0 overflow-y-auto">
@@ -414,6 +424,7 @@ export default function App() {
                       <Route path="clearance" element={<ClearanceList />} />
                       <Route path="training" element={<TrainingList />} />
                       <Route path="upgrades" element={<ProfessionalUpgradeList />} />
+                      <Route path="meetings" element={<MeetingList />} />
                       <Route
                         path="plans"
                         element={

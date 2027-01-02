@@ -11,7 +11,9 @@ import {
   getTelegramLinkCode,
   unlinkTelegram,
   sendTestTelegramNotification,
-  loginWithTelegramWebApp
+  loginWithTelegramWebApp,
+  getCeoSetupStatus,
+  setupCeo
 } from '../controllers/authController.js';
 import { protect, optionalProtect, authorizeRoles } from '../middleware/authMiddleware.js';
 import { ROLES } from '../constants/roles.js';
@@ -25,6 +27,10 @@ router.post('/login', login);
 router.post('/forgot-password', forgotPassword);
 router.post('/reset-password', resetPassword);
 router.post('/telegram/webapp-auth', loginWithTelegramWebApp);
+
+// One-time CEO registration portal (public, locked once a CEO exists)
+router.get('/ceo-setup/status', getCeoSetupStatus);
+router.post('/ceo-setup', setupCeo);
 
 // Protected routes
 router.get('/me', protect, getMe);
