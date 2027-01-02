@@ -154,18 +154,20 @@ export default function PublicCareersPage() {
             </div>
 
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <select
-                value={selectedDepartment}
-                onChange={(e) => setSelectedDepartment(e.target.value)}
-                className="flex-1 sm:flex-none text-xs font-bold py-2.5 px-3 rounded-xl border border-slate-700/60 bg-slate-800/60 text-slate-200 focus:outline-none focus:border-[#00ced1] cursor-pointer"
-              >
-                <option value="all">{isAmharic ? 'ሁሉም ክፍሎች (All)' : 'All Departments'}</option>
-                {departments.filter((d) => d !== 'all').map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
+              {departments.length > 1 && (
+                <select
+                  value={selectedDepartment}
+                  onChange={(e) => setSelectedDepartment(e.target.value)}
+                  className="flex-1 sm:flex-none text-xs font-bold py-2.5 px-3 rounded-xl border border-slate-700/60 bg-slate-800/60 text-slate-200 focus:outline-none focus:border-[#00ced1] cursor-pointer"
+                >
+                  <option value="all">{isAmharic ? 'ሁሉም ክፍሎች (All)' : 'All Departments'}</option>
+                  {departments.filter((d) => d !== 'all').map((dept) => (
+                    <option key={dept} value={dept}>
+                      {dept}
+                    </option>
+                  ))}
+                </select>
+              )}
 
               <select
                 value={selectedType}
@@ -227,9 +229,11 @@ export default function PublicCareersPage() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
-                        <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#00ced1]/15 text-[#00ced1] uppercase tracking-wider mb-2">
-                          {j.department}
-                        </span>
+                        {j.department && (
+                          <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black bg-[#00ced1]/15 text-[#00ced1] uppercase tracking-wider mb-2">
+                            {j.department}
+                          </span>
+                        )}
                         <h3 className="text-base font-black text-white group-hover:text-[#00ced1] transition-colors">
                           {j.jobTitle}
                         </h3>
@@ -270,9 +274,13 @@ export default function PublicCareersPage() {
                 {/* Header */}
                 <div className="border-b border-slate-800 pb-6 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span className="px-3 py-1 rounded-full text-xs font-black bg-[#00ced1]/20 text-[#00ced1] uppercase tracking-wider">
-                      {selectedJob.department}
-                    </span>
+                    {selectedJob.department ? (
+                      <span className="px-3 py-1 rounded-full text-xs font-black bg-[#00ced1]/20 text-[#00ced1] uppercase tracking-wider">
+                        {selectedJob.department}
+                      </span>
+                    ) : (
+                      <span />
+                    )}
                     <button
                       type="button"
                       onClick={() => {
