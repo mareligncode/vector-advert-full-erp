@@ -123,18 +123,31 @@ leaveBalanceSchema.methods.recalculateMonthlyAccrual = function (
     // Future year
     elapsedMonths = 0;
   } else if (targetYear === asOfYear) {
-    // Current year: months elapsed so far in the year (1 to 12)
-    const currentMonth = asOfDate.getMonth() + 1; // 1-12
-    elapsedMonths = currentMonth;
-
-    // If employee was hired this year or calculating from hire date
     if (hireDate) {
       const hDate = new Date(hireDate);
-      if (hDate.getFullYear() === targetYear) {
-        const hireMonth = hDate.getMonth() + 1;
-        // Month 1 is the employee's registration/hire month
-        elapsedMonths = Math.max(1, currentMonth - hireMonth + 1);
+      if (hDate > asOfDate) {
+        // Employee has not started yet
+        elapsedMonths = 0;
+      } else {
+        // Calculate true elapsed months since hire date / last anniversary
+        let totalMonths =
+          (asOfDate.getFullYear() - hDate.getFullYear()) * 12 +
+          (asOfDate.getMonth() - hDate.getMonth());
+        if (asOfDate.getDate() < hDate.getDate()) {
+          totalMonths -= 1;
+        }
+        if (totalMonths <= 0) {
+          // Month 1 is the employee's registration/hire month
+          elapsedMonths = 1;
+        } else {
+          // Current service-year cycle: 1..12 (exact anniversary keeps 12/12)
+          const cycleMonth = totalMonths % 12;
+          elapsedMonths = cycleMonth === 0 ? 12 : cycleMonth;
+        }
       }
+    } else {
+      // Fallback when no hireDate is provided: calendar month (1 to 12)
+      elapsedMonths = asOfDate.getMonth() + 1;
     }
   } else {
     // Past year: all 12 months accrued
