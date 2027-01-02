@@ -95,6 +95,7 @@ const employeeSchema = new mongoose.Schema(
         name: { type: String, required: true },
         phone: { type: String, trim: true },
         relationship: { type: String, trim: true },
+        occupation: { type: String, trim: true },
         nationalId: {
           fanNumber: { type: String },
           finNumber: { type: String },

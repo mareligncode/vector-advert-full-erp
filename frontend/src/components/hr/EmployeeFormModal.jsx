@@ -78,7 +78,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     email: '',
     // Job & Org
     employeeNumber: '',
-    department: 'Human Resources',
+    department: 'Admin',
     jobTitle: '',
     manager: '',
     employmentStatus: 'probation',
@@ -101,6 +101,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
     guarantorPhone: '',
     guarantorRelationship: 'Father',
     guarantorRelationshipOther: '',
+    guarantorOccupation: '',
     guarantorFan: '',
     guarantorFin: '',
     // Current Education Level
@@ -181,7 +182,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         alternativePhone: employee.alternativePhone || '',
         email: employee.email || '',
         employeeNumber: employee.employeeNumber || '',
-        department: employee.department || 'Human Resources',
+        department: employee.department || 'Admin',
         jobTitle: employee.jobTitle || '',
         manager: typeof employee.manager === 'object' && employee.manager?._id ? employee.manager._id : employee.manager || '',
         employmentStatus: employee.employmentStatus || 'probation',
@@ -202,6 +203,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         guarantorPhone: employee.guarantors?.[0]?.phone || '',
         guarantorRelationship: gRelInfo.selected,
         guarantorRelationshipOther: gRelInfo.other,
+        guarantorOccupation: employee.guarantors?.[0]?.occupation || '',
         guarantorFan: employee.guarantors?.[0]?.nationalId?.fanNumber || '',
         guarantorFin: employee.guarantors?.[0]?.nationalId?.finNumber || '',
         // Education
@@ -238,7 +240,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         alternativePhone: '',
         email: '',
         employeeNumber: '',
-        department: 'Human Resources',
+        department: 'Admin',
         jobTitle: '',
         manager: '',
         employmentStatus: 'probation',
@@ -258,6 +260,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
         guarantorPhone: '',
         guarantorRelationship: 'Father',
         guarantorRelationshipOther: '',
+        guarantorOccupation: '',
         guarantorFan: '',
         guarantorFin: '',
         educationLevel: '',
@@ -418,6 +421,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
       const hasGuarantorData = !!(
         formData.guarantorName.trim() ||
         formData.guarantorPhone.trim() ||
+        formData.guarantorOccupation.trim() ||
         formData.guarantorFan.trim() ||
         formData.guarantorFin.trim()
       );
@@ -429,6 +433,7 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
             name: formData.guarantorName.trim() || 'Guarantor',
             phone: formData.guarantorPhone.trim() || '',
             relationship: resolvedGuarantorRelationship || 'Father',
+            occupation: formData.guarantorOccupation.trim() || undefined,
             nationalId: {
               ...(existingGuarantor.nationalId || {}),
               fanNumber: formData.guarantorFan.trim() || undefined,
@@ -1251,7 +1256,20 @@ export default function EmployeeFormModal({ isOpen, onClose, employee, onSuccess
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                          {t('employee.guarantorOccupation', 'Guarantor Work / Job')}
+                        </label>
+                        <input
+                          type="text"
+                          name="guarantorOccupation"
+                          value={formData.guarantorOccupation}
+                          onChange={handleChange}
+                          placeholder={isAmharic ? 'ምሳሌ፡ መምህር፣ ነጋዴ፣ መሐንዲስ' : 'e.g. Teacher, Merchant, Engineer'}
+                          className="brand-input"
+                        />
+                      </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {t('employee.guarantorFan', 'Guarantor Fayda FAN (16 Digits)')}

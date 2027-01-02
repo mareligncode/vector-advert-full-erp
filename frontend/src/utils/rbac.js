@@ -366,17 +366,8 @@ export const canAccessModule = (user, moduleKey) => {
 };
 
 export const DEPARTMENTS = [
-  'Global (Entire ERP)',
-  'Executive Leadership',
-  'Human Resources',
-  'Finance & Accounting',
-  'Purchasing & Logistics',
-  'Creative & Design',
-  'Printing & Production',
-  'Operations & Quality',
-  'Sales & Marketing',
-  'Front Desk & Customer Support',
-  'IT & Systems Control'
+  'Admin',
+  'Production'
 ];
 
 export const EMPLOYMENT_STATUSES = [

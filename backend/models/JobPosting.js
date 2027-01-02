@@ -9,7 +9,7 @@ const jobPostingSchema = new mongoose.Schema(
     },
     department: {
       type: String,
-      required: [true, 'Department is required'],
+      required: false,
       trim: true
     },
     location: {

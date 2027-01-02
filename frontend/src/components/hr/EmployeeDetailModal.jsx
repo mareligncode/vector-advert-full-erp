@@ -655,10 +655,14 @@ export default function EmployeeDetailModal({
                             {g.relationship || t('employee.guarantorDefault')}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                           <div>
                             <span className="text-[10px] text-slate-400 block">{t('employee.primaryPhone', 'Phone')}</span>
                             <span className="font-mono text-slate-700 dark:text-slate-300">{g.phone || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{t('employee.guarantorOccupation', 'Work / Job')}</span>
+                            <span className="text-slate-700 dark:text-slate-300 truncate block">{g.occupation || '—'}</span>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{t('employee.faydaFanShort')}</span>
