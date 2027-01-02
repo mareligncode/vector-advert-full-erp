@@ -354,7 +354,10 @@ export default function FieldVisitRegistryTab({
             page={page}
             rowsPerPage={rowsPerPage}
             onPageChange={setPage}
-            onRowsPerPageChange={setRowsPerPage}
+            onRowsPerPageChange={(nextSize) => {
+              setRowsPerPage(nextSize);
+              setPage(1);
+            }}
           />
         </div>
       </div>
