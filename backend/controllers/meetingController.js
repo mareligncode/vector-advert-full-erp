@@ -301,20 +301,6 @@ export const getMeetingById = async (req, res) => {
       .sort({ createdAt: -1 })
       .populate('submittedBy', 'email roles');
 
-    notifyMeetingEveryone({
-      subject: `Meeting Updated: ${meeting.title}`,
-      message:
-        `HR updated the meeting schedule.\n` +
-        `Status: ${meeting.status}\n` +
-        `Date: ${formatReadableDateTime(meeting.meetingDate)}\n` +
-        `Submission Deadline (All Roles): ${formatReadableDateTime(effectiveDeadline)}` +
-        (meeting.location ? `\nLocation: ${meeting.location}` : ''),
-      priority: meeting.status === 'cancelled' ? 'urgent' : 'normal',
-      channels: ['in_app', 'telegram', 'email'],
-      linkedEntity: { entityType: 'Meeting', entityId: meeting._id },
-      actorId: req.user._id
-    });
-
     return res.status(200).json({
       success: true,
       data: enrichMeeting(meeting, submissions)
