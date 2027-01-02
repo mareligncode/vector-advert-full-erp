@@ -945,15 +945,25 @@ export default function JobPostingsList() {
                     {/* Bottom Action */}
                     <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
                       {iv.onlineMeetingLink ? (
-                        <a
-                          href={iv.onlineMeetingLink}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 font-bold text-sky-500 hover:underline"
-                        >
-                          <Video className="w-3.5 h-3.5" />
-                          <span>Join Online Call</span>
-                        </a>
+                        <div className="flex items-center gap-2">
+                          <a
+                            href={iv.onlineMeetingLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 font-bold text-sky-500 hover:underline"
+                          >
+                            <Video className="w-3.5 h-3.5" />
+                            <span>Join Online Call</span>
+                          </a>
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard.writeText(iv.onlineMeetingLink)}
+                            title="Copy meeting link"
+                            className="p-1 rounded-lg text-slate-400 hover:text-[#00ced1] hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       ) : (
                         <span className="text-slate-400">In-Person Session</span>
                       )}

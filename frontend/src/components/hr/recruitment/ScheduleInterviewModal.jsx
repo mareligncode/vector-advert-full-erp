@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   X,
@@ -17,7 +17,13 @@ import {
 } from 'lucide-react';
 import { recruitmentService, employeeService } from '../../../services/hrService';
 
-const buildJitsiMeetingLink = (application) => {
+const JITSI_HOSTS = {
+  ffmuc: 'https://meet.ffmuc.net',
+  jitsi: 'https://meet.jit.si'
+};
+
+const buildJitsiMeetingLink = (application, hostKey = 'ffmuc') => {
+  const baseUrl = JITSI_HOSTS[hostKey] || JITSI_HOSTS.ffmuc;
   const rawName = [
     application?.applicantName?.first,
     application?.applicantName?.last
@@ -33,7 +39,7 @@ const buildJitsiMeetingLink = (application) => {
   const room = ['VectorAdvert', 'Interview', rawName, shortId, suffix]
     .filter(Boolean)
     .join('-');
-  return `https://meet.jit.si/${room}`;
+  return `${baseUrl}/${room}`;
 };
 
 export default function ScheduleInterviewModal({ isOpen, onClose, application, onSuccess }) {
@@ -41,6 +47,7 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
   const isAmharic = i18n.language === 'am';
 
   const [interviewFormat, setInterviewFormat] = useState('in-person');
+  const [meetingProvider, setMeetingProvider] = useState('ffmuc');
   const [scheduledDate, setScheduledDate] = useState('');
   const [interviewLocation, setInterviewLocation] = useState('Vector Advert HQ, Main Meeting Room');
   const [onlineMeetingLink, setOnlineMeetingLink] = useState('');
@@ -50,6 +57,7 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const meetingInputRef = useRef(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -59,8 +67,9 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
       tmrw.setHours(10, 0, 0, 0);
       setScheduledDate(tmrw.toISOString().slice(0, 16));
 
-      // Default online meeting link to a clean, unique Jitsi Meet room
-      setOnlineMeetingLink(buildJitsiMeetingLink(application));
+      // Default online meeting link to a clean, unique Jitsi room (meet.ffmuc.net avoids meet.jit.si 502 / login gate)
+      setMeetingProvider('ffmuc');
+      setOnlineMeetingLink(buildJitsiMeetingLink(application, 'ffmuc'));
       setCopiedLink(false);
 
       // Fetch employees for interviewer selection
@@ -228,17 +237,71 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
           )}
 
           {interviewFormat === 'online' && (
-            <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                <Video className="w-3.5 h-3.5 text-slate-400" />
-                <span>{isAmharic ? 'የቪዲዮ ጥሪ ሊንክ (Jitsi / Google Meet / Zoom)' : 'Online Meeting Link'}</span>
-              </label>
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
+                  <Video className="w-3.5 h-3.5 text-slate-400" />
+                  <span>{isAmharic ? 'የቪዲዮ ጥሪ ሊንክ' : 'Online Meeting Link'}</span>
+                </label>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMeetingProvider('ffmuc');
+                      setOnlineMeetingLink(buildJitsiMeetingLink(application, 'ffmuc'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                      meetingProvider === 'ffmuc'
+                        ? 'bg-[#00ced1]/15 border-[#00ced1] text-[#00ced1]'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-[#00ced1]'
+                    }`}
+                  >
+                    Jitsi (FFMUC)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMeetingProvider('jitsi');
+                      setOnlineMeetingLink(buildJitsiMeetingLink(application, 'jitsi'));
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors cursor-pointer ${
+                      meetingProvider === 'jitsi'
+                        ? 'bg-[#00ced1]/15 border-[#00ced1] text-[#00ced1]'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-[#00ced1]'
+                    }`}
+                  >
+                    meet.jit.si
+                  </button>
+                  <a
+                    href="https://meet.google.com/new"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      setMeetingProvider('google');
+                      setOnlineMeetingLink('');
+                      setTimeout(() => meetingInputRef.current?.focus(), 100);
+                    }}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border transition-colors ${
+                      meetingProvider === 'google'
+                        ? 'bg-[#00ced1]/15 border-[#00ced1] text-[#00ced1]'
+                        : 'border-slate-200 dark:border-slate-700 text-slate-500 hover:border-[#00ced1] hover:text-[#00ced1]'
+                    }`}
+                  >
+                    + Google Meet
+                  </a>
+                </div>
+              </div>
               <div className="flex items-center gap-2">
                 <input
+                  ref={meetingInputRef}
                   type="url"
                   value={onlineMeetingLink}
                   onChange={(e) => setOnlineMeetingLink(e.target.value)}
-                  placeholder="https://meet.jit.si/VectorAdvert-Interview-..."
+                  placeholder={
+                    meetingProvider === 'google'
+                      ? 'Paste https://meet.google.com/xxx-xxxx-xxx here'
+                      : 'https://meet.ffmuc.net/VectorAdvert-Interview-...'
+                  }
                   className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1] font-mono text-xs"
                 />
                 <button
@@ -256,17 +319,25 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOnlineMeetingLink(buildJitsiMeetingLink(application))}
+                  onClick={() =>
+                    setOnlineMeetingLink(
+                      buildJitsiMeetingLink(application, meetingProvider === 'jitsi' ? 'jitsi' : 'ffmuc')
+                    )
+                  }
                   title={isAmharic ? 'አዲስ ሊንክ ፍጠር' : 'Generate new link'}
                   className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
                 >
                   <RefreshCw className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-[10px] text-slate-400 mt-1">
-                {isAmharic
-                  ? 'Jitsi ሊንክ በራስ-ሰር ተፈጥሯል (ወይም Google Meet / Zoom ሊንክ መለጠፍ ይችላሉ)።'
-                  : 'Auto-generated unique Jitsi room (you can also paste a Google Meet or Zoom link).'}
+              <p className="text-[10px] text-slate-400">
+                {meetingProvider === 'google'
+                  ? isAmharic
+                    ? 'አዲሱን የ Google Meet ሊንክ ከተከፈተው ታብ ቀድተው እዚህ ይለጥፉ። በማንኛውም ጊዜ ቀድተው መጠቀም ይችላሉ።'
+                    : 'Copy the real link from the opened Google Meet tab and paste it here (Google blocks fake/random URLs). Once saved, you can copy and reuse it anytime.'
+                  : isAmharic
+                    ? 'ነባሪው Jitsi (meet.ffmuc.net) መግቢያ አይጠይቅም። Google Meet ወይም Zoom ሊንክም መለጠፍ እና በኋላ መቅዳት ይችላሉ።'
+                    : 'Default uses meet.ffmuc.net (free Jitsi, no host login required). You can edit it or paste a Google Meet / Zoom link and copy it anytime later.'}
               </p>
             </div>
           )}

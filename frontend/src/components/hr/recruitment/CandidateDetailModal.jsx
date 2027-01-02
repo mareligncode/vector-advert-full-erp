@@ -17,6 +17,7 @@ import {
   Clock,
   UserCheck,
   Video,
+  Copy,
   MapPin,
   Building,
   AlertCircle,
@@ -696,15 +697,25 @@ export default function CandidateDetailModal({
 
                           <div className="flex items-center gap-2">
                             {iv.onlineMeetingLink && (
-                              <a
-                                href={iv.onlineMeetingLink}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="px-3 py-1 rounded-lg bg-sky-500/10 text-sky-500 font-bold hover:bg-sky-500/20 transition-colors flex items-center gap-1"
-                              >
-                                <Video className="w-3 h-3" />
-                                <span>Join Call</span>
-                              </a>
+                              <>
+                                <a
+                                  href={iv.onlineMeetingLink}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-3 py-1 rounded-lg bg-sky-500/10 text-sky-500 font-bold hover:bg-sky-500/20 transition-colors flex items-center gap-1"
+                                >
+                                  <Video className="w-3 h-3" />
+                                  <span>Join Call</span>
+                                </a>
+                                <button
+                                  type="button"
+                                  onClick={() => navigator.clipboard.writeText(iv.onlineMeetingLink)}
+                                  title="Copy meeting link"
+                                  className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
+                                >
+                                  <Copy className="w-3 h-3" />
+                                </button>
+                              </>
                             )}
                             {iv.interviewScore !== undefined && (
                               <span className="font-black px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-500">
