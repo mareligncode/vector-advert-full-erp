@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { FileText, Plus, ArrowRightCircle, Eye, X, Search } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import { invoiceService } from '../../services/billingCreditService';
@@ -292,6 +293,7 @@ export default function ProformaList() {
                     })()}
                   </td>
                   <td className="py-3.5 px-4 text-right space-x-1.5">
+                    <EvidenceButton entityType="Invoice" entityId={p._id} entityTitle={`Proforma — ${p.invoiceNumber || p._id}`} />
                     <button
                       type="button"
                       onClick={() => setViewItem(p)}

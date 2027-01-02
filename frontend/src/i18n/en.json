@@ -84,7 +84,7 @@
       },
       "it": {
         "name": "IT",
-        "func": "Systems, users & access control"
+        "func": "IT requests, assets & security"
       },
       "reports": {
         "name": "Reports",
@@ -1981,6 +1981,17 @@
         "title": "Fleet Audit Logs",
         "subtitle": "Immutable audit trail of all fleet management actions (CAO only)."
       }
+    }
+  },
+  "it": {
+    "nav": {
+      "overview": "Overview",
+      "myRequests": "My Requests",
+      "queue": "Service Queue",
+      "approvals": "Approvals",
+      "assets": "IT Assets",
+      "maintenance": "Maintenance",
+      "audit": "Audit Logs"
     }
   }
 }

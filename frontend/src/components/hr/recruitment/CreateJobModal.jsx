@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import {
   X,
   Briefcase,
-  Building,
   MapPin,
   Calendar,
   Users,
@@ -15,14 +14,12 @@ import {
   Clock
 } from 'lucide-react';
 import { recruitmentService } from '../../../services/hrService';
-import { DEPARTMENTS } from '../../../utils/rbac';
 
 export default function CreateJobModal({ isOpen, onClose, onSuccess }) {
   const { t, i18n } = useTranslation();
   const isAmharic = i18n.language === 'am';
 
   const [jobTitle, setJobTitle] = useState('');
-  const [department, setDepartment] = useState(DEPARTMENTS[0] || 'Creative & Design');
   const [location, setLocation] = useState('Addis Ababa, Ethiopia (HQ)');
   const [employmentType, setEmploymentType] = useState('full-time');
   const [experienceLevel, setExperienceLevel] = useState('mid');
@@ -70,7 +67,6 @@ export default function CreateJobModal({ isOpen, onClose, onSuccess }) {
 
       const payload = {
         jobTitle: jobTitle.trim(),
-        department,
         location: location.trim(),
         employmentType,
         experienceLevel,
@@ -137,39 +133,20 @@ export default function CreateJobModal({ isOpen, onClose, onSuccess }) {
             </div>
           )}
 
-          {/* Job Title */}
-          <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              {isAmharic ? 'የስራ መደብ ርዕስ *' : 'Job Title *'}
-            </label>
-            <input
-              type="text"
-              required
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
-              placeholder={isAmharic ? 'ምሳሌ፡ Senior Graphic Designer' : 'e.g. Senior Graphic Designer'}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1]"
-            />
-          </div>
-
-          {/* Row: Department & Location */}
+          {/* Row: Job Title & Location */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-slate-400" />
-                <span>{isAmharic ? 'ዲፓርትመንት *' : 'Department *'}</span>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">
+                {isAmharic ? 'የስራ መደብ ርዕስ *' : 'Job Title *'}
               </label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
+              <input
+                type="text"
+                required
+                value={jobTitle}
+                onChange={(e) => setJobTitle(e.target.value)}
+                placeholder={isAmharic ? 'ምሳሌ፡ Senior Graphic Designer' : 'e.g. Senior Graphic Designer'}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1]"
-              >
-                {DEPARTMENTS.map((dept) => (
-                  <option key={dept} value={dept}>
-                    {dept}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div>

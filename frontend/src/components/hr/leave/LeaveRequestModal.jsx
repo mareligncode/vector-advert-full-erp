@@ -14,11 +14,13 @@ import {
   Info
 } from 'lucide-react';
 import { leaveService } from '../../../services/hrService';
+import SelectWithOther from '../../common/SelectWithOther';
 
 export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess }) {
   const { t } = useTranslation();
 
   const [leaveType, setLeaveType] = useState('annual');
+  const [otherLeaveType, setOtherLeaveType] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [startPeriod, setStartPeriod] = useState('full_day');
@@ -122,6 +124,11 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
       return;
     }
 
+    if (leaveType === 'other' && !otherLeaveType.trim()) {
+      setError('Please specify the leave type when selecting Other.');
+      return;
+    }
+
     if (new Date(startDate) > new Date(endDate)) {
       setError('Start date must be before or equal to end date.');
       return;
@@ -156,6 +163,7 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
 
       const payload = {
         leaveType,
+        ...(leaveType === 'other' ? { otherLeaveType: otherLeaveType.trim() } : {}),
         startDate,
         endDate,
         startDayPeriod: startPeriod,
@@ -170,6 +178,7 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
       if (res.success) {
         setSelectedFiles([]);
         setAttachment('');
+        setOtherLeaveType('');
         onSuccess?.();
         onClose();
       }
@@ -233,19 +242,26 @@ export default function LeaveRequestModal({ isOpen, onClose, balance, onSuccess 
                 {t('hrPages.leave.daysLeft')}: {availableBalance === 999 ? 'Unlimited' : availableBalance}
               </span>
             </div>
-            <select
+            <SelectWithOther
               value={leaveType}
-              onChange={(e) => setLeaveType(e.target.value)}
+              otherValue={otherLeaveType}
+              otherOptionValue="other"
+              onChangeValue={setLeaveType}
+              onChangeOther={setOtherLeaveType}
+              options={[
+                { value: 'annual', label: t('hrPages.leave.types.annual') },
+                { value: 'sick', label: t('hrPages.leave.types.sick') },
+                { value: 'casual', label: t('hrPages.leave.types.casual') },
+                { value: 'maternity', label: t('hrPages.leave.types.maternity') },
+                { value: 'paternity', label: t('hrPages.leave.types.paternity') },
+                { value: 'unpaid', label: t('hrPages.leave.types.unpaid') },
+                { value: 'other', label: t('hrPages.leave.types.other') }
+              ]}
+              otherPlaceholder="Please specify leave type *"
+              backToListTitle="Back to list"
+              otherRequired
               className="w-full px-3.5 py-2.5 rounded-2xl bg-slate-50 dark:bg-[#152238] border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:border-[#00ced1]"
-            >
-              <option value="annual">{t('hrPages.leave.types.annual')}</option>
-              <option value="sick">{t('hrPages.leave.types.sick')}</option>
-              <option value="casual">{t('hrPages.leave.types.casual')}</option>
-              <option value="maternity">{t('hrPages.leave.types.maternity')}</option>
-              <option value="paternity">{t('hrPages.leave.types.paternity')}</option>
-              <option value="unpaid">{t('hrPages.leave.types.unpaid')}</option>
-              <option value="other">{t('hrPages.leave.types.other')}</option>
-            </select>
+            />
           </div>
 
           {/* Date Pickers */}

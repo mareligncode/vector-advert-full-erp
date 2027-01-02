@@ -30,6 +30,7 @@ import {
 } from 'lucide-react';
 import StatusBadge from './StatusBadge';
 import { employeeService } from '../../services/hrService';
+import SelectWithOther from '../common/SelectWithOther';
 import { useAuth } from '../../context/AuthContext';
 import {
   canEditEmployee,
@@ -97,6 +98,7 @@ export default function EmployeeDetailModal({
   const [docFile, setDocFile] = useState(null);
   const [docTitle, setDocTitle] = useState('');
   const [docType, setDocType] = useState('Contract');
+  const [docTypeOther, setDocTypeOther] = useState('');
 
   // Status Change state
   const [newStatus, setNewStatus] = useState(employee.employmentStatus || 'active');
@@ -217,13 +219,21 @@ export default function EmployeeDetailModal({
       return;
     }
 
+    if (docType === 'Other' && !docTypeOther.trim()) {
+      setActionMessage({ type: 'error', text: t('employee.specifyOtherDocType', 'Please specify the document category') });
+      return;
+    }
+
+    const resolvedDocType = docType === 'Other' ? docTypeOther.trim() : docType;
+
     try {
       setLoading(true);
-      const res = await employeeService.addDocument(employee._id, docFile, docTitle.trim(), docType);
+      const res = await employeeService.addDocument(employee._id, docFile, docTitle.trim(), resolvedDocType);
       if (res.success) {
         setActionMessage({ type: 'success', text: t('employee.docUploaded') });
         setDocFile(null);
         setDocTitle('');
+        setDocTypeOther('');
         await syncUpdatedEmployee(res.data);
       }
     } catch (err) {
@@ -645,10 +655,14 @@ export default function EmployeeDetailModal({
                             {g.relationship || t('employee.guarantorDefault')}
                           </span>
                         </div>
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                           <div>
                             <span className="text-[10px] text-slate-400 block">{t('employee.primaryPhone', 'Phone')}</span>
                             <span className="font-mono text-slate-700 dark:text-slate-300">{g.phone || '—'}</span>
+                          </div>
+                          <div>
+                            <span className="text-[10px] text-slate-400 block">{t('employee.guarantorOccupation', 'Work / Job')}</span>
+                            <span className="text-slate-700 dark:text-slate-300 truncate block">{g.occupation || '—'}</span>
                           </div>
                           <div>
                             <span className="text-[10px] text-slate-400 block">{t('employee.faydaFanShort')}</span>
@@ -1033,14 +1047,24 @@ export default function EmployeeDetailModal({
                     </div>
                     <div>
                       <label className="text-[10px] font-bold text-slate-400 block mb-1">{t('employee.docCategory')}</label>
-                      <select value={docType} onChange={(e) => setDocType(e.target.value)} className="brand-input">
-                        <option value="Contract">{t('employee.docCategories.Contract')}</option>
-                        <option value="Certificate">{t('employee.docCategories.Certificate')}</option>
-                        <option value="Guarantor">{t('employee.docCategories.Guarantor')}</option>
-                        <option value="CV">{t('employee.docCategories.CV')}</option>
-                        <option value="ID">{t('employee.docCategories.ID')}</option>
-                        <option value="Other">{t('employee.docCategories.Other')}</option>
-                      </select>
+                      <SelectWithOther
+                        value={docType}
+                        otherValue={docTypeOther}
+                        otherOptionValue="Other"
+                        onChangeValue={setDocType}
+                        onChangeOther={setDocTypeOther}
+                        options={[
+                          { value: 'Contract', label: t('employee.docCategories.Contract') },
+                          { value: 'Certificate', label: t('employee.docCategories.Certificate') },
+                          { value: 'Guarantor', label: t('employee.docCategories.Guarantor') },
+                          { value: 'CV', label: t('employee.docCategories.CV') },
+                          { value: 'ID', label: t('employee.docCategories.ID') },
+                          { value: 'Other', label: t('employee.docCategories.Other') }
+                        ]}
+                        otherPlaceholder={t('employee.specifyOtherDocType', 'Please specify category *')}
+                        backToListTitle={isAmharic ? 'ወደ ዝርዝር ተመለስ' : 'Back to list'}
+                        otherRequired
+                      />
                     </div>
                     <div>
                       <label className="text-[10px] font-bold text-slate-400 block mb-1">{t('employee.fileAttachment')}</label>

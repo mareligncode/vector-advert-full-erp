@@ -13,6 +13,7 @@ import communicationService from '../../services/communicationService';
 import { useAuth } from '../../context/AuthContext';
 import { useCommunication } from '../../hooks/useCommunication';
 import NativeDialog from './components/NativeDialog';
+import UserChecklistPicker from './components/UserChecklistPicker';
 
 export default function CommunicationMessagesPage() {
   const { user } = useAuth();
@@ -37,6 +38,7 @@ export default function CommunicationMessagesPage() {
   const [chatType, setChatType] = useState('direct');
   const [chatTitle, setChatTitle] = useState('');
   const [selectedUsers, setSelectedUsers] = useState([]);
+  const [chatPickerError, setChatPickerError] = useState('');
 
   // Reminder from message
   const [reminderMsg, setReminderMsg] = useState(null);
@@ -166,7 +168,15 @@ export default function CommunicationMessagesPage() {
 
   const handleCreateConversation = async (e) => {
     e.preventDefault();
-    if (selectedUsers.length === 0) return;
+    if (selectedUsers.length === 0) {
+      setChatPickerError(
+        chatType === 'direct'
+          ? 'Please select a colleague to start a chat.'
+          : 'Please select at least one participant.'
+      );
+      return;
+    }
+    setChatPickerError('');
     const res = await communicationService.createOrGetConversation({
       type: chatType,
       title: chatType === 'group' ? chatTitle.trim() : '',
@@ -176,6 +186,7 @@ export default function CommunicationMessagesPage() {
       setNewChatOpen(false);
       setChatTitle('');
       setSelectedUsers([]);
+      setChatPickerError('');
       await loadConversations();
       await handleSelectConversation(res.data);
     }
@@ -216,7 +227,10 @@ export default function CommunicationMessagesPage() {
             </h1>
             <button
               type="button"
-              onClick={() => setNewChatOpen(true)}
+              onClick={() => {
+                setChatPickerError('');
+                setNewChatOpen(true);
+              }}
               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#00ced1] text-[#020617] text-xs font-black cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -487,7 +501,10 @@ export default function CommunicationMessagesPage() {
       {/* New Chat Dialog */}
       <NativeDialog
         isOpen={newChatOpen}
-        onClose={() => setNewChatOpen(false)}
+        onClose={() => {
+          setChatPickerError('');
+          setNewChatOpen(false);
+        }}
         title="Start Conversation"
         maxWidthClass="max-w-md"
       >
@@ -498,6 +515,7 @@ export default function CommunicationMessagesPage() {
               onClick={() => {
                 setChatType('direct');
                 setSelectedUsers([]);
+                setChatPickerError('');
               }}
               className={`flex-1 py-2 rounded-xl font-bold cursor-pointer ${
                 chatType === 'direct'
@@ -512,6 +530,7 @@ export default function CommunicationMessagesPage() {
               onClick={() => {
                 setChatType('group');
                 setSelectedUsers([]);
+                setChatPickerError('');
               }}
               className={`flex-1 py-2 rounded-xl font-bold cursor-pointer ${
                 chatType === 'group'
@@ -537,37 +556,19 @@ export default function CommunicationMessagesPage() {
             </div>
           )}
 
-          <div>
-            <label className="block font-bold mb-1">
-              {chatType === 'direct' ? 'Select Colleague *' : 'Select Participants *'}
-            </label>
-            <select
-              multiple={chatType === 'group'}
-              required
-              value={chatType === 'direct' ? selectedUsers[0] || '' : selectedUsers}
-              onChange={(e) => {
-                if (chatType === 'direct') {
-                  setSelectedUsers(e.target.value ? [e.target.value] : []);
-                } else {
-                  setSelectedUsers(
-                    Array.from(e.target.selectedOptions).map((o) => o.value)
-                  );
-                }
-              }}
-              className={`w-full p-2.5 rounded-xl bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 ${
-                chatType === 'group' ? 'h-36' : ''
-              }`}
-            >
-              {chatType === 'direct' && <option value="">Choose a user...</option>}
-              {users
-                .filter((u) => String(u._id) !== String(user?._id))
-                .map((u) => (
-                  <option key={u._id} value={u._id}>
-                    {u.fullName} — {u.email}
-                  </option>
-                ))}
-            </select>
-          </div>
+          <UserChecklistPicker
+            legend={chatType === 'direct' ? 'Select Colleague *' : 'Select Participants *'}
+            users={users}
+            currentUserId={user?._id}
+            selectedIds={selectedUsers}
+            singleSelect={chatType === 'direct'}
+            onChange={(nextIds) => {
+              setSelectedUsers(nextIds);
+              if (nextIds.length > 0 && chatPickerError) setChatPickerError('');
+            }}
+            maxHeightClass={chatType === 'group' ? 'max-h-40' : 'max-h-48'}
+            error={chatPickerError}
+          />
 
           <div className="flex justify-end gap-2 pt-2">
             <button

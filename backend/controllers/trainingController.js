@@ -12,6 +12,7 @@ export const createTraining = async (req, res) => {
       title,
       description,
       trainingType = 'internal',
+      otherTrainingType,
       trainerName,
       provider,
       department = [],
@@ -33,10 +34,18 @@ export const createTraining = async (req, res) => {
       });
     }
 
+    if (trainingType === 'other' && (!otherTrainingType || !String(otherTrainingType).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please specify the training type when selecting "Other"'
+      });
+    }
+
     const training = await Training.create({
       title,
       description,
       trainingType,
+      otherTrainingType: trainingType === 'other' ? String(otherTrainingType).trim() : undefined,
       trainerName,
       provider,
       department,
@@ -201,6 +210,7 @@ export const updateTraining = async (req, res) => {
       'duration',
       'budget',
       'status',
+      'otherTrainingType',
       'attachments',
       'note'
     ];

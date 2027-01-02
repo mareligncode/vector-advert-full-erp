@@ -1,5 +1,16 @@
 import mongoose from 'mongoose';
 
+const calendarAttachmentSubSchema = new mongoose.Schema(
+  {
+    fileName: { type: String, trim: true },
+    originalName: { type: String, trim: true },
+    fileUrl: { type: String, required: true, trim: true },
+    fileType: { type: String, trim: true },
+    fileSize: { type: Number, min: 0 }
+  },
+  { _id: true }
+);
+
 const calendarParticipantSubSchema = new mongoose.Schema(
   {
     user: {
@@ -85,7 +96,8 @@ const calendarEventSchema = new mongoose.Schema(
       entityType: { type: String, trim: true },
       entityId: { type: mongoose.Schema.Types.ObjectId },
       targetPath: { type: String, trim: true }
-    }
+    },
+    attachments: [calendarAttachmentSubSchema]
   },
   {
     timestamps: true

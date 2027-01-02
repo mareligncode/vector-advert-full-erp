@@ -2,7 +2,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react';
 
-export const PAGE_SIZE_OPTIONS = [5, 10, 20, 50, 100];
+export const PAGE_SIZE_OPTIONS = [5, 10, 15, 25, 50, 100];
 
 export default function TablePagination({
   totalItems = 0,
@@ -54,8 +54,11 @@ export default function TablePagination({
             value={rowsPerPage}
             onChange={(e) => {
               const nextSize = Number(e.target.value);
-              onRowsPerPageChange?.(nextSize);
-              onPageChange?.(1);
+              if (onRowsPerPageChange) {
+                onRowsPerPageChange(nextSize);
+              } else {
+                onPageChange?.(1);
+              }
             }}
             aria-label={isAmharic ? 'በገጽ ብዛት' : 'Rows per page'}
             className="px-2 py-1 rounded-lg bg-slate-50 dark:bg-[#121c2e] border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold focus:outline-none focus:border-[#00ced1] cursor-pointer"

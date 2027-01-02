@@ -1,6 +1,22 @@
 import mongoose from 'mongoose';
 import { ALL_ROLES } from '../constants/roles.js';
 
+const checklistItemSubSchema = new mongoose.Schema(
+  {
+    text: {
+      type: String,
+      required: [true, 'Checklist item text is required'],
+      trim: true,
+      maxlength: [300, 'Checklist item cannot exceed 300 characters']
+    },
+    checked: {
+      type: Boolean,
+      default: false
+    }
+  },
+  { _id: true }
+);
+
 const attachmentSubSchema = new mongoose.Schema(
   {
     fileName: { type: String, trim: true },
@@ -37,9 +53,10 @@ const communicationNoteSchema = new mongoose.Schema(
     },
     content: {
       type: String,
-      required: [true, 'Note content is required'],
-      trim: true
+      trim: true,
+      default: ''
     },
+    checklist: [checklistItemSubSchema],
     kind: {
       type: String,
       enum: ['personal', 'shared', 'announcement'],
@@ -103,6 +120,14 @@ const communicationNoteSchema = new mongoose.Schema(
     timestamps: true
   }
 );
+
+communicationNoteSchema.pre('validate', function () {
+  const hasContent = Boolean(this.content && this.content.trim().length > 0);
+  const hasChecklist = Array.isArray(this.checklist) && this.checklist.length > 0;
+  if (!hasContent && !hasChecklist) {
+    this.invalidate('content', 'Note content or at least one checklist item is required');
+  }
+});
 
 communicationNoteSchema.index({ author: 1, kind: 1, createdAt: -1 });
 communicationNoteSchema.index({ kind: 1, pinned: -1, createdAt: -1 });

@@ -10,6 +10,7 @@ import {
   Eye
 } from 'lucide-react';
 import machineService, { PRODUCTION_REQUEST_STATUSES } from '../../services/machineService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import { designService } from '../../services/designService';
 import SendToProductionForm from '../../components/design/SendToProductionForm';
 
@@ -341,14 +342,17 @@ export default function ProductionWorkStatus() {
                       </select>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedRequest(req)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors cursor-pointer"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        {isAmharic ? 'ዝርዝር' : 'Details'}
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        <EvidenceButton entityType="ProductionRequest" entityId={req._id || req.id} entityTitle={`Production Request — ${req.requestNumber || req.code || req._id}`} />
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRequest(req)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#00ced1]/10 text-[#00ced1] hover:bg-[#00ced1]/20 transition-colors cursor-pointer"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                          {isAmharic ? 'ዝርዝር' : 'Details'}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   );

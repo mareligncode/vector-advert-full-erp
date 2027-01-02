@@ -19,6 +19,10 @@ import {
 } from '../utils/communicationEvents.js';
 import { notifyUser } from '../utils/notificationHub.js';
 import { getUnifiedCalendarItems } from '../services/communicationCalendarService.js';
+import {
+  sanitizeAttachments,
+  sanitizeChecklist
+} from '../utils/communicationSanitizers.js';
 
 const LONG_POLL_TIMEOUT_MS = 25_000;
 
@@ -284,7 +288,12 @@ export const getNotes = async (req, res) => {
       const regex = new RegExp(escapeRegex(String(search).trim()), 'i');
       query.$and = [
         {
-          $or: [{ title: regex }, { content: regex }, { tags: regex }]
+          $or: [
+            { title: regex },
+            { content: regex },
+            { tags: regex },
+            { 'checklist.text': regex }
+          ]
         }
       ];
     }
@@ -319,7 +328,8 @@ export const createNote = async (req, res) => {
   try {
     const {
       title,
-      content,
+      content = '',
+      checklist = [],
       kind = 'personal',
       targetScope = 'self',
       sharedWithUsers = [],
@@ -346,6 +356,7 @@ export const createNote = async (req, res) => {
     const note = await CommunicationNote.create({
       title,
       content,
+      checklist: sanitizeChecklist(checklist),
       kind,
       author: req.user._id,
       targetScope: kind === 'personal' ? 'self' : targetScope,
@@ -355,7 +366,7 @@ export const createNote = async (req, res) => {
       pinned: Boolean(pinned),
       tags: Array.isArray(tags) ? tags : [],
       linkedEntity: linkedEntity || undefined,
-      attachments: Array.isArray(attachments) ? attachments : []
+      attachments: sanitizeAttachments(attachments)
     });
 
     const populated = await CommunicationNote.findById(note._id)
@@ -440,12 +451,17 @@ export const updateNote = async (req, res) => {
       'targetDepartment',
       'tags',
       'linkedEntity',
-      'attachments',
       'isArchived'
     ];
     allowedFields.forEach((field) => {
       if (req.body[field] !== undefined) note[field] = req.body[field];
     });
+    if (req.body.checklist !== undefined) {
+      note.checklist = sanitizeChecklist(req.body.checklist);
+    }
+    if (req.body.attachments !== undefined) {
+      note.attachments = sanitizeAttachments(req.body.attachments);
+    }
 
     if (req.body.pinned !== undefined) {
       if (req.body.pinned && !isMgmt) {
@@ -492,6 +508,49 @@ export const acknowledgeNote = async (req, res) => {
       success: true,
       message: 'Notice acknowledged',
       data: note
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+export const toggleNoteChecklistItem = async (req, res) => {
+  try {
+    if (!isValidId(req.params.id) || !isValidId(req.params.itemId)) {
+      return res.status(400).json({ success: false, message: 'Invalid note or checklist item ID' });
+    }
+    const visibilityOr = await buildNoteVisibilityFilter(req.user);
+    const note = await CommunicationNote.findOne({ _id: req.params.id, $or: visibilityOr });
+    if (!note) {
+      return res.status(404).json({ success: false, message: 'Note not found' });
+    }
+
+    const isAuthor = String(note.author) === String(req.user._id);
+    const isMgmt = hasAnyRole(req.user, [...MANAGEMENT_ROLES, ...EXECUTIVE_ROLES]);
+    if (note.kind === 'announcement' && !isAuthor && !isMgmt) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only management or the author can update announcement checklists'
+      });
+    }
+
+    const item = note.checklist.id(req.params.itemId);
+    if (!item) {
+      return res.status(404).json({ success: false, message: 'Checklist item not found' });
+    }
+
+    item.checked =
+      req.body?.checked !== undefined ? Boolean(req.body.checked) : !item.checked;
+
+    await note.save();
+    const populated = await CommunicationNote.findById(note._id)
+      .populate('author', 'email roles')
+      .populate('sharedWithUsers', 'email roles');
+
+    return res.status(200).json({
+      success: true,
+      message: 'Checklist item updated',
+      data: populated
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: error.message });

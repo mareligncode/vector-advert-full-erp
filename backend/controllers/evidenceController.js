@@ -10,7 +10,10 @@ const MARKETING_ENTITY_TYPES = new Set([
   'MarketResearch',
   'MarketingProposal',
   'MarketingBudgetRequest',
-  'Tender'
+  'Tender',
+  'TenderCPORecord',
+  'MarketingKPITracker',
+  'MarketingProductSnapshot'
 ]);
 
 const FLEET_ENTITY_TYPES = new Set([

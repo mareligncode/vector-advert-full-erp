@@ -13,6 +13,7 @@ import {
 import api from '../../services/api';
 import finishingService, { INSTALLATION_STATUSES } from '../../services/finishingService';
 import { employeeService } from '../../services/hrService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 
 const STATUS_BADGE = {
   scheduled: 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300',
@@ -317,6 +318,7 @@ export default function DeliveryInstallationList() {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right space-x-2">
+                      <EvidenceButton entityType="SiteInstallation" entityId={rowId} entityTitle={`Installation — ${inst.installationNumber || inst.code || rowId}`} />
                       {inst.status === 'scheduled' && (
                         <button
                           onClick={() => handleDispatch(rowId)}

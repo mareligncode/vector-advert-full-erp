@@ -17,6 +17,7 @@ import {
   parseCalendarRange,
   syncCalendarEventReminder
 } from '../services/communicationCalendarService.js';
+import { sanitizeAttachments } from '../utils/communicationSanitizers.js';
 
 const isValidId = (id) => mongoose.Types.ObjectId.isValid(id);
 
@@ -73,7 +74,8 @@ export const createCalendarEvent = async (req, res) => {
       color = '#00ced1',
       participantIds = [],
       remindMinutesBefore = null,
-      linkedEntity
+      linkedEntity,
+      attachments = []
     } = req.body;
 
     const canCompanyEvent = hasAnyRole(req.user, [...MANAGEMENT_ROLES, ...EXECUTIVE_ROLES]);
@@ -105,7 +107,8 @@ export const createCalendarEvent = async (req, res) => {
         remindMinutesBefore !== null && remindMinutesBefore !== ''
           ? Number(remindMinutesBefore)
           : null,
-      linkedEntity: linkedEntity || undefined
+      linkedEntity: linkedEntity || undefined,
+      attachments: sanitizeAttachments(attachments)
     });
 
     await syncCalendarEventReminder(event, req.user._id);
@@ -189,6 +192,9 @@ export const updateCalendarEvent = async (req, res) => {
         event[field] = req.body[field];
       }
     });
+    if (req.body.attachments !== undefined) {
+      event.attachments = sanitizeAttachments(req.body.attachments);
+    }
 
     if (Array.isArray(req.body.participantIds)) {
       const existingMap = new Map(

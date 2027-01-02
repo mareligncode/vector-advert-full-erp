@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
 import {
@@ -584,6 +585,7 @@ export default function ClientOrderList() {
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="inline-flex items-center justify-end gap-1.5">
+                        <EvidenceButton entityType="ClientOrder" entityId={o._id} entityTitle={`Order — ${o.orderNumber || o._id}`} />
                       {o.designTask?.hasDesignTask ? (
                         <button
                           type="button"

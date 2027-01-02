@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ShieldCheck, Plus, X, Eye, Wrench } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import { warrantyService } from '../../services/postSalesService';
 import { clientService } from '../../services/frontDeskService';
 import { storeRequestService } from '../../services/storeRequestService';
@@ -181,6 +182,7 @@ export default function CustomerCareWarranty() {
                         <Eye className="w-3.5 h-3.5" />
                         <span>View</span>
                       </button>
+                      <EvidenceButton entityType="WarrantyClaim" entityId={w._id} entityTitle={`Warranty Claim — ${w.claimNumber || w._id}`} />
                       {w.status !== 'closed' && w.status !== 'claim_rejected' && (
                         <button
                           type="button"

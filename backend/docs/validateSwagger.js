@@ -24,6 +24,7 @@ import storeRequestRoutes from '../routes/storeRequestRoutes.js';
 import procurementRoutes from '../routes/procurementRoutes.js';
 import supplierCreditRoutes from '../routes/supplierCreditRoutes.js';
 import communicationRoutes from '../routes/communicationRoutes.js';
+import itRoutes from '../routes/itRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -49,7 +50,8 @@ const mountedRouters = [
   ['/api/store-requests', storeRequestRoutes],
   ['/api/procurement', procurementRoutes],
   ['/api/supplier-credits', supplierCreditRoutes],
-  ['/api/communication', communicationRoutes]
+  ['/api/communication', communicationRoutes],
+  ['/api/it', itRoutes]
 ];
 
 const normalizeExpressPathToOpenApi = (basePath, routePath) => {

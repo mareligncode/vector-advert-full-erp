@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -15,6 +15,9 @@ import {
   STORE_MARKETING_ROLES,
   FLEET_ADMIN_ROLES,
   FLEET_DRIVER_ROLES,
+  IT_TEAM_ROLES,
+  IT_APPROVER_ROLES,
+  IT_SECURITY_ROLES,
   ROLES,
   MODULE_ALLOWED_ROLES,
   hasAnyRole
@@ -154,12 +157,30 @@ import VehicleRequestsPage from './pages/logistics/VehicleRequestsPage';
 import TripsPage from './pages/logistics/TripsPage';
 import FleetCrudPage from './pages/logistics/FleetCrudPage';
 
+// IT Department Subsystem Pages (Module 11 - Lazy Loaded)
+const ITLayout = lazy(() => import('./pages/it/ITLayout'));
+const ITMyRequestsPage = lazy(() => import('./pages/it/ITMyRequestsPage'));
+const ITServiceQueuePage = lazy(() => import('./pages/it/ITServiceQueuePage'));
+const ITApprovalsPage = lazy(() => import('./pages/it/ITApprovalsPage'));
+const ITAssetsPage = lazy(() => import('./pages/it/ITAssetsPage'));
+const ITMaintenancePage = lazy(() => import('./pages/it/ITMaintenancePage'));
+const ITDashboardPage = lazy(() => import('./pages/it/ITDashboardPage'));
+const ITAuditLogPage = lazy(() => import('./pages/it/ITAuditLogPage'));
+
 function StoreIndexRoute() {
   const { user } = useAuth();
   if (hasAnyRole(user, STORE_ADMIN_ROLES)) {
     return <StoreDashboard />;
   }
   return <Navigate to="/store/requests" replace />;
+}
+
+function ITIndexRoute() {
+  const { user } = useAuth();
+  if (hasAnyRole(user, [...IT_TEAM_ROLES, ...IT_APPROVER_ROLES])) {
+    return <ITDashboardPage />;
+  }
+  return <Navigate to="/it/requests" replace />;
 }
 
 function TelegramStartAppHandler() {
@@ -692,6 +713,68 @@ export default function App() {
                       <Route path="audit-logs" element={<ProtectedRoute allowedRoles={FLEET_ADMIN_ROLES}><FleetCrudPage resourceKey="auditLogs" /></ProtectedRoute>} />
                     </Route>
 
+                    {/* Protected IT Department Subsystem Routes (Module 11) */}
+                    <Route
+                      path="/it"
+                      element={
+                        <ProtectedRoute allowedRoles={MODULE_ALLOWED_ROLES.it}>
+                          <Suspense
+                            fallback={
+                              <div className="p-8 text-center text-xs text-slate-500">
+                                Loading IT workspace...
+                              </div>
+                            }
+                          >
+                            <ITLayout />
+                          </Suspense>
+                        </ProtectedRoute>
+                      }
+                    >
+                      <Route index element={<ITIndexRoute />} />
+                      <Route path="requests" element={<ITMyRequestsPage />} />
+                      <Route
+                        path="queue"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITServiceQueuePage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="approvals"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_APPROVER_ROLES}>
+                            <ITApprovalsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="assets"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITAssetsPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route
+                        path="maintenance"
+                        element={
+                          <ProtectedRoute allowedRoles={IT_TEAM_ROLES}>
+                            <ITMaintenancePage />
+                          </ProtectedRoute>
+                        }
+                      />
+                      <Route path="dashboard" element={<Navigate to="/it" replace />} />
+                      <Route
+                        path="audit-logs"
+                        element={
+                          <ProtectedRoute allowedRoles={[...IT_APPROVER_ROLES, ...IT_SECURITY_ROLES]}>
+                            <ITAuditLogPage />
+                          </ProtectedRoute>
+                        }
+                      />
+                    </Route>
+
                     {/* Global Settings Route (All Actors) */}
                     <Route
                       path="/settings"
@@ -714,6 +797,7 @@ export default function App() {
                         m.path !== '/marketing' &&
                         m.path !== '/communication' &&
                         m.path !== '/logistics' &&
+                        m.path !== '/it' &&
                         m.path !== '/settings'
                     ).map((mod) => (
                       <React.Fragment key={mod.id}>

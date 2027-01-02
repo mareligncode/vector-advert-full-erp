@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import {
   Compass,
   Plus,
@@ -236,6 +237,7 @@ export default function SiteSurveyList() {
                     <StatusBadge status={s.status} />
                   </td>
                   <td className="py-3.5 px-4 text-right space-x-1">
+                    <EvidenceButton entityType="SiteSurvey" entityId={s._id} entityTitle={`Site Survey — ${s.surveyNumber || s._id}`} />
                     <button
                       type="button"
                       onClick={() => setViewSurvey(s)}

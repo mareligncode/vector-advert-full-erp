@@ -315,6 +315,7 @@ export const createLeaveRequest = async (req, res) => {
   try {
     const {
       leaveType,
+      otherLeaveType,
       startDate,
       endDate,
       startDayPeriod = 'full_day',
@@ -330,6 +331,13 @@ export const createLeaveRequest = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: 'leaveType, startDate, endDate, totalLeaveDays, and requestReason are required'
+      });
+    }
+
+    if (leaveType === 'other' && (!otherLeaveType || !String(otherLeaveType).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please specify the leave type when selecting "Other"'
       });
     }
 
@@ -505,6 +513,7 @@ export const createLeaveRequest = async (req, res) => {
       employee: targetEmployeeId,
       leaveBalance: balance._id,
       leaveType,
+      otherLeaveType: leaveType === 'other' ? String(otherLeaveType).trim() : undefined,
       startDate: start,
       startDayPeriod,
       endDate: end,

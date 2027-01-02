@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Palette, Printer, RefreshCw, Search, Sparkles } from 'lucide-react';
 import { designService } from '../../services/designService';
+import EvidenceButton from '../../components/common/EvidenceButton';
 import StatusBadge from '../../components/hr/StatusBadge';
 
 export default function DesignListPage() {
@@ -135,6 +136,7 @@ export default function DesignListPage() {
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <div className="inline-flex items-center justify-end gap-2">
+                        <EvidenceButton entityType="DesignTask" entityId={task._id} entityTitle={`Design Task — ${task.taskNumber || task.title || task._id}`} />
                         {(task.orderId?.spawnedJobOrderId || task.spawnedJobOrderId) && (
                           <button
                             type="button"

@@ -52,7 +52,7 @@ export const communicationPaths = {
       security: [{ bearerAuth: [] }],
       requestBody: {
         required: true,
-        content: { 'application/json': { schema: { type: 'object', required: ['title', 'content'] } } }
+        content: { 'application/json': { schema: { type: 'object', required: ['title'] } } }
       },
       responses: {
         201: { description: 'Note created' },
@@ -86,6 +86,19 @@ export const communicationPaths = {
       security: [{ bearerAuth: [] }],
       parameters: [idParam],
       responses: okResponse('Notice acknowledged')
+    }
+  },
+  '/api/communication/notes/{id}/checklist/{itemId}': {
+    patch: {
+      tags: ['Communication'],
+      summary: 'Toggle or set checked state of a checklist item on a note',
+      description: bearerAuthNote(),
+      security: [{ bearerAuth: [] }],
+      parameters: [
+        idParam,
+        { name: 'itemId', in: 'path', required: true, schema: { type: 'string' } }
+      ],
+      responses: okResponse('Checklist item updated')
     }
   },
   '/api/communication/notifications': {

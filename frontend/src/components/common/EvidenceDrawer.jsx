@@ -49,7 +49,10 @@ export default function EvidenceDrawer({
     'MarketResearch',
     'MarketingProposal',
     'MarketingBudgetRequest',
-    'Tender'
+    'Tender',
+    'TenderCPORecord',
+    'MarketingKPITracker',
+    'MarketingProductSnapshot'
   ];
   const COO_TYPES = [
     ...MARKETING_TYPES,

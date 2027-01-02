@@ -12,10 +12,12 @@ import {
   Phone,
   Mail,
   Receipt,
-  Eye
+  Eye,
+  Paperclip
 } from 'lucide-react';
 import supplierCreditService from '../../services/supplierCreditService';
 import DetailViewModal from '../../components/common/DetailViewModal';
+import EvidenceDrawer from '../../components/common/EvidenceDrawer';
 import SearchInput from '../../components/common/SearchInput';
 import TablePagination from '../../components/common/TablePagination';
 import useSearchPagination from '../../hooks/useSearchPagination';
@@ -36,6 +38,7 @@ export default function SupplierCreditList() {
   const [payments, setPayments] = useState([]);
   const [creditFilter, setCreditFilter] = useState('open'); // 'open' | 'all' | 'paid'
   const [viewRecord, setViewRecord] = useState(null); // { type: 'supplier'|'credit'|'payment', data }
+  const [evidenceTarget, setEvidenceTarget] = useState(null); // { entityType, id, title }
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
   const [payModalOpen, setPayModalOpen] = useState(false);
@@ -441,6 +444,14 @@ export default function SupplierCreditList() {
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>
+                        <button
+                          type="button"
+                          onClick={() => setEvidenceTarget({ entityType: 'Supplier', id: s._id, title: `Supplier — ${s.name}` })}
+                          className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                          title={isAmharic ? 'ማስረጃዎች / ፋይሎች' : 'Attachments (Evidence)'}
+                        >
+                          <Paperclip className="w-3.5 h-3.5" />
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -588,6 +599,14 @@ export default function SupplierCreditList() {
                             >
                               <Eye className="w-3.5 h-3.5" />
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => setEvidenceTarget({ entityType: 'CreditTransaction', id: c._id, title: `Supplier Credit — ${c.transactionCode || c._id}` })}
+                              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                              title={isAmharic ? 'ማስረጃዎች / ፋይሎች' : 'Attachments (Evidence)'}
+                            >
+                              <Paperclip className="w-3.5 h-3.5" />
+                            </button>
                             {isUnpaid && canManagePayments && (
                               <button
                                 type="button"
@@ -710,6 +729,14 @@ export default function SupplierCreditList() {
                             title={isAmharic ? 'ዝርዝር እይ' : 'View Details'}
                           >
                             <Eye className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setEvidenceTarget({ entityType: 'CreditPayment', id: p._id, title: `Credit Payment — ${p.paymentCode || p._id}` })}
+                            className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-[#00ced1] hover:text-[#00ced1] text-slate-500 dark:text-slate-400 transition-colors cursor-pointer"
+                            title={isAmharic ? 'ማስረጃዎች / ፋይሎች' : 'Attachments (Evidence)'}
+                          >
+                            <Paperclip className="w-3.5 h-3.5" />
                           </button>
                         </td>
                       </tr>
@@ -1058,6 +1085,15 @@ export default function SupplierCreditList() {
             : []
         }
       />
+      {evidenceTarget && (
+        <EvidenceDrawer
+          isOpen={Boolean(evidenceTarget)}
+          onClose={() => setEvidenceTarget(null)}
+          entityType={evidenceTarget.entityType}
+          entityId={evidenceTarget.id}
+          entityTitle={evidenceTarget.title}
+        />
+      )}
     </div>
   );
 }

@@ -11,6 +11,9 @@ import ProcurementAssignment from '../models/ProcurementAssignment.js';
 import MachineMaintenanceSchedule from '../models/MachineMaintenanceSchedule.js';
 import SiteInstallation from '../models/SiteInstallation.js';
 import Invoice from '../models/Invoice.js';
+import ITServiceRequest from '../models/ITServiceRequest.js';
+import ITAssetMaintenance from '../models/ITAssetMaintenance.js';
+import { buildRequestVisibilityFilter, isITTeamMember } from './itService.js';
 import {
   ROLES,
   EXECUTIVE_ROLES,
@@ -209,7 +212,8 @@ export const getUnifiedCalendarItems = async ({
                 organizer: ev.organizer,
                 participants: ev.participants,
                 remindMinutesBefore: ev.remindMinutesBefore,
-                linkedEntity: ev.linkedEntity
+                linkedEntity: ev.linkedEntity,
+                attachments: ev.attachments || []
               }
             })
           )
@@ -476,6 +480,57 @@ export const getUnifiedCalendarItems = async ({
                 startAt: si.scheduledDate,
                 status: si.status,
                 targetPath: '/finishing/delivery'
+              })
+            )
+          )
+      );
+    }
+
+    // IT Service SLA Deadlines & Regular Asset Checkups
+    const itVisibility = buildRequestVisibilityFilter(user);
+    tasks.push(
+      ITServiceRequest.find({
+        ...itVisibility,
+        slaDueAt: { $gte: start, $lte: end },
+        status: { $nin: ['completed', 'verified', 'closed', 'rejected', 'cancelled'] }
+      })
+        .select('requestNo title category priority status slaDueAt isConfidential')
+        .lean()
+        .then((docs) =>
+          docs.map((itReq) =>
+            normalizeProjectedCalendarItem({
+              id: `itreq_${itReq._id}`,
+              source: 'ITServiceRequest',
+              category: 'operations',
+              title: `IT SLA: ${itReq.requestNo} — ${itReq.title}`,
+              startAt: itReq.slaDueAt,
+              status: itReq.status,
+              targetPath: '/it/requests'
+            })
+          )
+        )
+    );
+
+    if (isITTeamMember(user) || isExecutiveOrMgmt) {
+      tasks.push(
+        ITAssetMaintenance.find({
+          nextCheckupDate: { $gte: start, $lte: end },
+          status: { $ne: 'cancelled' }
+        })
+          .populate('assetId', 'assetTag name')
+          .lean()
+          .then((docs) =>
+            docs.map((mnt) =>
+              normalizeProjectedCalendarItem({
+                id: `itmnt_${mnt._id}`,
+                source: 'ITAssetMaintenance',
+                category: 'operations',
+                title: `IT Checkup: ${mnt.assetId?.assetTag || mnt.maintenanceNo} (${mnt.maintenanceType})`,
+                description: mnt.summary,
+                startAt: mnt.nextCheckupDate,
+                allDay: true,
+                status: mnt.status,
+                targetPath: '/it/maintenance'
               })
             )
           )

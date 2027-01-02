@@ -31,33 +31,24 @@ const isAuthorizedForDepartment = (user, department, employeeManagerId) => {
       return (
         user.roles.includes(ROLES.DEPARTMENT_HEAD) ||
         user.roles.includes(ROLES.MANAGER) ||
-        user.roles.includes(ROLES.COO) ||
-        user.roles.includes(ROLES.CAO) ||
-        user.roles.includes(ROLES.HR_MANAGER) ||
         (employeeManagerId && user.employeeId && user.employeeId.toString() === employeeManagerId.toString())
       );
 
     case 'store':
       return (
         user.roles.includes(ROLES.STOREKEEPER) ||
-        user.roles.includes(ROLES.PURCHASING) ||
-        user.roles.includes(ROLES.HR_MANAGER)
+        user.roles.includes(ROLES.PURCHASING)
       );
 
     case 'it':
       return (
-        user.roles.includes(ROLES.SUPER_ADMIN) ||
-        user.roles.includes(ROLES.CEO) ||
-        user.roles.includes(ROLES.COO) ||
-        user.roles.includes(ROLES.CAO) ||
-        user.roles.includes(ROLES.HR_MANAGER)
+        user.roles.includes(ROLES.IT_MANAGER) ||
+        user.roles.includes(ROLES.IT_STAFF) ||
+        user.roles.includes(ROLES.SECURITY_OFFICER)
       );
 
     case 'finance':
-      return (
-        user.roles.includes(ROLES.FINANCE) ||
-        user.roles.includes(ROLES.HR_MANAGER)
-      );
+      return user.roles.includes(ROLES.FINANCE);
 
     case 'hr':
       return (

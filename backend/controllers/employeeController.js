@@ -1,7 +1,16 @@
 import mongoose from 'mongoose';
 import Employee from '../models/Employee.js';
 import User from '../models/User.js';
-import { ALL_ROLES, ROLES, HR_ADMIN_ROLES, MANAGEMENT_ROLES, ACCOUNT_STATUS } from '../constants/roles.js';
+import LeaveBalance from '../models/LeaveBalance.js';
+import LeaveConfig from '../models/LeaveConfig.js';
+import {
+  ALL_ROLES,
+  ROLES,
+  HR_ADMIN_ROLES,
+  MANAGEMENT_ROLES,
+  IT_TEAM_ROLES,
+  ACCOUNT_STATUS
+} from '../constants/roles.js';
 import { deleteLocalFile, formatFileUrl } from '../utils/fileUtils.js';
 import { generateRandomTemporaryPassword } from './authController.js';
 
@@ -252,7 +261,9 @@ export const getEmployees = async (req, res) => {
     const canBrowseDirectory =
       req.user &&
       Array.isArray(req.user.roles) &&
-      req.user.roles.some((r) => [...MANAGEMENT_ROLES, ROLES.STOREKEEPER].includes(r));
+      req.user.roles.some((r) =>
+        [...MANAGEMENT_ROLES, ROLES.STOREKEEPER, ...IT_TEAM_ROLES].includes(r)
+      );
     if (!canBrowseDirectory) {
       query.user = req.user._id;
     }
@@ -553,6 +564,31 @@ export const updateEmployee = async (req, res) => {
     );
 
     const updatedEmployee = await getPopulatedEmployee(id);
+
+    // Keep current-year leave accrual immediately in sync when hireDate changes
+    if (updatePayload.hireDate) {
+      const oldTime = employee.hireDate ? new Date(employee.hireDate).getTime() : null;
+      const newTime = new Date(updatePayload.hireDate).getTime();
+      if (!Number.isNaN(newTime) && oldTime !== newTime) {
+        const currentYear = new Date().getFullYear();
+        const existingBalance = await LeaveBalance.findOne({
+          employee: updatedEmployee._id,
+          year: currentYear
+        });
+        if (existingBalance) {
+          const config = await LeaveConfig.getActiveConfig();
+          const customSchedule = config?.isCustomScheduleActive
+            ? config.customMonthlyAccrualSchedule
+            : null;
+          existingBalance.recalculateMonthlyAccrual(
+            new Date(),
+            updatedEmployee.hireDate,
+            customSchedule
+          );
+          await existingBalance.save();
+        }
+      }
+    }
 
     return res.status(200).json({
       success: true,
