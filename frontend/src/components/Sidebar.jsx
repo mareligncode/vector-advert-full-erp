@@ -118,7 +118,7 @@ export const ERP_MODULES = [
     func: 'Dispatch, delivery & fleet',
     path: '/logistics',
     icon: Truck,
-    status: 'development',
+    status: 'active',
     allowedRoles: MODULE_ALLOWED_ROLES.logistics
   },
   {

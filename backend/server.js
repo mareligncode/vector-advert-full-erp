@@ -57,6 +57,7 @@ import feedbackRouter, { complaintRouter, warrantyRouter } from './routes/postSa
 import marketingRoutes from './routes/marketingRoutes.js';
 import creativeRoutes from './routes/creativeRoutes.js';
 import communicationRoutes from './routes/communicationRoutes.js';
+import fleetRoutes from './routes/fleetRoutes.js';
 import itRoutes from './routes/itRoutes.js';
 import swaggerUi from 'swagger-ui-express';
 import swaggerSpec from './docs/swagger.js';
@@ -146,6 +147,7 @@ app.use('/api/warranty-claims', warrantyRouter);
 app.use('/api/marketing', marketingRoutes);
 app.use('/api/creative', creativeRoutes);
 app.use('/api/communication', communicationRoutes);
+app.use('/api/fleet', fleetRoutes);
 app.use('/api/it', itRoutes);
 
 // OpenAPI JSON spec and interactive Swagger UI

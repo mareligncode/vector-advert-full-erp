@@ -16,6 +16,27 @@ const MARKETING_ENTITY_TYPES = new Set([
   'MarketingProductSnapshot'
 ]);
 
+const FLEET_ENTITY_TYPES = new Set([
+  'Vehicle',
+  'VehicleRental',
+  'Driver',
+  'VehicleAssignment',
+  'VehicleRequest',
+  'Trip',
+  'VehicleExpense',
+  'FuelChargingLog',
+  'TrafficPenalty',
+  'ProjectDelivery',
+  'ImportPickup',
+  'VehicleInsurance',
+  'VehicleMaintenance',
+  'VehicleInspection',
+  'VehicleIncident',
+  'FleetApprovalRequest',
+  'FleetReminder',
+  'FleetAuditLog'
+]);
+
 const COO_REVIEWABLE_ENTITY_TYPES = new Set([
   ...MARKETING_ENTITY_TYPES,
   'Lead',
@@ -66,6 +87,9 @@ const inferEntityOwner = async (entityType, entityId, fallbackUserId) => {
     if (parentEntity.user) return parentEntity.user;
     if (parentEntity.createdBy) return parentEntity.createdBy;
     if (parentEntity.requestedBy) return parentEntity.requestedBy;
+    if (parentEntity.requestedByUser) return parentEntity.requestedByUser;
+    if (parentEntity.submittedby) return parentEntity.submittedby;
+    if (parentEntity.reportedby) return parentEntity.reportedby;
     if (parentEntity.purchaserId) return parentEntity.purchaserId;
     if (parentEntity.storeKeeperId) return parentEntity.storeKeeperId;
     if (parentEntity.issuedBy) return parentEntity.issuedBy;
@@ -294,6 +318,16 @@ export const reviewAttachment = async (req, res) => {
         success: false,
         message: 'Forbidden: CAO cannot review Marketing attachments'
       });
+    }
+
+    if (FLEET_ENTITY_TYPES.has(entityType)) {
+      const canReviewFleet = userRoles.some((r) => [ROLES.CEO, ROLES.CAO, ROLES.SUPER_ADMIN].includes(r));
+      if (!canReviewFleet) {
+        return res.status(403).json({
+          success: false,
+          message: 'Forbidden: only CAO (or CEO/superadmin) can review Fleet & Logistics attachments'
+        });
+      }
     }
 
     if (!isTopManagement) {

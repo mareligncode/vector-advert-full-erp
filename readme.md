@@ -4,7 +4,7 @@
 This project contains an existing **Node.js + Express + MongoDB backend** (`backend/`), an existing **React + Vite web frontend** (`frontend/`), and a newly initialized **React Native + Expo mobile application** (`vectorerpmobile/`).
 
 Before writing a single line of mobile code, please read this guide carefully and follow the workflow **in exact order**.
-
+rr
 ---
 
 ## Golden Rules (Non-Negotiable)
