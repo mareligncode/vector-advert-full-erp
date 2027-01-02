@@ -15,6 +15,7 @@ import {
   CalendarDays
 } from 'lucide-react';
 import { attendanceService } from '../../../services/hrService';
+import TablePagination from '../../common/TablePagination';
 import StatusBadge from '../StatusBadge';
 import AttendanceDetailModal from './AttendanceDetailModal';
 
@@ -51,10 +52,10 @@ export default function MyAttendanceTab({ config = null }) {
     }
   };
 
-  const fetchRecords = async (page = 1) => {
+  const fetchRecords = async (page = 1, limitOverride = pagination.limit) => {
     try {
       setLoading(true);
-      const params = { page, limit: pagination.limit };
+      const params = { page, limit: limitOverride };
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
 
@@ -63,7 +64,7 @@ export default function MyAttendanceTab({ config = null }) {
         setRecords(res.data || []);
         setPagination({
           page: res.page || 1,
-          limit: pagination.limit,
+          limit: limitOverride,
           total: res.total || 0,
           totalPages: res.totalPages || 1
         });
@@ -389,31 +390,15 @@ export default function MyAttendanceTab({ config = null }) {
         </div>
 
         {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <span className="text-xs text-slate-500">
-              Page {pagination.page} of {pagination.totalPages}
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fetchRecords(pagination.page - 1)}
-                disabled={pagination.page <= 1}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => fetchRecords(pagination.page + 1)}
-                disabled={pagination.page >= pagination.totalPages}
-                className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="px-4 pb-4">
+          <TablePagination
+            totalItems={pagination.total}
+            page={pagination.page}
+            rowsPerPage={pagination.limit}
+            onPageChange={(nextPage) => fetchRecords(nextPage, pagination.limit)}
+            onRowsPerPageChange={(nextSize) => fetchRecords(1, nextSize)}
+          />
+        </div>
       </div>
 
       {/* Attendance Detail Modal */}

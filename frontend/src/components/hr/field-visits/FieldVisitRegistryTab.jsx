@@ -16,6 +16,7 @@ import {
   Edit3
 } from 'lucide-react';
 import { fieldVisitService } from '../../../services/hrService';
+import TablePagination from '../../common/TablePagination';
 import StatusBadge from '../StatusBadge';
 import { getEmployeeFullName, getEmployeeInitial } from '../../../utils/rbac';
 
@@ -35,6 +36,7 @@ export default function FieldVisitRegistryTab({
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [page, setPage] = useState(1);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
 
@@ -43,7 +45,7 @@ export default function FieldVisitRegistryTab({
       setLoading(true);
       const params = {
         page,
-        limit: 15
+        limit: rowsPerPage
       };
       if (statusFilter !== 'all') params.status = statusFilter;
 
@@ -62,7 +64,7 @@ export default function FieldVisitRegistryTab({
 
   useEffect(() => {
     fetchVisits();
-  }, [page, statusFilter]);
+  }, [page, rowsPerPage, statusFilter]);
 
   const handleDelete = async (id, e) => {
     e.stopPropagation();
@@ -346,34 +348,15 @@ export default function FieldVisitRegistryTab({
         </div>
 
         {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500">
-            <span>
-              {isAmharic ? `ጠቅላላ ${totalCount} መዝገቦች` : `Total ${totalCount} records`}
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
-              >
-                {isAmharic ? 'ቀዳሚ' : 'Prev'}
-              </button>
-              <span className="font-bold text-slate-700 dark:text-slate-300">
-                {page} / {totalPages}
-              </span>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 cursor-pointer"
-              >
-                {isAmharic ? 'ቀጣይ' : 'Next'}
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="px-4 pb-4">
+          <TablePagination
+            totalItems={totalCount}
+            page={page}
+            rowsPerPage={rowsPerPage}
+            onPageChange={setPage}
+            onRowsPerPageChange={setRowsPerPage}
+          />
+        </div>
       </div>
     </div>
   );
