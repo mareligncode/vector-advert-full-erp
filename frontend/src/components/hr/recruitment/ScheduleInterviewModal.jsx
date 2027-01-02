@@ -10,9 +10,31 @@ import {
   UserCheck,
   CheckCircle2,
   AlertCircle,
-  FileText
+  FileText,
+  RefreshCw,
+  Copy,
+  Check
 } from 'lucide-react';
 import { recruitmentService, employeeService } from '../../../services/hrService';
+
+const buildJitsiMeetingLink = (application) => {
+  const rawName = [
+    application?.applicantName?.first,
+    application?.applicantName?.last
+  ]
+    .filter(Boolean)
+    .join('-')
+    .replace(/[^a-zA-Z0-9-]/g, '')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 24);
+  const shortId = application?._id ? String(application._id).slice(-6) : '';
+  const suffix = Math.random().toString(36).slice(2, 6);
+  const room = ['VectorAdvert', 'Interview', rawName, shortId, suffix]
+    .filter(Boolean)
+    .join('-');
+  return `https://meet.jit.si/${room}`;
+};
 
 export default function ScheduleInterviewModal({ isOpen, onClose, application, onSuccess }) {
   const { t, i18n } = useTranslation();
@@ -27,6 +49,7 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -36,11 +59,9 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
       tmrw.setHours(10, 0, 0, 0);
       setScheduledDate(tmrw.toISOString().slice(0, 16));
 
-      // Default online meeting link to Jitsi Meet room using application ID
-      setOnlineMeetingLink(
-        application?.onlineMeetingLink ||
-          (application?._id ? `https://meet.jit.si/${application._id}` : '')
-      );
+      // Default online meeting link to a clean, unique Jitsi Meet room
+      setOnlineMeetingLink(buildJitsiMeetingLink(application));
+      setCopiedLink(false);
 
       // Fetch employees for interviewer selection
       const fetchStaff = async () => {
@@ -210,15 +231,43 @@ export default function ScheduleInterviewModal({ isOpen, onClose, application, o
             <div>
               <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
                 <Video className="w-3.5 h-3.5 text-slate-400" />
-                <span>{isAmharic ? 'የቪዲዮ ጥሪ ሊንክ (Google Meet / Zoom)' : 'Online Meeting Link'}</span>
+                <span>{isAmharic ? 'የቪዲዮ ጥሪ ሊንክ (Jitsi / Google Meet / Zoom)' : 'Online Meeting Link'}</span>
               </label>
-              <input
-                type="url"
-                value={onlineMeetingLink}
-                onChange={(e) => setOnlineMeetingLink(e.target.value)}
-                placeholder={application?._id ? `https://meet.jit.si/${application._id}` : 'https://meet.jit.si/interview-room'}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1]"
-              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="url"
+                  value={onlineMeetingLink}
+                  onChange={(e) => setOnlineMeetingLink(e.target.value)}
+                  placeholder="https://meet.jit.si/VectorAdvert-Interview-..."
+                  className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-[#00ced1] font-mono text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!onlineMeetingLink) return;
+                    navigator.clipboard.writeText(onlineMeetingLink);
+                    setCopiedLink(true);
+                    setTimeout(() => setCopiedLink(false), 2000);
+                  }}
+                  title={isAmharic ? 'ሊንኩን ቅዳ' : 'Copy link'}
+                  className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
+                >
+                  {copiedLink ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOnlineMeetingLink(buildJitsiMeetingLink(application))}
+                  title={isAmharic ? 'አዲስ ሊንክ ፍጠር' : 'Generate new link'}
+                  className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#152238] text-slate-600 dark:text-slate-300 hover:text-[#00ced1] hover:border-[#00ced1] transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-4 h-4" />
+                </button>
+              </div>
+              <p className="text-[10px] text-slate-400 mt-1">
+                {isAmharic
+                  ? 'Jitsi ሊንክ በራስ-ሰር ተፈጥሯል (ወይም Google Meet / Zoom ሊንክ መለጠፍ ይችላሉ)።'
+                  : 'Auto-generated unique Jitsi room (you can also paste a Google Meet or Zoom link).'}
+              </p>
             </div>
           )}
 
